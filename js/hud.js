@@ -104,7 +104,7 @@ let PT='resume';
 /* Esc just freezes the game: no overlay, no dimming, the HUD stays as it is (good for screenshots). The gear opens Settings, with the controls listed underneath. */
 window.pauseTab=function(t){PT=t;const el=$('#pausew');if(!el)return;const box=el.firstElementChild;
  if(t!=='settings'){box.innerHTML='';el.classList.remove('withp');return}el.classList.add('withp');
- const ctl=`<table>${[['Move','W A S D'],['Sprint','double-tap W'],['Crouch','Shift'],['Jump','Space'],['Interact / use','R or left-click'],['Other actions','G, T, Y (shown in the prompt)'],['Zoom (spyglass)','Hold F'],['Observer mode (animals ignore you)','L'],['Show animals around you','K'],['Inventory','E'],['Hotbar','1 – 0, mouse wheel'],['World map','M'],['Pause','Esc'],['Commands','/']].map(([a,k])=>`<tr><td>${a}</td><td><kbd>${k}</kbd></td></tr>`).join('')}</table>`;
+ const ctl=`<table>${[['Move','W A S D'],['Sprint','double-tap W'],['Crouch','Shift'],['Jump','Space'],['Interact / use','R or left-click'],['Other actions','G, T, Y (shown in the prompt)'],['Zoom (spyglass)','Hold F'],['Observer mode (animals ignore you)','L'],['Show animals around you','K'],['Inventory','E'],['Hotbar','1 – 0, mouse wheel'],['World map','N'],['Music on/off','M'],['Pause','Esc'],['Commands','/']].map(([a,k])=>`<tr><td>${a}</td><td><kbd>${k}</kbd></td></tr>`).join('')}</table>`;
  box.innerHTML=`<div class="pbody"><div id="optp"></div><h3 class="ph">Controls</h3>${ctl}</div>`;
  box.querySelector('.pbody').addEventListener('mousedown',e=>e.stopPropagation());if(typeof renderOpts==='function')renderOpts()};
 const _sp=setPause;window.setPause=function(v){_sp(v);if(v)pauseTab(PT==='settings'?'settings':'resume')};
