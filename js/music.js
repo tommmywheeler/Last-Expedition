@@ -34,3 +34,10 @@ function stepKind(){if(P.inWater)return'water';const x=Math.floor(P.x),z=Math.fl
   const b=clip('steps/'+STEPLAST);if(!b)return;const c=AC;if(!c||c.state!=='running')return;const s=c.createBufferSource();s.buffer=b;s.playbackRate.value=.94+Math.random()*.12;const g=c.createGain();g.gain.value=(P.running?.32:.22)*(P.crouch?.5:1);s.connect(g);g.connect(c.destination);s.start()}catch(e){}}}
 /* load the steps early */setTimeout(()=>{try{if(!audCtx())return;for(const k in STEPSET)for(let i=1;i<=STEPSET[k];i++)clip('steps/step'+k+'_'+i)}catch(e){}},4000);
 addEventListener('pointerdown',()=>{try{if(AC&&AUD.buf.size<30)for(const k in STEPSET)for(let i=1;i<=STEPSET[k];i++)clip('steps/step'+k+'_'+i)}catch(e){}},{once:true});
+/* /music — play this area's music now (/music storm, /music snow … for a particular track; /music stop to stop it) */
+{const _rc=runCommand;window.runCommand=runCommand=function(t){const c=String(t).trim().toLowerCase().split(/\s+/);if(c[0]!=='/music')return _rc(t);
+ const ALL=['plains','forest','snow','snow_slow','mountains','rainforest','swamp','savanna','desert','sea','storm_coming','storm'];
+ if(c[1]==='stop'){musStop(3);MUS.next=performance.now()+(120+Math.random()*180)*1000;return}
+ if(MUS.muted){MUS.muted=false;try{localStorage.setItem('eb_music_off','0')}catch(e){}}
+ let id=c[1];if(id&&!ALL.includes(id))return msg('Tracks: '+ALL.join(', ')+'. Or just /music for this area.','#a40');
+ if(!id){const L=MUSIC_FOR();id=L[Math.floor(Math.random()*L.length)]}MUS.next=0;musPlay(id)}}
