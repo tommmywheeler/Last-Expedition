@@ -45,9 +45,11 @@ window.soundTick=soundTick=function(){if(!SET.snd)return;const now=performance.n
   if(m.flyer&&m.fl){const st=m.fl.st;if(m._sSt==='perch'&&st!=='perch'&&m.fl.f&&m.fl.f.mem[0]===m&&d<45)playAt(S.fl||'flutters',.9+Math.random()*.25,.8,m.x,m.z,45);m._sSt=st}
   if(m.fish||!S.c.length)continue;if(!m._sT){m._sT=now+2000+Math.random()*20000;continue}
   if(now>m._sT){const k=m.k;let base=['songbird'].includes(k)?6:['wolf','longtooth','owl','howler','whale'].includes(k)?35:['chicken','boar','peccary','sheep','goat'].includes(k)?14:22;
-   if(dawn&&(m.flyer||k==='chicken'))base*=.45;/* birds are loudest at dawn */m._sT=now+base*1.8*(.6+Math.random()*.9)*1000;
+   if(dawn&&(m.flyer||k==='chicken'))base*=.45;/* birds are loudest at dawn */m._sT=now+base*3*(.6+Math.random()*.9)*1000;
    if((k==='wolf'||k==='longtooth')&&!night&&Math.random()<.65)continue;if(k==='owl'&&!night&&Math.random()<.75)continue;if((k==='songbird'||k==='macaw'||k==='toucan')&&night&&Math.random()<.85)continue;
-   animalSound(m,'idle')}}};
+   /* not annoying: one call at a time nearby, and the same kind of animal doesn't call again for a good while */
+   const sc=AUD.spCool||(AUD.spCool={}),gap=k==='songbird'?18000:k==='chicken'?60000:['wolf','longtooth','owl'].includes(k)?50000:35000;
+   if(now<(AUD.lastCall||0)+5000||now<(sc[k]||0))continue;AUD.lastCall=now;sc[k]=now+gap*(.8+Math.random()*.5);animalSound(m,'idle')}}};
 /* --- the world around you --- */
 function ambLayer(id,vol){const c=audCtx();if(!c||c.state!=='running')return;let L=AUD.amb[id];if(!L){if(vol<=.001)return;const b=clip(id);if(!b)return;const s=c.createBufferSource();s.buffer=b;s.loop=true;const g=c.createGain();g.gain.value=0;s.connect(g);g.connect(c.destination);s.start(0,Math.random()*b.duration);L=AUD.amb[id]={s,g,v:0}}
  L.g.gain.setTargetAtTime(vol,c.currentTime,2.2);L.v=vol;if(vol<=.001&&!L.stopT){L.stopT=setTimeout(()=>{if(AUD.amb[id]===L&&L.v<=.001){try{L.s.stop()}catch(e){}delete AUD.amb[id]}},9000)}else if(vol>.001&&L.stopT){clearTimeout(L.stopT);L.stopT=null}}
@@ -76,7 +78,7 @@ setInterval(()=>{try{loopTick()}catch(e){}},200);setInterval(()=>{try{ambTick()}
 /* load what's likely to be needed soon */setInterval(()=>{try{if(!SET.snd||!AC)return;let n=0;for(const m of MOBS){if(n>4)break;if(!m.alive||Math.abs(m.x-P.x)+Math.abs(m.z-P.z)>160)continue;const S=spFor(m);if(!S)continue;for(const e of[...S.c,S.a,S.h,S.d])if(e&&!AUD.buf.has(e[0])&&!AUD.load.has(e[0])){clip(e[0]);n++}for(const id of[S.st,S.run,S.eat,S.dr&&'drink',S.pt&&'pant'])if(id&&!AUD.buf.has(id)&&!AUD.load.has(id)){clip(id);n++}}}catch(e){}},900);
 /* the synthesised takes are no longer rendered */window.aBuf=aBuf=function(){return null};
 /* ---- only animals for now: no background loops, no one-off world sounds, no waking-up sounds; everything quieter and calmer ---- */
-AUD.master=.45;
+AUD.master=.3;
 window.ambTick=ambTick=function(){for(const id in AUD.amb){try{AUD.amb[id].s.stop()}catch(e){}delete AUD.amb[id]}};
 window.play2D=play2D=function(){return null};
 {const _pa=playAt;window.playAt=playAt=function(id,rate,vol,x,z,R){return _pa(id,rate,vol*AUD.master,x,z,R)}}
