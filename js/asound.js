@@ -34,18 +34,18 @@ function loopTick(){const c=audCtx();if(!c||c.state!=='running')return;const now
  want.sort((a,b)=>a[0]-b[0]);const keep=new Set(want.slice(0,5).map(q=>q[1]));
  for(const[m,L]of AUD.loops)if(!keep.has(m)||!m.alive){L.g.gain.setTargetAtTime(0,c.currentTime,.12);const s=L.s;setTimeout(()=>{try{s.stop()}catch(e){}},600);AUD.loops.delete(m)}
  for(const[d,m,w,R,p]of want.slice(0,5)){let L=AUD.loops.get(m);if(L&&L.id!==w[0]){/* changed what it's doing */L.g.gain.setTargetAtTime(0,c.currentTime,.1);const s=L.s;setTimeout(()=>{try{s.stop()}catch(e){}},500);AUD.loops.delete(m);L=null}
-  const f=1-d/R,vol=Math.min(1,w[2]*(spFor(m).v||.8)*f*f*1.3);
+  const f=1-d/R,vol=Math.min(1,w[2]*(spFor(m).v||.8)*f*f*1.3)*(AUD.master||1)*.8;
   if(!L){const b=clip(w[0]);if(!b)continue;const s=c.createBufferSource();s.buffer=b;s.loop=true;const g=c.createGain();g.gain.value=0;s.connect(g);let n=g,pn=null;if(c.createStereoPanner){pn=c.createStereoPanner();g.connect(pn);n=pn}n.connect(c.destination);s.start(0,Math.random()*b.duration);L={s,g,pn,id:w[0]};AUD.loops.set(m,L)}
   L.s.playbackRate.setTargetAtTime(w[1]*Math.pow(m.grow||1,-.25),c.currentTime,.2);L.g.gain.setTargetAtTime(vol,c.currentTime,.15);if(L.pn)L.pn.pan.setTargetAtTime(p.pan,c.currentTime,.1)}}
 /* --- calls, alarms and hits, and birds taking off --- */
 window.soundTick=soundTick=function(){if(!SET.snd)return;const now=performance.now();let h=12;try{h=hourNow()}catch(e){}const night=h<5||h>21,dawn=h>=4.5&&h<8.5;
  for(const m of MOBS){if(!m.alive||m.lie)continue;const S=spFor(m);if(!S)continue;const d=Math.abs(m.x-P.x)+Math.abs(m.z-P.z);if(d>300)continue;
-  if(m.fleeT&&m.fleeT>now&&m._sFl!==m.fleeT){m._sFl=m.fleeT;if(Math.random()<.6)animalSound(m,'alarm')}
+  if(m.fleeT&&m.fleeT>now&&m._sFl!==m.fleeT){m._sFl=m.fleeT;if(Math.random()<.4)animalSound(m,'alarm')}
   if(m.flash&&m._sHit!==m.flash&&now-m.flash<300){m._sHit=m.flash;if(m.hp>0)animalSound(m,'hurt')}
   if(m.flyer&&m.fl){const st=m.fl.st;if(m._sSt==='perch'&&st!=='perch'&&m.fl.f&&m.fl.f.mem[0]===m&&d<45)playAt(S.fl||'flutters',.9+Math.random()*.25,.8,m.x,m.z,45);m._sSt=st}
   if(m.fish||!S.c.length)continue;if(!m._sT){m._sT=now+2000+Math.random()*20000;continue}
   if(now>m._sT){const k=m.k;let base=['songbird'].includes(k)?6:['wolf','longtooth','owl','howler','whale'].includes(k)?35:['chicken','boar','peccary','sheep','goat'].includes(k)?14:22;
-   if(dawn&&(m.flyer||k==='chicken'))base*=.45;/* birds are loudest at dawn */m._sT=now+base*(.6+Math.random()*.9)*1000;
+   if(dawn&&(m.flyer||k==='chicken'))base*=.45;/* birds are loudest at dawn */m._sT=now+base*1.8*(.6+Math.random()*.9)*1000;
    if((k==='wolf'||k==='longtooth')&&!night&&Math.random()<.65)continue;if(k==='owl'&&!night&&Math.random()<.75)continue;if((k==='songbird'||k==='macaw'||k==='toucan')&&night&&Math.random()<.85)continue;
    animalSound(m,'idle')}}};
 /* --- the world around you --- */
@@ -75,3 +75,8 @@ function ambTick(){if(!SET.snd){for(const id in AUD.amb)ambLayer(id,0);return}le
 setInterval(()=>{try{loopTick()}catch(e){}},200);setInterval(()=>{try{ambTick()}catch(e){}},1000);
 /* load what's likely to be needed soon */setInterval(()=>{try{if(!SET.snd||!AC)return;let n=0;for(const m of MOBS){if(n>4)break;if(!m.alive||Math.abs(m.x-P.x)+Math.abs(m.z-P.z)>160)continue;const S=spFor(m);if(!S)continue;for(const e of[...S.c,S.a,S.h,S.d])if(e&&!AUD.buf.has(e[0])&&!AUD.load.has(e[0])){clip(e[0]);n++}for(const id of[S.st,S.run,S.eat,S.dr&&'drink',S.pt&&'pant'])if(id&&!AUD.buf.has(id)&&!AUD.load.has(id)){clip(id);n++}}}catch(e){}},900);
 /* the synthesised takes are no longer rendered */window.aBuf=aBuf=function(){return null};
+/* ---- only animals for now: no background loops, no one-off world sounds, no waking-up sounds; everything quieter and calmer ---- */
+AUD.master=.45;
+window.ambTick=ambTick=function(){for(const id in AUD.amb){try{AUD.amb[id].s.stop()}catch(e){}delete AUD.amb[id]}};
+window.play2D=play2D=function(){return null};
+{const _pa=playAt;window.playAt=playAt=function(id,rate,vol,x,z,R){return _pa(id,rate,vol*AUD.master,x,z,R)}}
