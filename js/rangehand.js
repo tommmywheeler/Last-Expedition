@@ -273,7 +273,7 @@ function arrowStep(dt){for(let i=ARROWS.length-1;i>=0;i--){const a=ARROWS[i];a.t
   if(!a.near)a.near=new Set();for(const m of MOBS)if(m.alive&&!a.near.has(m)&&Math.hypot(a.x-m.x,a.z-m.z)<3.2+mobSize(m)*.5&&Math.abs(a.y-(m.y+mobH(m)*.5))<3)a.near.add(m);
   if(hit||a.t>6){for(const m of MOBS)if(m.alive&&Math.hypot(a.x-m.x,a.z-m.z)<5+mobSize(m)*.5)a.near.add(m);for(const m of a.near)if(m.alive)panic(m,a.x,a.z);ARROWS.splice(i,1)}}}
 function panic(m,fx,fz){if(m.tgt||m.calm&&m.hp>=m.d.hp)return;const A=ANIM[m.k];if(!A||m.k.startsWith('lg_'))return;const now=performance.now();
- const run=q=>{if(!q.alive||q.tgt)return;q.fleeT=now+7000+rnd()*4000;q.panX=P.x*.5+fx*.5;q.panZ=P.z*.5+fz*.5;q.calm=0};
+ const run=q=>{if(!q.alive||q.tgt)return;q.fleeT=now+14000+rnd()*8000;/* a near miss sends them twice as far */q.panX=P.x*.5+fx*.5;q.panZ=P.z*.5+fz*.5;q.calm=0};
 
  run(m);if(m.eco&&m.eco.g)for(const q of m.eco.g.mem)run(q)}
 function arrowHit(a,m){const D=IT[a.id];const base=4+lv('combat')*.42;let dmg=Math.max(1,Math.round(base*(.35+.85*a.ch)*D.dmg*(invCount('manhunter_bow')?1.5:1)*(.8+rnd()*.4)));if(m.legend||m.k.startsWith('lg_'))dmg=Math.round(dmg*.8);dmg=Math.min(dmg,m.hp);

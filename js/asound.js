@@ -27,10 +27,11 @@ function doing(m,now){const S=spFor(m);if(!S||m.fish||m.flyer||!m.alive||m.lie)r
  if(m.drink&&now-m.drink<600&&S.dr)return['drink',S.dr,.55];
  /* worn out: breathing hard for a while after a chase or a run for its life */if(m.fleeT>now)m._run=1;else if(m._run){m._run=0;m._tired=now}const sp0=m.spd||0;if(S.pt&&m._tired&&now-m._tired<9000&&sp0<1.6)return['pant',S.pt*Math.pow(m.grow||1,-.2),.55*(1-(now-m._tired)/12000)];
  if(g&&g.state==='feed'&&g.carc&&Math.hypot(g.carc.x-m.x,g.carc.z-m.z)<3&&S.eat)return[S.eat,S.ep||1,.6];
+ if(m.flyer&&m.fl&&m.fl.st!=='perch'&&!m.fl.soarT){const big=['eagle','condor','heron','jabiru','blackcrown','owl'].includes(m.k);return[big?'wingloop':'wingloop2',big?.8:1.15,big?.6:.4]}
  const sp=m.spd||0;if(sp>3.6&&S.run)return[S.run,(S.rp||1)*Math.min(1.25,.85+sp/18),.8*(S.rv||1)];if(sp>.45&&S.st)return[S.st,(S.sp||1)*Math.min(1.2,.8+sp/7),.55*(S.sv||1)];
  if(g&&g.state==='graze'&&sp<.3&&S.eat==='graze')return['graze',S.ep||1,.5];return null}
 function loopTick(){const c=audCtx();if(!c||c.state!=='running')return;const now=performance.now(),want=[];
- for(const m of MOBS){if(!m.alive)continue;const d=Math.abs(m.x-P.x)+Math.abs(m.z-P.z);if(d>40)continue;const w=doing(m,now);if(!w)continue;const R=w[0]==='gallop'?38:w[0]==='walk'?22:w[0]==='pant'?18:16;const p=place(m.x,m.z);if(p.d<R)want.push([p.d,m,w,R,p])}
+ for(const m of MOBS){if(!m.alive)continue;const d=Math.abs(m.x-P.x)+Math.abs(m.z-P.z)+(m.flyer?Math.abs((m.y||0)-P.y):0);if(d>40)continue;const w=doing(m,now);if(!w)continue;const R=w[0]==='gallop'?38:w[0]==='walk'?22:w[0]==='pant'?18:w[0].startsWith('wingloop')?16:16;const p=place(m.x,m.z);if(p.d<R)want.push([p.d,m,w,R,p])}
  want.sort((a,b)=>a[0]-b[0]);const keep=new Set(want.slice(0,5).map(q=>q[1]));
  for(const[m,L]of AUD.loops)if(!keep.has(m)||!m.alive){L.g.gain.setTargetAtTime(0,c.currentTime,.12);const s=L.s;setTimeout(()=>{try{s.stop()}catch(e){}},600);AUD.loops.delete(m)}
  for(const[d,m,w,R,p]of want.slice(0,5)){let L=AUD.loops.get(m);if(L&&L.id!==w[0]){/* changed what it's doing */L.g.gain.setTargetAtTime(0,c.currentTime,.1);const s=L.s;setTimeout(()=>{try{s.stop()}catch(e){}},500);AUD.loops.delete(m);L=null}

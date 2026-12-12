@@ -1,0 +1,109 @@
+/* ======================================================================
+   ALIVE: the animals get on with their lives.
+   - Places along the animal trails where they do things: a rubbing tree where bears scratch their backs,
+     a mineral lick where deer, moose, goats and cattle stop to lick the ground, a scent post where wolves and
+     foxes sniff. They look like ordinary parts of the world.
+   - Grazers stop and stare at you before deciding whether to bolt.
+   - An animal caught on a tree notices and finds another way round.
+   - Eagles, owls and herons hunt: a dive at a fish, hare or small bird, and sometimes they catch it.
+   - Black, brown and sun bears; grizzly mothers with cubs, who will not let you near.
+   - More snakes in the rainforest (shy ones); eagles are tougher.
+   - Huge flocks crossing the sky: geese in long V's by day, starlings wheeling at dusk.
+   ====================================================================== */
+/* ---------- species ---------- */
+function addMammal(k,A,sigN){ANIM[k]=A;if(A.sig&&!IT[A.sig]){SIG[A.sig]=sigN;it(A.sig,{n:sigN,ic:'hide',c:A.c1||'#5a4030',img:null,v:Math.round(10+A.lv*A.lv*.09),wt:1,sig:1,ex:`From a ${A.n.toLowerCase()}. Proof for contracts; crafters and traders buy it too.`});NOIMG.add(A.sig)}
+ const[lo,hi]=A.stat,lvl=Math.round((lo+hi)/2),S=SZ[A.sz||'m'];const drops=[[S.meat,1,1,1],[S.bone,1,1,1],[A.sig,1,1,1]];A.drops=drops;
+ MON[k]={n:A.n,lvl,hp:hi,att:Math.round(lo*.9),str:Math.round(lo*.95),def:Math.round(lo*.8),ab:0,sb:Math.round(lo*.2),db:Math.round(lo*.1),spd:A.tm==='aggr'?4:5,agg:A.tm==='aggr'?1:0,resp:99,drops};
+ if(A.sc)mobSizeOv[k]=A.sc;if(A.tm==='aggr'&&!MSPD[k])MSPD[k]=3.3;if(A.tm!=='aggr'&&!MSPD[k])MSPD[k]=3.4}
+addMammal('blackbear',{n:'Black bear',zr:{4:4,3:4},lv:42,g:[1,1],tm:'defend',hab:[B_.FO,B_.AU,B_.TG,B_.PL,B_.RV],maxAlt:60,base:'bear',sc:1.0,pal:{'#6a4a2a':'#1c1916','#5a3a1e':'#121010'},stat:[30,52],sz:'l',sig:'black_bear_pelt',bear:1,fish:1},'Black bear pelt');
+addMammal('brownbear',{n:'Brown bear',zr:{2:5,3:6},lv:56,g:[1,1],tm:'defend',hab:[B_.TG,B_.FO,B_.RV,B_.MR],base:'bear',sc:1.18,pal:{'#6a4a2a':'#7a5232','#5a3a1e':'#5c3c22'},stat:[42,70],sz:'l',sig:'brown_bear_pelt',bear:1,fish:1},'Brown bear pelt');
+addMammal('sunbear',{n:'Sun bear',zr:{6:5},lv:30,g:[1,1],tm:'defend',hab:[B_.JU],base:'bear',sc:.72,pal:{'#6a4a2a':'#1a1612','#5a3a1e':'#2a2016'},stat:[20,40],sz:'m',sig:'sun_bear_pelt',bear:1},'Sun bear pelt');
+Object.assign(POP_CAP,{blackbear:3,brownbear:2,sunbear:2,snake:10});
+for(const k of['blackbear','brownbear','sunbear'])if(PREY.grizzly&&!PREY[k])PREY[k]=k==='sunbear'?[]:['deer','boar','beaver'];
+if(window.SNDMAP){for(const[k,p]of[['blackbear',.85],['brownbear',.75],['sunbear',1.1]])SNDMAP[k]={c:[],st:'walk',sp:.8*p,sv:.9,run:'gallop',rp:.8*p,rv:.9,dr:.8*p,pt:.85*p,eat:'flesh',ep:.9*p,d:['breath',1.2*p],v:.8};SNDNAMES.blackbear='Black bear';SNDNAMES.brownbear='Brown bear';SNDNAMES.sunbear='Sun bear'}
+/* grizzlies keep their distance unless crossed — except mothers */ANIM.grizzly.tm='defend';MON.grizzly.agg=0;
+/* rainforest snakes: many more of them, and they slip away from people */ANIM.snake.tm='flee';ANIM.snake.zr={7:1,6:1};MON.snake.agg=0;
+/* eagles are tougher birds */ANIM.eagle.lv=60;ANIM.eagle.stat=[44,70];Object.assign(MON.eagle,{lvl:57,hp:70,att:40,str:42,def:36});
+/* grizzly mothers: a quarter come with one or two cubs at half size */
+{const _eh=ecoHerd;window.ecoHerd=ecoHerd=function(k,n,x,z){const g=_eh(k,n,x,z);try{if(k==='grizzly'&&g.mem.length===1&&Math.random()<.25){const mum=g.mem[0];mum.mama=1;const nc=1+(Math.random()<.45?1:0);
+  for(let i=0;i<nc;i++){const c=spawnMob('grizzly',mum.x-1.5-i,mum.z+1+i,{x,z,r:8},0,null,null);if(!c)continue;c.grow=c.szK=.5;c.cub=1;c.hp=Math.ceil(c.d.hp*.35);c.eco={g,role:'herd'};c.home={x:c.x,y:c.y,z:c.z};g.mem.push(c)}}}catch(e){}return g}}
+/* ---------- action places along the animal trails ---------- */
+const PROPS={list:null,grid:new Map(),G:32};
+const PROPK={rub:{who:['grizzly','blackbear','brownbear','specbear','sunbear','polar'],bio:[B_.FO,B_.AU,B_.TG,B_.RV,B_.PL,B_.JU,B_.MR]},
+ lick:{who:['deer','marshdeer','reindeer','moose','goat','hcattle','cow','horse','muskox','guanaco','vicuna','tapir','capybara'],bio:null},
+ scent:{who:['wolf','fox','arcticfox','andeanfox','manedwolf','wolverine','lynx','puma','jaguar'],bio:null}};
+function props(){if(PROPS.list)return PROPS.list;if(!ATRAILS.length)return[];PROPS.list=[];const rng=mkRng(FIXSEED+4471);
+ for(const T of ATRAILS){const P=T.pts;let acc=rng()*150;for(let i=0;i+1<P.length;i++){const[ax,az]=P[i],[bx,bz]=P[i+1],L=Math.hypot(bx-ax,bz-az);if(L<1)continue;acc+=L;if(acc<190)continue;acc=0;
+   const t=rng(),x=ax+(bx-ax)*t,z=az+(bz-az)*t,ux=(bx-ax)/L,uz=(bz-az)/L,sd=rng()<.5?-1:1,ox=x-uz*sd*3.2,oz=z+ux*sd*3.2;const c=col(Math.floor(ox),Math.floor(oz));if(c.h<=SEA||(typeof nearTown==='function'&&nearTown(ox,oz,30)))continue;
+   let k=null;const r=rng();if(PROPK.rub.bio.includes(c.b)&&!c.cold&&r<.4)k='rub';else if(r<.72)k='lick';else k='scent';if(c.cold&&k==='rub')k='scent';
+   const p={k,x:ox,z:oz,y:c.h+1,tx:x,tz:z,b:c.b,cold:c.cold,id:PROPS.list.length,cool:0};PROPS.list.push(p);const key=Math.floor(ox/PROPS.G)*100003+Math.floor(oz/PROPS.G);(PROPS.grid.get(key)||PROPS.grid.set(key,[]).get(key)).push(p)}}
+ return PROPS.list}
+function propNear(x,z,R){props();const G=PROPS.G,cx=Math.floor(x/G),cz=Math.floor(z/G);let best=null,bd=R;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=PROPS.grid.get((cx+a)*100003+cz+b);if(!L)continue;for(const p of L){const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;best=p}}}return best}
+{const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){const c=_gc(cx,cz);try{props();const x0=cx*CH,z0=cz*CH;for(const p of PROPS.list){if(p.x<x0||p.x>=x0+CH||p.z<z0||p.z>=z0+CH)continue;c.objs=c.objs||[];
+   if(p.k==='rub'){const k=p.b===B_.TG?'pine':p.b===B_.AU?'maple':p.b===B_.JU?'jungle':'oak';c.objs.push({t:'tree',k,x:p.x,y:p.y,z:p.z,v:p.id*31+7,sc:1.05,rub:1});c.objs.push({t:'prop',k:'rubmark',x:p.x,y:p.y,z:p.z,a:Math.atan2(p.tx-p.x,p.tz-p.z),v:p.id})}
+   else c.objs.push({t:'prop',k:p.k,x:p.x,y:p.y,z:p.z,a:p.id*1.7,v:p.id,cold:p.cold})}}catch(e){console.error(e)}return c}}
+{const _do=drawObj;window.drawObj=drawObj=function(o){if(o.t!=='prop')return _do(o);const rng=mkRng(o.v*313+5);X.reset();X.t(o.x,o.y,o.z);X.r(1,o.a||0);
+  if(o.k==='rubmark'){/* bark worn smooth and pale on the trail side, a few hairs caught in it, scratches above */const B=cc('#a8906a');X.t(0,0,.3);box(-.22,.5,-.05,.22,1.9,.08,B);for(let i=0;i<4;i++){const y=2+i*.18;box(-.15+rng()*.1,y,0,-.12+rng()*.1+.2,y+.04,.09,cc('#d8c4a0'))}box(-.05,1.2,.08,.05,1.28,.12,cc('#3a2a1a'))}
+  else if(o.k==='lick'){/* bare trampled earth with a pale mineral crust and a crusted rock */const E=cc('#7a6448'),W=cc('#e6e0d0');blob(0,.02,0,1.6,.06,1.3,E,rng()*1e4,.3);for(let i=0;i<6;i++){const a=rng()*TAU,r=rng()*1.1;blob(Math.cos(a)*r,.07,Math.sin(a)*r,.35+rng()*.3,.04,.3,W,rng()*1e4,.2)}blob(.5,.25,-.2,.45,.32,.4,cc('#8a8478'),rng()*1e4,.3);blob(.5,.5,-.2,.32,.08,.28,W,rng()*1e4,.2)}
+  else if(o.k==='scent'){/* an old stump by the trail, darker at the base where it's been marked */const S=cc('#6a5038');blob(0,.35,0,.42,.38,.4,S,rng()*1e4,.25);blob(0,.72,0,.36,.06,.34,cc('#b09068'),rng()*1e4,.15);blob(.1,.08,.1,.6,.1,.55,cc('#4a4030'),rng()*1e4,.3);if(o.cold)blob(0,.76,0,.34,.06,.32,cc('#eef2f4'),rng()*1e4,.2)}}}
+/* ---------- behaviour layered over each animal's own movement ---------- */
+const STARE=new Set(['deer','marshdeer','reindeer','moose','goat','guanaco','vicuna','horse','muskox','hare','viscacha','capybara','tapir']);
+function propUse(m,now){const A=ANIM[m.k];if(!A||m.cub||m.fish||m.flyer||m._act||m.tgt||(m.fleeT||0)>now||now<(m._actCool||0))return;const p=propNear(m.x,m.z,9);if(!p||now<p.cool)return;
+ if(!PROPK[p.k].who.includes(m.k))return;if(Math.random()>.35){m._actCool=now+20000;return}
+ m._act={p,ph:'go',until:now+(p.k==='rub'?11000+Math.random()*7000:p.k==='lick'?15000+Math.random()*15000:5000+Math.random()*4000),t0:now};p.cool=now+40000}
+{const _mf=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z;_mf(m,dt);if(!m.alive||m.fish||m.flyer)return;const now=performance.now();
+  /* doing something at a place on the trail */const a=m._act;if(a){if(m.tgt||(m.fleeT||0)>now||now>a.until+20000){m._act=null;m._actCool=now+120000;return}const p=a.p;
+   let sx=p.x,sz=p.z;if(p.k==='rub'){const dx=p.tx-p.x,dz=p.tz-p.z,l=Math.hypot(dx,dz)||1;sx=p.x+dx/l*(.75+mobSize(m)*.35);sz=p.z+dz/l*(.75+mobSize(m)*.35)}else if(p.k==='scent'){sx=p.x+.9;sz=p.z+.4}
+   if(a.ph==='go'){const dx=sx-m.x,dz=sz-m.z,L=Math.hypot(dx,dz);if(L<.25){a.ph='do';a.until=now+(a.until-a.t0)}else{const s=Math.min(L,dt*1.4);m.x=ox+dx/L*s;m.z=oz+dz/L*s;m.yaw=Math.atan2(-dx,-dz);m.spd=1.4}}
+   if(a.ph==='do'){m.x=sx;m.z=sz;m.spd=0;if(now>a.until){m._act=null;m._actCool=now+180000+Math.random()*120000;return}
+    if(p.k==='rub'){/* back to the bark: sway side to side, up on the hind legs now and then */const yaw=Math.atan2(-(sx-p.x),-(sz-p.z));const t=now/420;m.yaw=yaw+Math.sin(t)*.22;m.x+=Math.cos(yaw)*Math.sin(t)*.12;m.z-=Math.sin(yaw)*Math.sin(t)*.12;m.rear=Math.max(0,Math.sin(now/2600))*.5;
+     if(Math.random()<dt*.6)try{part(p.x,p.y+1+Math.random(),p.z,(Math.random()-.5)*.03,.02,(Math.random()-.5)*.03,[.55,.42,.3],2)}catch(e){}}
+    else{/* head down: licking the crust, or nose to the stump */m.drink=now;m.yaw=Math.atan2(-(p.x-sx),-(p.z-sz))+(p.k==='lick'?Math.sin(now/3000)*.6:0)}}
+   return}m.rear=0;
+  /* stop and stare: a grazer that hears you looks up and watches before deciding */if(STARE.has(m.k)&&!P.invis&&!m.tgt&&!((m.fleeT||0)>now)){const d=Math.hypot(P.x-m.x,P.z-m.z);
+   if(d<42&&d>16&&!P.crouch){if(!m._stare&&now>(m._stareCool||0)&&Math.random()<dt*.8){m._stare=now+2500+Math.random()*4000;m._stareCool=now+25000}}
+   if(m._stare&&now<m._stare){m.x=ox;m.z=oz;m.spd=0;const ty=Math.atan2(-(P.x-m.x),-(P.z-m.z));let dy=((ty-m.yaw+Math.PI*3)%TAU)-Math.PI;m.yaw+=dy*Math.min(1,dt*3);m.drink=0;return}if(m._stare&&now>=m._stare)m._stare=0}
+  /* caught on a tree: notice and go round */const mv=Math.hypot(m.x-ox,m.z-oz);const wants=(m.fleeT||0)>now||m.tgt||m.spd>.3||(m.eco&&m.eco.g&&m.eco.g.state==='travel');
+  if(wants&&mv<dt*.12){m._stk=(m._stk||0)+dt}else m._stk=Math.max(0,(m._stk||0)-dt*2);
+  if(m._stk>1.2&&!m._det){let tr=null,bd=3;try{for(const t of trunksNear(m.x,m.z)){const d=Math.hypot(t.x-m.x,t.z-m.z)-t.r;if(d<bd){bd=d;tr=t}}}catch(e){}const side=Math.random()<.5?1:-1;const awy=tr?Math.atan2(m.x-tr.x,m.z-tr.z):m.yaw+Math.PI;m._det={a:awy+side*1.2,until:now+1800};m._stk=0;if(m.eco&&m.eco.g&&m.eco.g.mem[0]===m)m.eco.g.wp=null}
+  if(m._det){if(now>m._det.until)m._det=null;else{const s=dt*2.2;const nx=m.x+Math.sin(m._det.a)*s,nz=m.z+Math.cos(m._det.a)*s;const c=col(Math.floor(nx),Math.floor(nz));if(c.h>=SEA||c.ford){m.x=nx;m.z=nz;m.yaw=Math.atan2(-Math.sin(m._det.a),-Math.cos(m._det.a))}}}
+  /* grizzly mothers with cubs: come too close and she charges */if(m.mama&&!P.invis&&!P.dead){const cubs=m.eco&&m.eco.g.mem.some(c=>c.cub&&c.alive);const d=Math.hypot(P.x-m.x,P.z-m.z);if(cubs&&d<24&&!m.tgt){m.tgt=1;m.cd=1;try{animalSound(m,'alarm')}catch(e){};msg('A mother grizzly — she\'s coming for you!','#c00')}if(m.tgt&&d>60){m.tgt=0}}}}
+setInterval(()=>{try{const now=performance.now();for(const m of MOBS){if(!m.alive||Math.abs(m.x-P.x)+Math.abs(m.z-P.z)>150)continue;propUse(m,now)}}catch(e){}},700);
+/* the sounds: licking sounds like grazing; sniffing is quiet */{const _d=doing;window.doing=doing=function(m,now){if(m._act&&m._act.ph==='do'){const S=spFor(m);if(m._act.p.k==='lick')return['graze',(S&&S.ep)||1,.5];return null}if(m._stare&&now<m._stare)return null;return _d(m,now)}}
+/* a bear rearing against a tree */{const _dm=drawMob;window.drawMob=drawMob=function(m,now){if(!m.rear)return _dm(m,now);const r=m.rear;const _xr=X.r;let first=true;X.r=function(ax,an){_xr.call(X,ax,an);if(first&&ax===1){first=false;_xr.call(X,0,r);X.t(0,r*.6,0)}};try{return _dm(m,now)}finally{X.r=_xr}}}
+/* ---------- hunting from the air ---------- */
+const HUNTB={eagle:{prey:k=>k==='hare'||k==='viscacha'||k==='rat'||k==='songbird'||k.startsWith('f_trout')||k.startsWith('f_salmon')||k.startsWith('f_grayling'),R:70,ok:.45,night:0},
+ blackcrown:{prey:k=>k==='hare'||k==='songbird'||k.startsWith('f_'),R:70,ok:.5,night:0},owl:{prey:k=>k==='hare'||k==='rat'||k==='viscacha',R:45,ok:.5,night:1},
+ heron:{prey:k=>k.startsWith('f_')&&!['f_tuna','f_swordfish','f_shark','f_pike'].includes(k),R:22,ok:.55,night:0,low:1},jabiru:{prey:k=>k.startsWith('f_')&&!['f_tuna','f_swordfish','f_shark','f_pike','f_salmon'].includes(k),R:22,ok:.5,low:1},
+ gull:{prey:k=>k==='f_mackerel'||k==='f_anchovies',R:30,ok:.4,low:1}};
+function huntTick(dt){const now=performance.now();let h=12;try{h=hourNow()}catch(e){}const night=h<5||h>21;
+ for(const f of FLOCKS){const H=HUNTB[f.k];if(!H)continue;const b=f.mem[0];if(!b||!b.alive)continue;const F=b.fl;
+  if(!F.hunt){if(Math.hypot(b.x-P.x,b.z-P.z)>110||now<(f.huntCool||0)||(H.night&&!night)||(!H.night&&night&&H.night!==undefined&&H.night===1))continue;if(Math.random()>dt/25)continue;f.huntCool=now+40000;
+   let best=null,bd=H.R;for(const m of MOBS){if(!m.alive||m===b||m.flyer&&m.fl&&m.fl.st!=='perch'||!H.prey(m.k))continue;const d=Math.hypot(m.x-b.x,m.z-b.z);if(d<bd){if(m.fish){const W=waterCol(m.x,m.z);if(!W||m.y<W.top-1.4)continue}bd=d;best=m}}
+   if(best){F.hunt={prey:best,ph:'dive',t0:now};F.st='fly';F.soarT=0}continue}
+  const hu=F.hunt,pr=hu.prey;if(hu.ph==='dive'){if(!pr.alive||now-hu.t0>14000){hu.ph='up';hu.t0=now;continue}const ty=pr.fish?(waterCol(pr.x,pr.z)||{top:pr.y}).top-.1:pr.y+.3;const dx=pr.x-b.x,dy=ty-b.y,dz=pr.z-b.z,L=Math.hypot(dx,dy,dz);
+   const sp=(H.low?9:20)*dt;if(L<1.1){/* the strike */const win=Math.random()<H.ok;try{if(pr.fish){splash(pr.x,ty,pr.z)}else animalSound(pr,'die')}catch(e){}
+    if(win){pr.alive=0;const i=MOBS.indexOf(pr);if(i>=0)MOBS.splice(i,1);hu.carry=pr.k}else if(!pr.fish){pr.fleeT=now+9000;pr.panX=b.x;pr.panZ=b.z}hu.ph='up';hu.t0=now}
+   else{b.x+=dx/L*Math.min(L,sp);b.y+=dy/L*Math.min(L,sp);b.z+=dz/L*Math.min(L,sp);b.yaw=Math.atan2(-dx,-dz);F.vx=dx/L*sp/dt;F.vy=dy/L*sp/dt;F.vz=dz/L*sp/dt;b.spd=sp/dt;b.ph+=dt*(H.low?14:4)}}
+  else if(hu.ph==='up'){if(now-hu.t0>3500){F.hunt=null;continue}b.y+=dt*4;b.ph+=dt*14}}}
+function splash(x,y,z){try{burst(x,y,z,'#d8e8f0',8,.06)}catch(e){}try{playAt('splash',1,.7,x,z,40)}catch(e){}}
+{const _bt=birdTick;window.birdTick=birdTick=function(dt){const hunting=[];for(const f of FLOCKS){const b=f.mem[0];if(b&&b.fl&&b.fl.hunt)hunting.push([b,b.x,b.y,b.z])}_bt(dt);for(const[b,x,y,z]of hunting){if(b.fl&&b.fl.hunt){b.x=x;b.y=y;b.z=z}}try{huntTick(dt)}catch(e){}}}
+/* ---------- great flocks across the sky (scenery: far overhead, not hunted) ---------- */
+const SKY=[];
+function skySpawn(){let h=12;try{h=hourNow()}catch(e){}const c=col(Math.floor(P.x),Math.floor(P.z));if(c.b===BIO.JU)return;const dusk=h>17.5&&h<20.5,day=h>7&&h<17.5;if(!dusk&&!day)return;
+ const a=Math.random()*TAU,dir=a+Math.PI+(Math.random()-.5)*.8,R=260;const k=dusk&&!c.cold&&Math.random()<.7?'star':'geese';
+ const n=k==='star'?90+Math.floor(Math.random()*70):14+Math.floor(Math.random()*14);const f={k,x:P.x+Math.cos(a)*R,z:P.z+Math.sin(a)*R,y:SEA+(k==='star'?55:85)+Math.random()*20,dir,sp:k==='star'?7:11,b:[],t0:performance.now(),honk:0};
+ for(let i=0;i<n;i++){if(k==='geese'){const row=Math.ceil(i/2),side=i===0?0:(i%2?1:-1);f.b.push({ox:-row*2.2,oz:side*row*1.6,oy:(Math.random()-.5)*.6,ph:Math.random()*6})}else f.b.push({ox:(Math.random()-.5)*30,oz:(Math.random()-.5)*30,oy:(Math.random()-.5)*10,ph:Math.random()*6,s:Math.random()*6})}SKY.push(f)}
+let SKYT=performance.now()+60000;
+function skyDraw(now,dt){if(now>SKYT){SKYT=now+(100+Math.random()*160)*1000;if(SKY.length<2)skySpawn()}
+ for(let i=SKY.length-1;i>=0;i--){const f=SKY[i];f.x+=Math.cos(f.dir)*f.sp*dt;f.z+=Math.sin(f.dir)*f.sp*dt;const d=Math.hypot(f.x-P.x,f.z-P.z);if(d>420||now-f.t0>180000){SKY.splice(i,1);continue}
+  if(f.k==='geese'&&!f.honk&&d<120){f.honk=1;try{playAt('geese',1.05,.35,f.x,f.z,200)}catch(e){}}
+  const cd=Math.cos(f.dir),sd=Math.sin(f.dir),C=f.k==='geese'?[.22,.2,.18]:[.08,.08,.1],t=now/1000;
+  for(const b of f.b){let ox=b.ox,oz=b.oz,oy=b.oy;if(f.k==='star'){/* the cloud folds and turns */const w=t*.6+b.s;ox+=Math.sin(w)*8+Math.sin(t*.23+b.s*.3)*12;oz+=Math.cos(w*1.3)*8;oy+=Math.sin(w*.7)*5}
+   const x=f.x+ox*cd-oz*sd,z=f.z+ox*sd+oz*cd,y=f.y+oy;X.reset();X.t(x,y,z);X.r(1,-f.dir+Math.PI/2);const s=f.k==='geese'?1:.45,fl=Math.sin(t*(f.k==='geese'?5:12)+b.ph)*.6;X.s(s,s,s);
+   box(-.08,-.06,-.35,.08,.06,.35,C);for(const sg of[-1,1]){X.push();X.r(2,sg*fl);box(sg>0?0:-.75,-.02,-.12,sg>0?.75:0,.02,.12,C);X.pop()}if(f.k==='geese'){box(-.04,0,-.7,.04,.06,-.35,C)}}}}
+{const _de=drawEntities;window.drawEntities=drawEntities=function(){const r=_de.apply(this,arguments);try{const now=performance.now();const dt=Math.min(.1,(now-(window.__skT||now))/1000);window.__skT=now;skyDraw(now,dt)}catch(e){console.error(e)}return r}}
+/* ---------- wood: the real chop for each axe swing and each plank going in; the whole crash when a tree comes down ---------- */
+{const _snd=snd;window.snd=snd=function(t){if(t==='chop'){try{if(SET.snd&&AC&&AC.state==='running'){const b=clip('chop');if(b){const s=AC.createBufferSource();s.buffer=b;s.playbackRate.value=.92+Math.random()*.16;const g=AC.createGain();g.gain.value=.32;s.connect(g);g.connect(AC.destination);s.start();return}}}catch(e){}}return _snd(t)}}
+{const _ft=fellTree;window.fellTree=fellTree=function(tr,c){const r=_ft(tr,c);try{if(SET.snd&&AC&&AC.state==='running'){const b=clip('treefall');if(b){const s=AC.createBufferSource();s.buffer=b;const g=AC.createGain();g.gain.value=.4;s.connect(g);g.connect(AC.destination);s.start()}}}catch(e){}return r}}
+setTimeout(()=>{try{if(audCtx()){clip('chop');clip('treefall')}}catch(e){}},5000);

@@ -822,15 +822,21 @@ const CARVE={ready:0,grid:new Map(),G:8,n:0,ford:new Set(),fords:0};
   /* approaches to a raised bridge: the ground meets the deck — cut down to it, or built up into a ramp, for the last few metres */let fl=-1e9;
   {const hit=crossAt(x+.5,z+.5);if(hit&&hit.C.high&&hit.d<=hit.C.w+1.5){const C=hit.C,o=hit.t<C.t0?C.t0-hit.t:hit.t>C.t1?hit.t-C.t1:0;if(o>0&&o<10)fl=Math.round(C.D-Math.max(0,o-1)*.55-Math.max(0,hit.d-C.w)*.8)}}
   const L=CARVE.grid.get(Math.floor(x/CARVE.G)*100003+Math.floor(z/CARVE.G));let tg=1e9;
-  if(L)for(const s of L){const d=Math.hypot(x+.5-s.x,z+.5-s.z);if(d>s.w+14)continue;const t=s.p+Math.max(0,d-s.w-.3)*.62;if(t<tg)tg=t}
+  if(L)for(const s of L){const d=Math.hypot(x+.5-s.x,z+.5-s.z);if(d>s.w+14)continue;const t=s.p+Math.max(0,d-s.w-.3)*.5;if(t<tg)tg=t}
   if(fl>-1e9)tg=Math.max(tg,fl);const prot=nearTown(x,z,24)||(typeof inStruct==='function'&&inStruct(x,z));
   if(!prot){if(tg<c.h-.5){const nh=Math.max(SEA+1,Math.floor(tg+.5));if(nh<c.h){c.h0=c.h;c.h=nh;CARVE.n++}}if(fl>c.h&&fl-c.h<6){c.h0=c.h0??c.h;c.h=fl}}return c};
  window.__rawCol=_col}
-function buildCarve(){if(CARVE.ready||!TRAILS.length)return;const raw=window.__rawCol,k=.55;crossings();const deckH=(x,z,h)=>{const hit=crossAt(x,z);return hit&&hit.d<=hit.C.w+.5&&hit.t>=hit.C.t0-.5&&hit.t<=hit.C.t1+.5&&hit.C.high?hit.C.D:h};
+/* Tideglass Key: put the island town out in open, shallow-ish sea a little off the coast (checked against the finished terrain) */
+function placeKey(){const p=PLACES.find(q=>q.id==='tideglass'),S=p&&STRUCTS.find(s=>s.isle);if(!p||!S||p._keyed)return;p._keyed=1;const keep=STRUCTS.filter(s=>s!==S);const all=STRUCTS.slice();STRUCTS.length=0;STRUCTS.push(...keep);CI.clear();
+ const ir=mkRng(FIXSEED+913);let best=null,bs=-1e9;for(let k=0;k<6000;k++){const x=Math.round((ir()-.5)*7000),z=Math.round(p.tz+(ir()-.5)*1600);const c=col(x,z);if(c.b!==BIO.OC||c.h>SEA-3||c.h<SEA-40)continue;
+  let land=1e9;for(let a=0;a<16&&land>60;a++)for(let r=60;r<=340;r+=20){const q=col(Math.round(x+Math.cos(a/16*TAU)*r),Math.round(z+Math.sin(a/16*TAU)*r));if(q.h>=SEA){land=Math.min(land,r);break}}
+  if(land<110||land>340)continue;const sc=-Math.abs(z-p.tz)*.004-Math.abs(land-180)*.01-Math.abs(c.h-(SEA-10))*.03+ir()*.5;if(sc>bs){bs=sc;best={x,z}}}
+ STRUCTS.length=0;STRUCTS.push(...all);if(best){p.x=S.x=best.x;p.z=S.z=best.z;p.y=S.y=SEA+3}CI.clear()}
+function buildCarve(){if(CARVE.ready||!TRAILS.length)return;placeKey();const raw=window.__rawCol,k=.55;crossings();const deckH=(x,z,h)=>{const hit=crossAt(x,z);return hit&&hit.d<=hit.C.w+.5&&hit.t>=hit.C.t0-.5&&hit.t<=hit.C.t1+.5&&hit.C.high?hit.C.D:h};
  for(const T of TRAILS){if(T.kind==='route')continue;/* the mountain climbing routes are left as they are */const pts=T.pts,S=[];for(let i=0;i+1<pts.length;i++){const[ax,az]=pts[i],[bx,bz]=pts[i+1],L=Math.hypot(bx-ax,bz-az);for(let s=0;s<L;s+=1){const x=ax+(bx-ax)*s/L,z=az+(bz-az)*s/L;S.push({x,z,h:deckH(x,z,Math.max(SEA,raw(Math.floor(x),Math.floor(z)).h))})}}
   if(S.length<2)continue;const p=S.map(s=>s.h);for(let i=1;i<p.length;i++)p[i]=Math.min(p[i],p[i-1]+k);for(let i=p.length-2;i>=0;i--)p[i]=Math.min(p[i],p[i+1]+k);
   const fz=z=>Math.min(1,Math.abs(z)/4600);
-  for(let i=0;i<S.length;i++){if(S[i].h-p[i]<1.2)continue;/* only where the trail actually needs cutting */const s=S[i],w=(T.kind==='route'?1.1:Math.max(.75,T.w0*(1-fz(s.z)*.55)))+.8,o={x:s.x,z:s.z,p:p[i],w};
+  for(let i=0;i<S.length;i++){if(S[i].h-p[i]<1.2||S[i].h-p[i]>5.5)continue;/* only small steps are cut; a deep trench looks wrong, so big drops are left as they are *//* only where the trail actually needs cutting */const s=S[i],w=(T.kind==='route'?1.1:Math.max(.75,T.w0*(1-fz(s.z)*.55)))+.8,o={x:s.x,z:s.z,p:p[i],w};
    const g0x=Math.floor((s.x-w-15)/CARVE.G),g1x=Math.floor((s.x+w+15)/CARVE.G),g0z=Math.floor((s.z-w-15)/CARVE.G),g1z=Math.floor((s.z+w+15)/CARVE.G);
    for(let gx=g0x;gx<=g1x;gx++)for(let gz=g0z;gz<=g1z;gz++){const key=gx*100003+gz;(CARVE.grid.get(key)||CARVE.grid.set(key,[]).get(key)).push(o)}}}
  /* animal paths across rivers: a line of stones laid across the shallows where a vein meets a river */
@@ -860,11 +866,11 @@ function nearTown(x,z,m){for(const t of townList())if(Math.hypot(x-t.x,z-t.z)<t.
 {const _lv=loadVeins;window.loadVeins=loadVeins=function(){const V=window.__VEINS;if(V&&!V._tw&&typeof PLACES!=='undefined'&&PLACES.some(p=>p.x!=null)){V._tw=1;const TW=townList().map(t=>Object.assign({},t,{r:t.r+20}));
   V.T=V.T.map(pts=>{/* densify */const D=[];for(let i=0;i+1<pts.length;i++){const[a,b]=pts[i],[c,d]=pts[i+1],L=Math.hypot(c-a,d-b),n=Math.max(1,Math.ceil(L/3));for(let k=0;k<n;k++)D.push([a+(c-a)*k/n,b+(d-b)*k/n])}D.push(pts[pts.length-1]);
    let P=D;for(const t of TW){const inside=q=>Math.hypot(q[0]-t.x,q[1]-t.z)<t.r;if(!P.some(inside))continue;const out=[];let i=0;
-    while(i<P.length){if(!inside(P[i])){out.push(P[i]);i++;continue}let j=i;while(j<P.length&&inside(P[j]))j++;
+    while(i<P.length){if(!inside(P[i])){out.push(P[i]);i++;continue}let j=i;while(j<P.length&&inside(P[j]))j++;if(i===0||j>=P.length){i=j;continue}/* a trail that ends inside town just stops at its edge */
      const a0=Math.atan2((P[Math.max(0,i-1)][1])-t.z,(P[Math.max(0,i-1)][0])-t.x),a1=Math.atan2((P[Math.min(P.length-1,j)][1])-t.z,(P[Math.min(P.length-1,j)][0])-t.x);let da=a1-a0;while(da>Math.PI)da-=TAU;while(da<-Math.PI)da+=TAU;
      const n=Math.max(2,Math.ceil(Math.abs(da)*t.r/4));for(let k=0;k<=n;k++){const a=a0+da*k/n,w=Math.sin(k/n*Math.PI*3)*3;out.push([t.x+Math.cos(a)*(t.r+w),t.z+Math.sin(a)*(t.r+w)])}i=j}P=out}
    if(P===D)return pts;/* thin back out */const R=[P[0]];for(let i=1;i<P.length-1;i++)if(Math.hypot(P[i][0]-R[R.length-1][0],P[i][1]-R[R.length-1][1])>=6)R.push(P[i]);R.push(P[P.length-1]);return R.map(q=>[Math.round(q[0]),Math.round(q[1])])});
-  V.H=V.H.filter(h=>!TW.some(t=>Math.hypot(h[0]-t.x,h[1]-t.z)<t.r))}return _lv()}}
+  V.H=V.H.filter(h=>!TW.some(t=>Math.hypot(h[0]-t.x,h[1]-t.z)<t.r));/* if the trails were already built from the old lines, build them again */if(VEINS_ON){VEINS_ON=false;ATRAILS.length=0;ATGRID.clear();HOTSPOTS.length=0}}return _lv()}}
 
 /* /teleport crossing — to a random place where an animal path crosses water on stones */
 {const _rc=runCommand;window.runCommand=runCommand=function(t){const c=String(t).trim().toLowerCase().split(/\s+/);if(!((c[0]==='/teleport'||c[0]==='/tp')&&(c[1]==='crossing'||c[1]==='ford'||c[1]==='animal')))return _rc(t);
@@ -964,3 +970,6 @@ function soundTick(){const now=performance.now();if(!SET.snd)return;for(const m 
 setInterval(()=>{try{soundTick()}catch(e){}},250);
 /* warm the cache a little: renders the nearby species' takes in the background so the first call isn't silent */
 setInterval(()=>{try{if(!SET.snd||typeof OfflineAudioContext==='undefined')return;let n=0;for(const m of MOBS){if(!m.alive||(!ANIM[m.k]&&!m.fish)||Math.abs(m.x-P.x)+Math.abs(m.z-P.z)>200)continue;for(let v=0;v<5&&n<3;v++)if(!ASND.cache.has(m.k+'|'+v+'|idle')){aBuf(m.k,v,'idle');n++}for(const kd of['hurt','die','alarm'])for(let v=0;v<2&&n<4;v++)if(!ASND.cache.has(m.k+'|'+v+'|'+kd)){aBuf(m.k,v,kd);n++}if(n>=3)break}}catch(e){}},700);
+/* no trees standing in a footpath or on an animal trail (animals were getting caught on them) */
+{const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){const c=_gc(cx,cz);try{if(c.objs&&c.objs.length){if(typeof loadVeins==='function')loadVeins();c.objs=c.objs.filter(o=>{if(o.t!=='tree'&&o.t!=='bush')return true;const x=Math.floor(o.x),z=Math.floor(o.z);
+  if(onTrail(x,z,1)||onTrail(x+1,z,1)||onTrail(x-1,z,1)||onTrail(x,z+1,1)||onTrail(x,z-1,1))return false;if(trailNear(o.x,o.z,1.8))return false;return true})}}catch(e){console.error(e)}return c}}

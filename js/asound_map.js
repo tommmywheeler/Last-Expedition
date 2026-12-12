@@ -50,6 +50,8 @@ const SNDMAP=(()=>{
   pheasant:{c:[],fl:'flutter'},grouse:{c:[],fl:'flutter'},ptarmigan:{c:[],fl:'flutter'}};
  /* no more than ten sounds for any one animal: the best calls are listed first, the rest are dropped */
  for(const k in M){const S=M[k];const n=()=>S.c.length+['a','h','d'].filter(q=>S[q]).length+['st','run','eat','dr','pt','fl'].filter(q=>S[q]).length;while(n()>10&&S.c.length)S.c.pop()}
+ /* everything dies with a sound: birds with a last clatter of wings, others with a last breath, pitched to size */
+ for(const k in M){const S=M[k];if(S.d)continue;S.d=S.fl?[S.fl==='flutters'?'flutters':'flutter',1.05]:['breath',S.pt?Math.min(1.9,S.pt*1.3):1.6]}
  for(const k in M)if(M[k].v==null)M[k].v=['oldgrizzly','whitemaw','longtooth','rivercoil'].includes(k)?1:.8;
  return M})();
 const AMBMAP={dawn:'amb_dawn',garden:'amb_garden',river:'amb_river',forest:'amb_forest',stream:'amb_stream',frogs:'amb_frogs',farm:'amb_farm'};

@@ -35,8 +35,8 @@ addEventListener('keydown',e=>{const t=e.target;if(t&&(t.tagName==='INPUT'||t.ta
 const STEPSET={dirt:8,stone:8,snow:2,wood:2,water:2};let STEPLAST='';
 function stepKind(){if(P.inWater)return'water';const x=Math.floor(P.x),z=Math.floor(P.z),b=getB(x,Math.floor(P.y-.2),z);
  if(b===SNOWG||b===SNOW||b===ICE)return'snow';if(b===PLANKS||b===CRATE||(b>=LOG0&&b<LOG0+6)||b===DEADLOG)return'wood';if(b===STONE||b===COBBLE||b===BRICK||b===PLAZA||b===GRAVEL||b===BEDROCK||b===BARRIER)return b===BARRIER?(col(x,z).ford?'stone':'wood'):'stone';return'dirt'}
-{const _snd=snd;window.snd=snd=function(t){if(t!=='step')return _snd(t);try{if(!SET.snd)return;const k=stepKind(),n=STEPSET[k];let i;do{i=1+Math.floor(Math.random()*n)}while(n>1&&'step'+k+'_'+i===STEPLAST);STEPLAST='step'+k+'_'+i;
-  const b=clip('steps/'+STEPLAST);if(!b)return;const c=AC;if(!c||c.state!=='running')return;const s=c.createBufferSource();s.buffer=b;s.playbackRate.value=.94+Math.random()*.12;const g=c.createGain();g.gain.value=(P.running?.32:.22)*(P.crouch?.5:1);s.connect(g);g.connect(c.destination);s.start()}catch(e){}}}
+{const _snd=snd;window.snd=snd=function(t){if(t!=='step')return _snd(t);try{if(!SET.snd)return;/* slower, softer steps */const tn=performance.now();if(tn-(MUS.stepT||0)<(P.running?420:640))return;MUS.stepT=tn;const k=stepKind(),n=STEPSET[k];let i;do{i=1+Math.floor(Math.random()*n)}while(n>1&&'step'+k+'_'+i===STEPLAST);STEPLAST='step'+k+'_'+i;
+  const b=clip('steps/'+STEPLAST);if(!b)return;const c=AC;if(!c||c.state!=='running')return;const s=c.createBufferSource();s.buffer=b;s.playbackRate.value=.94+Math.random()*.12;const g=c.createGain();g.gain.value=(P.running?.13:.08)*(P.crouch?.5:1);s.connect(g);g.connect(c.destination);s.start()}catch(e){}}}
 /* load the steps early */setTimeout(()=>{try{if(!audCtx())return;for(const k in STEPSET)for(let i=1;i<=STEPSET[k];i++)clip('steps/step'+k+'_'+i)}catch(e){}},4000);
 addEventListener('pointerdown',()=>{try{if(AC&&AUD.buf.size<30)for(const k in STEPSET)for(let i=1;i<=STEPSET[k];i++)clip('steps/step'+k+'_'+i)}catch(e){}},{once:true});
 /* /music — play this area's music now (/music storm, /music snow … for a particular track; /music stop to stop it) */
@@ -46,3 +46,18 @@ addEventListener('pointerdown',()=>{try{if(AC&&AUD.buf.size<30)for(const k in ST
  if(MUS.muted){MUS.muted=false;try{localStorage.setItem('eb_music_off','0')}catch(e){}}
  let id=c[1];if(id&&!ALL.includes(id))return msg('Tracks: '+ALL.join(', ')+'. Or just /music for this area.','#a40');
  if(!id){const L=MUSIC_FOR();id=L[Math.floor(Math.random()*L.length)]}MUS.next=0;musPlay(id)}}
+
+/* the music steps back when something worth hearing is close: a predator, a big or rare animal */
+const MUS_COMMON=new Set(['deer','marshdeer','reindeer','hare','viscacha','songbird','chicken','sheep','goat','cow','hcattle','boar','peccary','rat','raven','duck','gull','capybara','beaver','coati','guanaco','vicuna','pheasant','grouse','ptarmigan','crab','scorpion','horse']);
+setInterval(()=>{try{if(!MUS.el||!AC)return;let near=false;for(const m of MOBS){if(!m.alive||m.fish||MUS_COMMON.has(m.k)||!ANIM[m.k])continue;if(Math.abs(m.x-P.x)+Math.abs(m.z-P.z)<55&&Math.hypot(m.x-P.x,m.z-P.z)<45){near=true;break}}
+ const want=musVol()*(near?.22:1);if(Math.abs((MUS._duck??-1)-want)>.01){MUS._duck=want;MUS.el.g.gain.setTargetAtTime(want,AC.currentTime,near?.6:2.5)}}catch(e){}},700);
+/* which track is playing (shown small, bottom left, while it plays) */
+const MUS_NAMES={plains:'Sunset Plains — Yoiyami',forest:'Forest Whisper — Cleyton Kauffman',snow:'Through the Snow — Cleyton Kauffman',snow_slow:'Through the Snow (slowed) — Cleyton Kauffman',mountains:'Ice Village — KarateStudios',rainforest:'Chill Jungle Ambient — Tausdei',swamp:'Mystery Forest',savanna:'The Desert of Dreams — Caryil',desert:'Caravan — yd',sea:'Deep Sea — Umplix',storm_coming:'November Snow',storm:'Eye of the Storm'};
+{const d=document.createElement('div');d.id='mustrack';d.style.cssText='position:fixed;left:16px;bottom:14px;font:13px Georgia,serif;color:#f1e6cf;opacity:0;transition:opacity 1.5s;pointer-events:none;z-index:25;text-shadow:0 1px 3px #000';document.body.appendChild(d);
+ setInterval(()=>{const on=!!(MUS.cur&&MUS.el)&&!MUS.muted;d.textContent=on?'♪ '+(MUS_NAMES[MUS.cur]||MUS.cur):d.textContent;d.style.opacity=on?'.75':'0'},800)}
+/* the held item's name: in the temperature's typeface and size, centred just above the health */
+(function(){const st=document.createElement('style');st.textContent=`#hbname{font:17px 'RSQuill8','RS',monospace!important;font-weight:400!important;color:#efe2c4!important;text-shadow:1px 1px 0 #000,0 0 4px #000!important;white-space:nowrap;transform:translateX(-50%)!important}`;document.head.appendChild(st);
+ const place=()=>{const e=$('#hbname'),h=document.querySelector('#vit .hpn');if(!e||!h)return;const r=h.getBoundingClientRect();if(!r.width)return;e.style.setProperty('left',(r.left+r.width/2)+'px','important');e.style.setProperty('bottom',(innerHeight-r.top+6)+'px','important')};
+ const _a=ACTT;window.ACTT=ACTT=function(n){place();return _a(n)};addEventListener('resize',place);setTimeout(place,1500)})();
+/* the track name sits top left, out of the way of the temperature */
+setTimeout(()=>{const d=document.getElementById('mustrack');if(d){d.style.left='16px';d.style.bottom='auto';d.style.top='36px'}},0);

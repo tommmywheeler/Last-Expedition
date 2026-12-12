@@ -86,12 +86,15 @@ function placePlaces(){const rng=mkRng(FIXSEED+77);ROUTE_CAIRNS.length=0;PLACES.
  const flatAt=(x,z,r)=>{let lo=1e9,hi=-1e9;for(let dz=-r;dz<=r;dz+=r/2)for(let dx=-r;dx<=r;dx+=r/2){const c=col(Math.round(x+dx),Math.round(z+dz));lo=Math.min(lo,c.h);hi=Math.max(hi,c.h)}return[lo,hi]};
  for(const p of PLACES){let best=null,bs=-1e9;const cx=(rng()-.5)*(p.peak?500:3600),cz=p.tz+(rng()-.5)*(p.peak?200:600);
   for(let k=0;k<(p.peak?900:260);k++){const a=rng()*TAU,r=Math.sqrt(rng())*(p.peak?1400:900),x=Math.round(cx+Math.cos(a)*r),z=Math.round(cz+Math.sin(a)*r*.6);const c=col(x,z);
-   if(p.island){if(c.b!==BIO.OC||c.h>SEA-4)continue;const sc=-Math.abs(z-p.tz)*.01+rng();if(sc>bs){bs=sc;best={x,z}}continue}
+   if(p.island)continue;/* islands are placed separately, below */
    if(c.h<SEA+2)continue;
    if(p.peak){if(c.b!==BIO.MO)continue;const sc=c.h-Math.abs(z-p.tz)*.01;(p.cands=p.cands||[]).push({x,z,h:c.h,sc});if(sc>bs){bs=sc;best={x,z,h:c.h}}continue}
    const[lo,hi]=flatAt(x,z,16);if(hi-lo>7)continue;let sc=-(hi-lo)-Math.abs(c.h-SEA-8)*.15+rng()*2;
    if(p.coast||p.river){let w=0;for(let i=0;i<8;i++){const q=col(Math.round(x+Math.cos(i/8*TAU)*60),Math.round(z+Math.sin(i/8*TAU)*60));if(q.h<SEA)w++}sc+=w?6+w:-8}
    if(c.b===BIO.MO||c.b===BIO.HI)sc-=6;if(sc>bs){bs=sc;best={x,z}}}
+  if(p.island){/* a key: a little island in shallow sea, a short raft trip off the coast */const ir=mkRng(FIXSEED+913);for(let k=0;k<6000;k++){const x=Math.round((ir()-.5)*7000),z=Math.round(p.tz+(ir()-.5)*1600);const c=col(x,z);if(c.b!==BIO.OC||c.h>SEA-3||c.h<SEA-40)continue;
+    let land=1e9;for(let a=0;a<16&&land>60;a++)for(let r=60;r<=340;r+=20){const q=col(Math.round(x+Math.cos(a/16*TAU)*r),Math.round(z+Math.sin(a/16*TAU)*r));if(q.h>=SEA){land=Math.min(land,r);break}}
+    if(land<110||land>340)continue;const sc=-Math.abs(z-p.tz)*.004-Math.abs(land-180)*.01-Math.abs(c.h-(SEA-10))*.03+ir()*.5;if(sc>bs){bs=sc;best={x,z}}}}
   if(!best)best={x:Math.round(cx),z:Math.round(cz)};p.x=best.x;p.z=best.z;
   if(p.peak){p.cands=(p.cands||[]).sort((a,b)=>b.sc-a.sc);}
   if(p.peak){/* climb to the true local summit */for(let it=0;it<200;it++){let bx=p.x,bz=p.z,bh=col(p.x,p.z).h;for(let dz=-16;dz<=16;dz+=4)for(let dx=-16;dx<=16;dx+=4){const h=col(p.x+dx,p.z+dz).h;if(h>bh){bh=h;bx=p.x+dx;bz=p.z+dz}}if(bx===p.x&&bz===p.z)break;p.x=bx;p.z=bz}best.h=col(p.x,p.z).h}
@@ -128,7 +131,7 @@ function colCalc(x,z){let c;
  /* climate: one smooth temperature field (°C at sea level), so snowfields fade gradually into temperate land */
  let T=climT(x,z);const Z_=zoneOf(x,z).id;
  /* terrain */
- let land=Math.max(smooth(THR.cO-.02,THR.cO+.05,cont),smooth(1100,650,d));/* southern archipelago: the land breaks into islands */if(z>7400){const isl=smooth(.56,.63,fbm(x,z,300,S_+740,3));land=Math.min(land,lerp(1,isl,smooth(7400,8200,z)))}{const ti=PLACES[6];if(ti.x!=null)land=Math.max(land,smooth(170,80,Math.hypot(x-ti.x,z-ti.z)))}const FH=PLACES[3];
+ let land=Math.max(smooth(THR.cO-.02,THR.cO+.05,cont),smooth(1100,650,d));/* southern archipelago: the land breaks into islands */if(z>7400){const isl=smooth(.56,.63,fbm(x,z,300,S_+740,3));land=Math.min(land,lerp(1,isl,smooth(7400,8200,z)))}/* Tideglass Key's island is shaped further down, with the town */const FH=PLACES[3];
  const jt=(fbm(x,z,55,S_+910,2)-.5)*.07,jT=(fbm(x,z,70,S_+920,2)-.5)*5;const mk=mkAt(x,z);/* blended across zone borders (a hard switch here made long straight cliffs) */let M=smooth(THR.m55-mk,THR.m90-mk,mt);M*=smooth(700,1800,d);/* the Heartlands around Brackenford stay open and gently rolling; mountains start well beyond *//* mountains ring the home valley */
  const wx_=x+(fbm(x,z,400,S_+350,2)-.5)*260,wz_=z+(fbm(x,z,400,S_+360,2)-.5)*260;const rr_=(v,e)=>clamp(1+e-Math.sqrt((v*2-1)*(v*2-1)+e*e),0,1);/* ridge with a rounded crest instead of a sharp cusp */const rd=rr_(fbm(wx_,wz_,820,S_+330,3),.2),rd2=rr_(fbm(wx_,wz_,260,S_+340,3),.24);
  const lx_=x+(fbm(x,z,300,S_+430,2)-.5)*180,lz_=z+(fbm(x,z,300,S_+440,2)-.5)*180;const low=SEA+4+(fbm(lx_,lz_,230,S_+400,3)-.5)*20+(fbm(lx_,lz_,70,S_+410,2)-.5)*6+Math.pow(fbm(x,z,500,S_+450,2),3)*18;
@@ -165,7 +168,8 @@ function colCalc(x,z){let c;
     if(al>0){const off=Math.sin(al/16)*2.4*Math.min(1,al/12),pp=Math.abs(cr-off);f=Math.max(f,T-.74*Math.max(0,al-3.4)-1.05*Math.max(0,pp-1.9)+(pp>1.9?jit*.5+relief*Math.min(1,(pp-1.9)/4)*.8:0))}
     for(const[ox,oz,ht,r,sl]of s.fing){const d2=Math.hypot(x-ox,z-oz)+jit*.3;if(d2<30)f=Math.max(f,ht-Math.max(0,d2-r)*sl+(d2>r?relief*.4:0))}
     const E=T-(dd-3.6)*(1.35-.6*clamp(cs,0,1));const nh=Math.min(f,Math.max(h,E));if(nh!==h){h=nh;str=0}}}
- for(const s of STRUCTS)if(s.flat&&Math.abs(x-s.x)<=s.r+6&&Math.abs(z-s.z)<=s.r+6){const dd=Math.max(Math.abs(x-s.x),Math.abs(z-s.z));const k=smooth(s.r+6,s.r,dd);h=lerp(h,s.y,k);if(dd<=s.r&&s.bio!=null)b=s.bio;str=0}
+ for(const s of STRUCTS)if(s.isle&&Math.abs(x-s.x)<s.r+90&&Math.abs(z-s.z)<s.r+90){/* the key: a round island, a sandy rim and palms, shelving into the sea */const dd=Math.hypot(x-s.x,z-s.z)+(fbm(x,z,40,S_+611,2)-.5)*26,R=s.r+30;if(dd<R+50){const top=s.y,k=smooth(R+50,R-6,dd);const ih=dd<R?lerp(SEA+1,top,smooth(R,s.r+4,dd)):lerp(h,SEA-2,smooth(R+50,R,dd));h=dd<R?Math.max(h,ih):h<SEA?Math.min(SEA-2,Math.max(h,ih)):h;if(dd<R)b=dd<s.r+4?(s.bio??BIO.BE):BIO.BE;str=0}continue}
+ for(const s of STRUCTS)if(s.flat&&!s.isle&&Math.abs(x-s.x)<=s.r+6&&Math.abs(z-s.z)<=s.r+6){const dd=Math.max(Math.abs(x-s.x),Math.abs(z-s.z));const k=smooth(s.r+6,s.r,dd);h=lerp(h,s.y,k);if(dd<=s.r&&s.bio!=null)b=s.bio;str=0}
  const Tl=T-Math.max(0,h-SEA-10)*.14;const cold=!main&&Tl<-1;const zone_=Z_;
  c={b,h:Math.round(h),t:tn,m:mn,f:fn,v:0,e:cont,d,cold,zone,main,T,Tl,M,str,Z:zone_,flow:str||b===BIO.RV?1:0,trail:0};return c}
 
@@ -177,7 +181,7 @@ function planStructs(){STRUCTS.length=0;CI.clear();calib();placePlaces();CI.clea
  const Z=(kind,n,zn,r,br)=>STRUCTS.push({kind,n,x:zn.x,z:zn.z,r,br,y:TH,zone:1});
  Z('grave','Old Graveyard',ZN.grave,10,12);Z('gob','Abandoned Village',ZN.gob,12,15);Z('docks','Mirror Lake Docks',{x:ZN.lake.x+ZN.lake.r-2,z:ZN.lake.z},0,28);Z('quarryz','Ironvale Quarry',ZN.quarry,0,34);Z('farmz','Brackenford Farm',ZN.farm,0,18);Z('woodsz','Elder Woods',ZN.woods,0,62);Z('magicz','Mystic Glade',ZN.magic,0,16);
  const add=(kind,n,p,r,extra={})=>{if(p){const s=Object.assign({kind,n,x:p.x,z:p.z,y:p.y,r,flat:1},extra);STRUCTS.push(s);CI.clear();return s}};
- for(const pl of PLACES){const sp=pl.id==='perch';const S={kind:pl.small?'perch':'village',n:pl.n,id:pl.id,x:pl.x,z:pl.z,y:pl.y,r:pl.small?5:17,flat:sp?0:1,bio:pl.small?null:pl.bio,place:pl};
+ for(const pl of PLACES){const sp=pl.id==='perch';const S={kind:pl.small?'perch':'village',n:pl.n,id:pl.id,x:pl.x,z:pl.z,y:pl.y,r:pl.small?5:17,flat:sp?0:1,bio:pl.small?null:pl.bio,place:pl,isle:pl.island?1:0};
   if(sp&&!pl.raised){/* raise the hut onto its finger, 12 blocks above the summit; the ridge heads off towards where the climbing route arrives */pl.raised=1;pl.y=Math.min(HY-6,pl.y+12);S.y=pl.y;
    const q=ROUTE_PTS[Math.min(9,ROUTE_PTS.length-1)]||[pl.x,pl.z+10];let ux=q[0]-pl.x,uz=q[1]-pl.z;const L=Math.hypot(ux,uz)||1;ux/=L;uz/=L;
    Object.assign(S,{spire:1,ux,uz,fing:[[pl.x-ux*7+uz*7,pl.z-uz*7-ux*7,pl.y-4,1.6,3.2],[pl.x-ux*8-uz*6,pl.z-uz*8+ux*6,pl.y-7,1.4,3.2],[pl.x-ux*24+uz*14,pl.z-uz*24-ux*14,pl.y-13,3,1.5]]})
@@ -219,7 +223,7 @@ function trailPath(ax,az,bx,bz,seed){const G=12,HC=new Map(),h=(i,j)=>{const k=i
  const DN=new Set();while(hp.length&&it++<400000){const[,i,j]=pop();const ku=K(i,j);if(DN.has(ku))continue;DN.add(ku);const gu=g.get(ku);if(Math.abs(i-ti)<=1&&Math.abs(j-tj)<=1){end=[i,j];break}const hu=h(i,j);
   for(const[a_,b_]of nb){const vi=i+a_,vj=j+b_;if(Math.abs(vi*G)>BOX.x||Math.abs(vj*G)>BOX.z)continue;const hv=h(vi,vj),run=G*Math.hypot(a_,b_);
    const hm=col(Math.round((i+vi)*G/2),Math.round((j+vj)*G/2)).h;const st=Math.max(Math.abs(hm-hu),Math.abs(hv-hm));
-   let c=run*(1+Math.abs(hv-hu)/run*5)*(.55+1.3*fbm(vi*G,vj*G,320,seed,2));if(st>run*.42)c+=run*25;if(hv<SEA+1)c+=run*6;else if(hm<SEA+1)c+=run*2;if(window.__tpPen)c+=window.__tpPen(vi,vj,run);
+   let c=run*(1+Math.abs(hv-hu)/run*5)*(.55+1.3*fbm(vi*G,vj*G,320,seed,2));if(st>run*.42)c+=run*25;if(hv<SEA+1)c+=run*6;else if(hm<SEA+1)c+=run*2;else if(h(vi+1,vj)<SEA||h(vi-1,vj)<SEA||h(vi,vj+1)<SEA||h(vi,vj-1)<SEA)c+=run*1.6;/* keep back from river banks rather than running along the edge */if(window.__tpPen)c+=window.__tpPen(vi,vj,run);
    const ng=gu+c,kv=K(vi,vj);if(DN.has(kv))continue;if(ng<(g.get(kv)??1e18)){g.set(kv,ng);from.set(kv,ku);push(ng+H(vi,vj),vi,vj)}}}
  if(!end){(window.__tfail=window.__tfail||[]).push([ax,az,bx,bz,it]);return trailWalk(ax,az,bx,bz,seed)}
  let pts=[];let k=K(end[0],end[1]);while(k!==undefined){const i=Math.round(k/131072),j=k-i*131072;pts.push([i*G,j*G]);k=from.get(k)}pts.reverse();pts[0]=[ax,az];pts.push([bx,bz]);
