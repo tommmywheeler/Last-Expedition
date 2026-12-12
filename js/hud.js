@@ -423,7 +423,7 @@ const BIRDS=[];const BTYPES={
  raptor:{n:'eagle',c:['#4a3020','#5a3a24'],h:'#e8e0d0',b:'#e0b030',sz:1.05,spd:12,flock:[1,1],alt:[30,60],rest:[15,40],hop:[80,200],soar:1},
  parrot:{n:'macaw',c:['#d02020','#2050d0','#20a040'],w:'#e0c020',b:'#eee',sz:.55,spd:10,flock:[2,4],alt:[3,8],rest:[5,14],hop:[25,70]},
  duck:{n:'duck',c:['#6a5a40','#3a5a30'],h:'#2a6a3a',b:'#e0a030',sz:.5,spd:11,flock:[2,5],alt:[2,6],rest:[8,20],hop:[40,120],water:1},
- heron:{n:'heron',c:['#a0a8b0','#8a929a'],h:'#e8e8ea',b:'#e0b040',sz:.85,spd:7,flock:[1,1],alt:[3,8],rest:[15,40],hop:[50,140],water:1,legs:1},
+ heron:{n:'heron',c:['#a0a8b0','#8a929a'],h:'#e8e8ea',b:'#e0b040',sz:.55,spd:7,flock:[1,1],alt:[3,8],rest:[15,40],hop:[50,140],water:1,legs:1},
  owl:{n:'owl',c:['#e8e4dc'],h:'#f2f2f0',b:'#2a2826',sz:.6,spd:8,flock:[1,1],alt:[4,10],rest:[20,50],hop:[60,160]},
  gull:{n:'gull',c:['#e8eaec','#d8dce0'],w:'#8a929a',b:'#e0b040',sz:.58,spd:10,flock:[2,5],alt:[4,14],rest:[6,16],hop:[40,120],coast:1}};
 const TREETOP={pine:6.9,yew:5.6,oak:4.6,tree:4.2,maple:4.4,willow:3.9,acacia:3.6,jungle:7.6,palm:5.4,magic:4.6,dead:2.9};
@@ -491,7 +491,7 @@ function roostType(x,z){const c=col(x,z);if(c.h<SEA+1)return null;if(typeof inSt
 function roosts(){if(ROOST.list)return ROOST.list;if(!ATRAILS.length)return[];ROOST.list=[];const RC=ROOST.RC,L=Math.floor(4800/RC);
  for(let gz=-L;gz<L;gz++)for(let gx=-L;gx<L;gx++){const h=(i)=>h3(gx*13+i,907,gz*7);if(h(0)<.12)continue;let r=null;
   for(let i=0;i<6&&!r;i++){let x=Math.floor(gx*RC+40+h(i+1)*(RC-80)),z=Math.floor(gz*RC+40+h(i+11)*(RC-80));let t=roostType(x,z);if(!t)continue;
-   if(t==='shore'){const d=drinkNear(x,z,130);x=Math.round(d.wx*.35+d.x*.65);z=Math.round(d.wz*.35+d.z*.65)}if(t==='sea'){/* out onto the shore edge facing the sea */for(let a=0;a<8;a++){const qx=Math.round(x+Math.cos(a*.785)*45),qz=Math.round(z+Math.sin(a*.785)*45);if(col(qx,qz).b===BIO.OC){for(let f=1;f>.2;f-=.08){const px=Math.round(x+(qx-x)*f),pz=Math.round(z+(qz-z)*f);if(col(px,pz).h>=SEA){x=px;z=pz;break}}break}}}
+   if(t==='shore'){/* along the bank from the animals' drinking place, not on top of it */const d=drinkNear(x,z,130);const nx=d.nx||0,nz=d.nz||0,tx=-nz,tz=nx;let px=Math.round(d.wx*.35+d.x*.65),pz=Math.round(d.wz*.35+d.z*.65);if(nx||nz){for(const side of[1,-1]){let ok=false;for(const r of[14,18,22,11]){const qx=Math.round(d.x+tx*side*r),qz=Math.round(d.z+tz*side*r);const c0=col(qx,qz);if(c0.h<SEA)continue;let wet=false;for(let k=1;k<=4;k++)if(col(Math.round(qx-nx*k),Math.round(qz-nz*k)).h<SEA){wet=true;break}if(!wet)continue;if(drinkNear(qx,qz,9))continue;px=qx;pz=qz;ok=true;break}if(ok)break}}x=px;z=pz}if(t==='sea'){/* out onto the shore edge facing the sea */for(let a=0;a<8;a++){const qx=Math.round(x+Math.cos(a*.785)*45),qz=Math.round(z+Math.sin(a*.785)*45);if(col(qx,qz).b===BIO.OC){for(let f=1;f>.2;f-=.08){const px=Math.round(x+(qx-x)*f),pz=Math.round(z+(qz-z)*f);if(col(px,pz).h>=SEA){x=px;z=pz;break}}break}}}
    r={x:x+.5,z:z+.5,t,y:Math.max(SEA,col(x,z).h)+1,id:ROOST.list.length,nb:[]}}
   if(r){ROOST.list.push(r);ROOST.grid.set(Math.floor(r.x/RC)*100003+Math.floor(r.z/RC),r)}}
  /* flight lines: each roost to its 3 nearest neighbours */for(const r of ROOST.list){const n=ROOST.list.filter(q=>q!==r).map(q=>[q,Math.hypot(q.x-r.x,q.z-r.z)]).filter(e=>e[1]<900).sort((a,b)=>a[1]-b[1]).slice(0,3);for(const[q]of n){if(!r.nb.includes(q))r.nb.push(q);if(!q.nb.includes(r))q.nb.push(r)}}

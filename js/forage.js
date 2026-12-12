@@ -31,3 +31,14 @@ function wbPick(o,eatNow){wbRefresh(o);if(!wbAvail(o))return msg('There are no r
 {const _ec=extraCand;window.extraCand=extraCand=function(cand){_ec(cand);const pcx=Math.floor(P.x/CH),pcz=Math.floor(P.z/CH);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const c=CHUNKS.get(ck(pcx+dx,pcz+dz));if(!c||!c.objs)continue;
   for(const o of c.objs)if(o.t==='wberry'&&Math.abs(o.x-P.x)<6&&Math.abs(o.z-P.z)<6){wbRefresh(o);const s=.85*o.sc;cand.push({e:o,type:'wberry',b:{x0:o.x-s,x1:o.x+s,y0:o.y,y1:o.y+.95*o.sc,z0:o.z-s,z1:o.z+s}})}}}}
 EXTRA_OPTS.wberry=tg=>{const o=tg.e,n=wbAvail(o)?IT[o.kind].n:'Berry bush (picked)';return wbAvail(o)?[{a:'Pick',t:n,tc:'#0ff',fn:()=>wbPick(o,false)},{a:'Eat from',t:n,tc:'#0ff',fn:()=>wbPick(o,true)}]:[{a:'Examine',t:n,tc:'#0ff',fn:()=>msg('Picked clean. The berries will ripen again in a while.','#333')}]};
+
+/* ======================================================================
+   INVISIBLE BLOCKERS — every tree, rock and stump puts an invisible solid block where its trunk stands. When trees were
+   cleared off the trails (and round springs, drinking places and so on) the blocks stayed behind: that's what you kept
+   walking into on the trails and had to jump over. After a chunk is made, any such block with nothing standing on it goes.
+   And animals don't catch on tree trunks at all: they slip past them (the soft push round trunks still steers them).
+   ====================================================================== */
+{const BH=new Set(['tree','rock','stump','furnace','anvil','range','altar','booth','stall','lamp','tent','well','hay','cart','fence']);
+ const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){const c=_gc(cx,cz);try{const x0=cx*CH,z0=cz*CH,d=c.d,I=(lx,y,lz)=>(y*CH+lz)*CH+lx;const keep=new Set();for(const o of c.objs||[])if(!(o.t==='tree'&&o.cut)){const kx=Math.floor(o.x)-x0,kz=Math.floor(o.z)-z0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(o.t!=='tree'&&o.t!=='rock'&&o.t!=='bush'||(!a&&!b))keep.add((kx+a)+','+(kz+b))}
+  for(let lz=0;lz<CH;lz++)for(let lx=0;lx<CH;lx++){if(keep.has(lx+','+lz))continue;const h=col(x0+lx,z0+lz).h;if(h<SEA)continue;for(let y=Math.max(1,h-3);y<=h+5&&y<HY;y++){const i=I(lx,y,lz);if(d[i]===BARRIER)d[i]=A}}}catch(e){console.error(e)}return c}}
+{const _me=moveEnt;window.moveEnt=moveEnt=function(){const was=NATB[BARRIER];NATB[BARRIER]=1;try{return _me.apply(this,arguments)}finally{NATB[BARRIER]=was}}}
