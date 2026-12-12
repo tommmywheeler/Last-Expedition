@@ -279,7 +279,7 @@ function genChunk(cx,cz){const d=new Uint8Array(CH*CH*HY),x0=cx*CH,z0=cz*CH,top=
   for(let y=0;y<=h;y++){let id;if(y===0)id=BEDROCK;else if(y===h)id=topB;else if(y>=h-3)id=sub;else id=STONE;
    d[idx(lx,y,lz)]=id}
   if(b===BIO.VO&&fbm(x,z,18,S_+300,2)>.7&&!road){d[idx(lx,h,lz)]=LAVA}
-  for(let y=h+1;y<=SEA;y++)d[idx(lx,y,lz)]=(y===SEA&&c.cold&&!(c.b===BIO.OC&&h<SEA-7))?ICE:WATER;/* deep open ocean stays unfrozen (leads in the pack ice) */
+  for(let y=h+1;y<=SEA;y++)d[idx(lx,y,lz)]=(y===SEA&&c.cold&&(c.Tl<-5||c.b===BIO.SN||c.b===BIO.TG||c.b===BIO.MO||c.b===BIO.HI)&&!(c.b===BIO.OC&&h<SEA-7))?ICE:WATER;/* deep open ocean stays unfrozen (leads in the pack ice) */
   if(strm&&strm<HY-2){/* keep water inside its banks: never higher than the lowest dry neighbour */let bank=1e9,bankHi=-1e9,top=strm;for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dz)continue;const n=col(x+dx,z+dz);if(!n.str){bank=Math.min(bank,n.h);bankHi=Math.max(bankHi,n.h)}else if(!dx||!dz){if(n.str>top+1)top=Math.max(top,n.str-1)}}
    top=top>strm?Math.min(top,Math.max(bank,bankHi-1)):Math.min(top,bank);/* a fall can stand taller than the low bank beside it */for(let y=h+1;y<=top;y++)d[idx(lx,y,lz)]=WATER}
   if(road&&h<SEA){d[idx(lx,SEA+1,lz)]=PLANKS;if(bridge&&(x+z)%4===0)for(let y=h+1;y<=SEA;y++)d[idx(lx,y,lz)]=LOG0;h=SEA+1}/* bridge deck, with posts down into the water */

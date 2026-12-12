@@ -158,7 +158,7 @@ const CARNI=new Set(Object.keys(typeof PREY!=='undefined'?PREY:{}));
 function needsOf(m){const A=ANIM[m.k];return A&&!m.flyer&&!m.fish&&!A.aq&&!A.legend}
 {const _mf=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z;_mf(m,dt);if(!m.alive||!needsOf(m))return;const now=performance.now();
   if(m.thirst==null){m.thirst=30+Math.random()*70;m.hunger=30+Math.random()*70}
-  m.thirst=Math.max(0,m.thirst-dt*100/(170+(m.k.length%5)*15));m.hunger=Math.max(0,m.hunger-dt*100/(230+(m.k.length%7)*15));
+  m.thirst=Math.max(0,m.thirst-dt*100/(480+(m.k.length%5)*40));m.hunger=Math.max(0,m.hunger-dt*100/(230+(m.k.length%7)*15));
   const g=m.eco&&m.eco.g;if(g&&g.state==='feed')m.hunger=Math.min(100,m.hunger+dt*9);
   if(CARNI.has(m.k)&&!['grizzly','blackbear','brownbear','sunbear','specbear','boar'].includes(m.k))return;
   /* grazing: head down, cropping the grass, a few steps between mouthfuls */
@@ -171,7 +171,7 @@ function needsOf(m){const A=ANIM[m.k];return A&&!m.flyer&&!m.fish&&!A.aq&&!A.leg
 setInterval(()=>{if(typeof P==='undefined'||PAUSED)return;const now=performance.now();
  for(const g of ECO.groups){if(!(g.state==='travel'||g.state==='graze')||g.hunter||(g.nextAct||0)>now)continue;const L=g.mem.find(q=>q.alive&&!q.cub);if(!L||!PREY[L.k])continue;const hu=L.hunger??100;if(hu>85)continue;
   /* hungry: goes looking far afield. Not starving but not full: whatever it happens to see on its way (even on the way to drink) */
-  if(Math.abs(L.x-P.x)>320||Math.abs(L.z-P.z)>320)continue;const pl=PREY[L.k];let best=null,bd=hu<45?140:45;if(hu>=45&&Math.random()>.6)continue;
+  if(Math.abs(L.x-P.x)>320||Math.abs(L.z-P.z)>320)continue;const pl=PREY[L.k];let best=null,bd=hu<45?160:65;if(hu>=45&&Math.random()>.75)continue;
   for(const m of MOBS){if(!m.alive||!pl.includes(m.k)||m.tgt||!m.eco||m.eco.g===g)continue;const pg=m.eco.g;if(pg.hunter||pg.state==='fight')continue;const d=Math.hypot(m.x-L.x,m.z-L.z);if(d<bd){bd=d;best=m}}
   g.nextAct=now+(hu<45?15000:6000);if(!best)continue;const pg=best.eco.g;g.state='hunt';g.prey=best;g.huntT=0;g.beh=null;g.dpath=null;g.dk=null;g.sip=0;pg.state='flee';pg.hunter=g;pg.t=0;pg.beh=null;for(const q of g.mem)q.calm=0;for(const q of pg.mem)q.calm=0}},2000);
 /* the birds of prey and fishers get hungry too: a hungry one hunts far more often */

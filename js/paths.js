@@ -23,11 +23,14 @@ function pwIndexTrail(T){const P_=T.pts;for(let i=0;i+1<P_.length;i++){const[ax,
 /* the whole trail at once: its ground profile is smoothed, then no stretch is allowed steeper than about 1 in 2.2 —
    where the hill is steeper the trail is cut into it and banked up below, like a real path across a slope, with the sides
    eased out to match (wider the deeper the cut). Water crossings, bridges and towns are left as they are. */
-const GRADE_MAX=.34,GRADE_CAP=24;
+const GRADE_MAX=.34,GRADE_CAP=6;
 function gradeTrail(T){if(T._graded)return;T._graded=1;const P_=T.pts,S=[];
- for(let i=0;i+1<P_.length;i++){const[ax,az]=P_[i],[bx,bz]=P_[i+1];const L=Math.hypot(bx-ax,bz-az);for(let t=0;t<L;t+=1){const x=ax+(bx-ax)*t/L,z=az+(bz-az)*t/L;const c=baseCol(Math.floor(x),Math.floor(z));S.push({x,z,h:c.h,wet:c.h<SEA||!!c.ford})}}
- {const[x,z]=P_[P_.length-1];const c=baseCol(Math.floor(x),Math.floor(z));S.push({x,z,h:c.h,wet:c.h<SEA||!!c.ford})}
+ for(let i=0;i+1<P_.length;i++){const[ax,az]=P_[i],[bx,bz]=P_[i+1];const L=Math.hypot(bx-ax,bz-az);for(let t=0;t<L;t+=1){const x=ax+(bx-ax)*t/L,z=az+(bz-az)*t/L;const c=baseCol(Math.floor(x),Math.floor(z));S.push({x,z,h:c.h,wet:c.h<SEA||!!c.ford,ford:!!c.ford})}}
+ {const[x,z]=P_[P_.length-1];const c=baseCol(Math.floor(x),Math.floor(z));S.push({x,z,h:c.h,wet:c.h<SEA||!!c.ford,ford:!!c.ford})}
  if(S.length<3)return;
+ /* a lake in the way (more open water than a few stepping stones can cross)? go round it — or, if there's no way round, the trail ends at the shore */
+ if((T._wr||0)<2){const runs=[];let st=-1;for(let k=0;k<=S.length;k++){const w=k<S.length&&S[k].h<SEA&&!S[k].ford;if(w&&st<0)st=k;if(!w&&st>=0){if(k-st>12)runs.push([Math.max(0,st-3),Math.min(S.length-1,k+2)]);st=-1}}
+  if(runs.length){T._wr=(T._wr||0)+1;if(rerouteTrail(T,S,runs,T._wr>=2)){T._graded=0;return gradeTrail(T)}}}
  for(let k=0;k<S.length;k++){if(S[k].wet)for(let q=Math.max(0,k-1);q<=Math.min(S.length-1,k+1);q++)S[q].fix=1}
  for(let k=0;k<S.length;k+=4){if(typeof nearTown==='function'&&nearTown(S[k].x,S[k].z,22))for(let q=Math.max(0,k-4);q<=Math.min(S.length-1,k+4);q++)S[q].fix=1}
  /* smooth (9 m), then relax until no step is too steep: cut a little off the high side, build a little up on the low */
@@ -37,9 +40,9 @@ function gradeTrail(T){if(T._graded)return;T._graded=1;const P_=T.pts,S=[];
  {const n=p.length,lo=p.slice(),hi=p.slice();for(let k=1;k<n;k++){lo[k]=Math.min(lo[k],lo[k-1]+GRADE_MAX);hi[k]=Math.max(hi[k],hi[k-1]-GRADE_MAX)}for(let k=n-2;k>=0;k--){lo[k]=Math.min(lo[k],lo[k+1]+GRADE_MAX);hi[k]=Math.max(hi[k],hi[k+1]-GRADE_MAX)}for(let k=0;k<n;k++)p[k]=(lo[k]+hi[k])/2}
  {let bad=0,capd=0;for(let k=1;k<p.length;k++)if(Math.abs(p[k]-p[k-1])>GRADE_MAX+.05)bad++;for(let k=0;k<p.length;k++)if(!S[k].fix&&Math.abs(p[k]-Math.max(SEA,S[k].h))>GRADE_CAP)capd++;T._gs={bad,capd,n:p.length}}
  /* too steep to grade (it would take more than a 24-block cutting)? then that stretch of trail is re-routed round the hill */
- if(T._gs.capd&&(T._rr||0)<4){T._rr=(T._rr||0)+1;const runs=[];let st=-1;for(let k=0;k<=S.length;k++){const over=k<S.length&&!S[k].fix&&Math.abs(p[k]-Math.max(SEA,S[k].h))>GRADE_CAP;if(over&&st<0)st=k;if(!over&&st>=0){runs.push([st,k-1]);st=-1}}
+ if(T._gs.capd&&(T._rr||0)<3){T._rr=(T._rr||0)+1;const runs=[];let st=-1;for(let k=0;k<=S.length;k++){const over=k<S.length&&!S[k].fix&&Math.abs(p[k]-Math.max(SEA,S[k].h))>GRADE_CAP;if(over&&st<0)st=k;if(!over&&st>=0){runs.push([st,k-1]);st=-1}}
   if(runs.length&&rerouteTrail(T,S,runs,T._rr>=3)){T._graded=0;return gradeTrail(T)}}
- for(let k=0;k<S.length;k++){const s=S[k];if(s.fix)continue;const dp=Math.max(-GRADE_CAP,Math.min(GRADE_CAP,p[k]-Math.max(SEA,s.h)));const tgt=Math.max(SEA,s.h)+dp;const wB=Math.min(18,Math.max(1.6,Math.abs(dp)*1.4)),R=2.2+wB,Ri=Math.ceil(R);
+ for(let k=0;k<S.length;k++){const s=S[k];if(s.fix)continue;const dp=Math.max(-GRADE_CAP,Math.min(GRADE_CAP,p[k]-Math.max(SEA,s.h)));const tgt=Math.max(SEA,s.h)+dp;const wB=Math.min(10,Math.max(1.8,Math.abs(dp)*1.8)),R=2.2+wB,Ri=Math.ceil(R);
   for(let dz=-Ri;dz<=Ri;dz++)for(let dx=-Ri;dx<=Ri;dx++){const cx=Math.floor(s.x)+dx,cz=Math.floor(s.z)+dz,d=Math.hypot(cx+.5-s.x,cz+.5-s.z);if(d>R)continue;const key=PK(cx,cz),o=PW.grad.get(key);if(o&&o.d<=d)continue;
    const bc=baseCol(cx,cz);if(bc.h<SEA||bc.ford)continue;const f=d<=2.2?1:1-(d-2.2)/wB;const nh=Math.round(bc.h+(tgt-bc.h)*f*f*(3-2*f));if(nh===bc.h&&!o)continue;PW.grad.set(key,{d,h:nh});PW.modc.delete(key)}}}
 function gradeStats(T){return T._gs}
@@ -49,9 +52,9 @@ function slopePath(ax,az,bx,bz,pad){const G=2,x0=Math.min(ax,bx)-pad,z0=Math.min
  const id=(i,j)=>j*W+i,si=Math.round((ax-x0)/G),sj=Math.round((az-z0)/G),ti=Math.round((bx-x0)/G),tj=Math.round((bz-z0)/G);const g=new Float32Array(W*H).fill(1e30),from=new Int32Array(W*H).fill(-1),done=new Uint8Array(W*H);
  const heap=[];const push=(k,f)=>{heap.push([f,k]);let i=heap.length-1;while(i>0){const p_=(i-1)>>1;if(heap[p_][0]<=heap[i][0])break;[heap[p_],heap[i]]=[heap[i],heap[p_]];i=p_}};const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(b<heap.length&&heap[b][0]<heap[m][0])m=b;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return t};
  const s0=id(si,sj),t0=id(ti,tj);g[s0]=0;push(s0,0);let it=0;
- while(heap.length&&it++<120000){const[,k]=pop();if(done[k])continue;done[k]=1;if(k===t0)break;const i=k%W,j=(k-i)/W;
-  for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=H)continue;const nk=id(ni,nj);if(done[nk]||hh[nk]<-1e8)continue;const L=Math.hypot(di,dj)*G,rate=Math.abs(hh[nk]-hh[k])/L;if(rate>1.2)continue;
-   const c=g[k]+L*(1+Math.max(0,rate-.25)*14);if(c<g[nk]){g[nk]=c;from[nk]=k;push(nk,c+Math.hypot(ni-ti,nj-tj)*G)}}}
+ while(heap.length&&it++<60000){const[,k]=pop();if(done[k])continue;done[k]=1;if(k===t0)break;const i=k%W,j=(k-i)/W;
+  for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=H)continue;const nk=id(ni,nj);if(done[nk]||hh[nk]<-1e8)continue;const L=Math.hypot(di,dj)*G,rate=Math.abs(hh[nk]-hh[k])/L;if(rate>.6)continue;
+   const c=g[k]+L*(1+Math.max(0,rate-.2)*20);if(c<g[nk]){g[nk]=c;from[nk]=k;push(nk,c+Math.hypot(ni-ti,nj-tj)*G)}}}
  if(from[t0]<0)return null;const out=[];for(let k=t0;k>=0;k=from[k]){const i=k%W,j=(k-i)/W;out.push([x0+i*G,z0+j*G]);if(k===s0)break}out.reverse();
  const simp=[out[0]];for(let k=3;k<out.length-1;k+=3)simp.push(out[k]);simp.push(out[out.length-1]);return simp}
 function unindexTrail(T){for(const[k,L]of ATGRID){if(L.some(e=>e[4]===T))ATGRID.set(k,L.filter(e=>e[4]!==T))}for(const[k,L]of PW.segGrid){if(L.some(e=>e[0]===T))PW.segGrid.set(k,L.filter(e=>e[0]!==T))}}
@@ -113,7 +116,7 @@ const SPR=new Map(),SPRL=[];
 function pwRegen(x0,z0,x1,z1){try{for(const [key,c] of [...CHUNKS]){const cx0=c.cx*CH,cz0=c.cz*CH;if(cx0>x1||cx0+CH<x0||cz0>z1||cz0+CH<z0)continue;unloadChunk(key,c)}}catch(e){console.error(e)}}
 /* the pool's outline: a lopsided, wavering shape, never a circle */function springRR(p,a){const s=p.seed||0;return p.R*(1+.24*Math.sin(2*a+s)+.13*Math.sin(3*a+s*1.7)+.07*Math.cos(5*a+s*2.3))}
 function springH(x,z,h){const L_=SPR.get(Math.floor(x/32)*100003+Math.floor(z/32));if(!L_)return null;for(const p of L_){const dx=x+.5-p.x,dz=z+.5-p.z,d=Math.hypot(dx,dz);if(d<springRR(p,Math.atan2(dz,dx))*.92)return p.h-1}return null}
-function makeSpring(T,i){const P_=T.pts,[x,z]=P_[i],[px,pz]=P_[Math.max(0,i-1)];let ux=x-px,uz=z-pz;const L=Math.hypot(ux,uz)||1;ux/=L;uz/=L;
+function makeSpring(T,i){try{gradeAround(T.pts[i][0],T.pts[i][1],50)}catch(e){}const P_=T.pts,[x,z]=P_[i],[px,pz]=P_[Math.max(0,i-1)];let ux=x-px,uz=z-pz;const L=Math.hypot(ux,uz)||1;ux/=L;uz/=L;
  for(const side of[1,-1])for(const off of[7,9]){const cx=x-uz*side*off,cz=z+ux*side*off,R=2.3+h3(T.id*31+i,951,7)*1.1;const c0=col(Math.floor(cx),Math.floor(cz));if(c0.h<SEA+1||c0.ford)continue;if(typeof nearTown==='function'&&nearTown(cx,cz,30))continue;if(SPRL.some(p=>Math.hypot(p.x-cx,p.z-cz)<120))continue;
   let ok=true;for(let a=0;a<12&&ok;a++)for(const r of[1,R,R+1.2,R+2.6]){const q=col(Math.floor(cx+Math.cos(a*.5236)*r),Math.floor(cz+Math.sin(a*.5236)*r));if(q.h<SEA||Math.abs(q.h-c0.h)>(r>R+2?1:0)){ok=false;break}}if(!ok)continue;
   /* the drinking places round the rim, facing the trail side first */const p0={R,seed:h3(T.id*31+i,952,7)*6.28};const nx=(x-cx)/off,nz=(z-cz)/off,base=Math.atan2(nz,nx),slots=[];for(const da of[0,.55,-.55,1.1,-1.1,1.65]){const a=base+da,rr=springRR(p0,a)+1,sx=cx+Math.cos(a)*rr,sz=cz+Math.sin(a)*rr;const q=col(Math.floor(sx),Math.floor(sz));if(q.h===c0.h)slots.push([sx,sz])}if(!slots.length)continue;
@@ -131,7 +134,7 @@ function relaxChunk(cx,cz){const x0=cx*CH-2,z0=cz*CH-2,x1=cx*CH+CH+2,z1=cz*CH+CH
  for(let it=0;it<6;it++){let ch=0;for(const[x,z]of cells){const k=PK(x,z),g=PW.grad.get(k);const h=col(x,z).h;let mx=0,sum=0,n=0;for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const q=col(x+dx,z+dz);if(q.h<SEA)continue;const hq=q.h;if(dx||dz)mx=Math.max(mx,Math.abs(hq-h));sum+=hq;n++}
   if(mx>1&&n){const nh=Math.round(sum/n);if(nh!==g.h){g.h=nh;PW.modc.delete(k);ch++}}}if(!ch)break}}
 {const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){try{const x=cx*CH+CH/2,z=cz*CH+CH/2;gradeAround(x,z,40);processAround(x,z,70);relaxChunk(cx,cz)}catch(e){console.error(e)}const c=_gc(cx,cz);
-  try{const x0=cx*CH,z0=cz*CH;const L_=SPR.get(Math.floor((x0+8)/32)*100003+Math.floor((z0+8)/32))||[];for(const p of L_){if(p.x<x0-6||p.x>=x0+CH+6||p.z<z0-6||p.z>=z0+CH+6)continue;c.objs=(c.objs||[]).filter(o=>!((o.t==='tree'||o.t==='bush'||o.t==='rock')&&Math.hypot(o.x-p.x,o.z-p.z)<p.R+3));/* the pool is real water, the same as every lake and river */{const d=c.d,I=(lx,y,lz)=>(y*CH+lz)*CH+lx;for(let lz=0;lz<CH;lz++)for(let lx=0;lx<CH;lx++){const wx=x0+lx,wz=z0+lz,dx=wx+.5-p.x,dz=wz+.5-p.z;if(Math.hypot(dx,dz)<springRR(p,Math.atan2(dz,dx))*.92)d[I(lx,p.h,lz)]=WATER}}
+  try{const x0=cx*CH,z0=cz*CH;const L_=SPR.get(Math.floor((x0+8)/32)*100003+Math.floor((z0+8)/32))||[];for(const p of L_){if(p.x<x0-6||p.x>=x0+CH+6||p.z<z0-6||p.z>=z0+CH+6)continue;c.objs=(c.objs||[]).filter(o=>!((o.t==='tree'||o.t==='bush'||o.t==='rock')&&Math.hypot(o.x-p.x,o.z-p.z)<p.R+3));/* the pool is real water, the same as every lake and river */{const d=c.d,I=(lx,y,lz)=>(y*CH+lz)*CH+lx;for(let lz=0;lz<CH;lz++)for(let lx=0;lx<CH;lx++){const wx=x0+lx,wz=z0+lz,dx=wx+.5-p.x,dz=wz+.5-p.z;if(Math.hypot(dx,dz)<springRR(p,Math.atan2(dz,dx))*.92){/* only where the hollow really holds it: dipped here, and walled by ground or more pool on every side */if(col(wx,wz).h!==p.h-1)continue;let held=true;for(const[ax,az]of[[1,0],[-1,0],[0,1],[0,-1]]){const q=col(wx+ax,wz+az).h;if(q<p.h-1||q>p.h+1&&false){held=false;break}if(q===p.h-1){const ddx=wx+ax+.5-p.x,ddz=wz+az+.5-p.z;if(Math.hypot(ddx,ddz)>=springRR(p,Math.atan2(ddz,ddx))*.92){held=false;break}}}if(held)d[I(lx,p.h,lz)]=WATER}}}
    if(p.x>=x0&&p.x<x0+CH&&p.z>=z0&&p.z<z0+CH)c.objs.push({t:'spring',x:p.x,y:p.h+1,top:p.h+1,z:p.z,R:p.R,seed:p.seed,v:p.id,cold:p.cold,slots:p.slots})}}catch(e){console.error(e)}
   try{const x0=cx*CH,z0=cz*CH;for(let gx=Math.floor((x0-4)/40);gx<=Math.floor((x0+CH+4)/40);gx++)for(let gz=Math.floor((z0-4)/40);gz<=Math.floor((z0+CH+4)/40);gz++)for(const sp of spotsIn(gx,gz))for(const q of sp.stones||[]){if(q.x<x0||q.x>=x0+CH||q.z<z0||q.z>=z0+CH)continue;let hy=SEA;try{hy=col(Math.floor(q.x),Math.floor(q.z)).h}catch(e){}c.objs=c.objs||[];c.objs.push({t:'dstone',x:q.x,y:Math.max(SEA,hy)+1,top:Math.max(SEA,hy)+1,z:q.z,a:q.a,v:Math.round(q.x*7+q.z*13),cold:sp.cold})}}catch(e){console.error(e)}return c}}
 {const _do=drawObj;window.drawObj=drawObj=function(o){if(o.t!=='spring'&&o.t!=='dstone')return _do(o);const rng=mkRng(o.v*977+3);X.reset();X.t(o.x,o.top??o.y,o.z);
@@ -212,3 +215,38 @@ setTimeout(()=>{const _sd=specDoing;window.specDoing=specDoing=function(m){const
      if(ok){m.x=nx;m.z=nz;try{const th=typeof terrH==='function'?terrH(m.x,m.z):NaN;m.y=isNaN(th)?Math.max(SEA,col(Math.floor(m.x),Math.floor(m.z)).h)+1:th}catch(e){}{const ty=Math.atan2(-dx,-dz);let d_=((ty-m.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;m.yaw+=d_*Math.min(1,dt*6)}m.spd=Math.max(m.spd||0,(MSPD[m.k]||2)*(t[2]||.6)*.9)}}}}
   const t=m._twT;const W=m._twp;if(!W||now-W.t>3000){if(W&&t&&Math.hypot(t[0]-m.x,t[1]-m.z)>2.2&&Math.hypot(m.x-W.x,m.z-W.z)<.6){const dx=t[0]-m.x,dz=t[1]-m.z,L=Math.hypot(dx,dz)||1,s=Math.min(L,1.2);m.x+=dx/L*s;m.z+=dz/L*s;try{m.y=Math.max(SEA,col(Math.floor(m.x),Math.floor(m.z)).h)+1}catch(e){}m.kvx=m.kvz=0}m._twp={x:m.x,z:m.z,t:now}}}}
 {const _em=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em(m,dt,dp);if(performance.now()-(m._tw||0)<600)m._twT=r?[r[0],r[1],r[2]]:null;return r}}
+
+/* a touch fewer grazing animals about (the population box is already 640 × 640 round you); predators unchanged */
+{const _pc=popCap;window.popCap=popCap=function(k,zid){const n=_pc(k,zid);const A=ANIM[k];if(!A||A.tm==='aggr'||A.aq||A.flyer)return n;return Math.max(1,Math.round(n*.7))}}
+
+/* ======================================================================
+   MEETINGS ON THE TRAIL — two groups coming face to face don't just walk through each other.
+   Rivals (bears and bears, bears and wolves, wolves of different packs, big cats, two bull moose…) stop and size each other
+   up: heads up, bears rear. Then either the weaker one backs off down the trail, or — if they're closely matched, or
+   one is a mother with cubs — it comes to a fight. Grazers of different kinds give way: the smaller herd steps off the
+   trail and waits for the bigger one to pass.
+   ====================================================================== */
+const MEET_GROUP=k=>['grizzly','brownbear','blackbear','polar','specbear','sunbear'].includes(k)?'bear':['wolf','manedwolf','wolverine'].includes(k)?'canid':['puma','jaguar','lynx','ocelot'].includes(k)?'cat':['moose','muskox','hcattle','tapir'].includes(k)?'bull':null;
+function meetRel(a,b){const A=MEET_GROUP(a),B=MEET_GROUP(b);if(!A&&!B)return'yield';if(A&&B){if(A===B&&A==='bull'&&a!==b)return'yield';return'rival'}
+ /* a predator meeting a grazer is a hunt, not a meeting (handled by the hunters); a bull meets a predator: standoff */
+ if(A==='bull'||B==='bull')return'rival';return null}
+function strength(g){let s=0;for(const q of g.mem)if(q.alive&&!q.cub)s+=(q.d&&q.d.lvl||10)*(q.grow||1);return s}
+const MEETS=new Map();let MEETN=0;
+setInterval(()=>{if(typeof P==='undefined'||PAUSED)return;const now=performance.now();const L=[];for(const g of ECO.groups){if(!g.tw||now-g.tw.last>800)continue;const m=g.mem.find(q=>q.alive);if(!m||!['trail','join','return','drink'].includes(g.tw.mode))continue;if(Math.abs(m.x-P.x)>320||Math.abs(m.z-P.z)>320)continue;L.push([g,m])}
+ for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const[ga,a]=L[i],[gb,b]=L[j];if(ga===gb)continue;const d=Math.hypot(a.x-b.x,a.z-b.z);if(d>16)continue;ga._mid=ga._mid||++MEETN;gb._mid=gb._mid||++MEETN;const key=Math.min(ga._mid,gb._mid)+'|'+Math.max(ga._mid,gb._mid);if(now<(MEETS.get(key)||0))continue;MEETS.set(key,now+90000);
+  const rel=meetRel(a.k,b.k);if(!rel)continue;
+  const sa=strength(ga),sb=strength(gb),weak=sa<sb?ga:gb,strong=weak===ga?gb:ga,ratio=Math.min(sa,sb)/Math.max(sa,sb,1),mama=ga.mem.some(q=>q.mama)||gb.mem.some(q=>q.mama);
+  for(const[g,o]of[[ga,b],[gb,a]]){g.tw.mode='standoff';g.tw.until=now+2500+Math.random()*2500;g.tw.foe=o;g.tw.rel=rel}
+  weak.tw.after=rel==='yield'?'giveway':(ratio>.75||mama)&&Math.random()<(mama?.8:.5)?'fight':'backoff';strong.tw.after=weak.tw.after==='fight'?'fight':'wait';weak.tw.other=strong;strong.tw.other=weak;
+  if(Math.hypot(a.x-P.x,a.z-P.z)<120&&rel==='rival')try{msg(`A ${ANIM[a.k].n.toLowerCase()} and a ${ANIM[b.k].n.toLowerCase()} have met on the trail…`,'#a40')}catch(e){}}},700);
+{const _lt=twLeadTarget;window.twLeadTarget=twLeadTarget=function(g,m,now,dt){const W=g.tw;
+  if(W.mode==='standoff'){const f=W.foe;if(f&&f.alive){const ty=Math.atan2(-(f.x-m.x),-(f.z-m.z));let d=((ty-m.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;m.yaw+=d*Math.min(1,dt*4);if(MEET_GROUP(m.k)==='bear')m.rear=Math.max(0,Math.sin(now/600))*.55}
+   if(now<W.until)return null;m.rear=0;const what=W.after||'wait';W.after=null;
+   if(what==='fight'&&W.other&&W.other.mem.some(q=>q.alive)){const og=W.other;const t=10+Math.random()*12;for(const[a,b]of[[g,og],[og,g]]){a.state='fight';a.t=t;a.beh=null;const bm=b.mem.filter(q=>q.alive&&!q.cub);a.mem.forEach((q,i)=>{if(q.alive&&!q.cub){q.foe=bm[i%bm.length];q.calm=0}})}
+    if(Math.hypot(m.x-P.x,m.z-P.z)<150)try{msg(`They fight!`,'#c00')}catch(e){}return null}
+   if(what==='backoff'){/* turns tail and goes back the way it came, at a trot */W.dir=-W.dir;W.j=Math.max(0,Math.min(W.T.pts.length-1,W.j+W.dir));W.mode='trail';W.retreat=now+6000;for(const q of g.mem)if(q.alive){q.fleeT=now+2500;q.panX=f?f.x:m.x;q.panZ=f?f.z:m.z}return null}
+   if(what==='giveway'){const o=twOffPoint(m);if(o){W.mode='explore';W.back=[m.x,m.z];W.route=[o];W.ri=0;W.until=0;W.giveway=now+12000;return[o[0],o[1],.5]}}
+   W.mode='trail';return null}
+  return _lt(g,m,now,dt)}}
+setTimeout(()=>{const _sd=specDoing;window.specDoing=specDoing=function(m){const g=m.eco&&m.eco.g,now=performance.now();if(g&&g.tw&&now-(m._tw||0)<600){const W=g.tw;
+  if(W.mode==='standoff'&&W.foe)return'facing off with a '+((ANIM[W.foe.k]||{}).n||W.foe.k).toLowerCase();if(W.retreat&&now<W.retreat)return'backing off';if(W.giveway&&now<W.giveway&&W.mode==='explore')return'giving way'}return _sd(m)}},50);
