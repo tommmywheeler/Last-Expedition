@@ -209,8 +209,8 @@ function tSpots(T){if(T.spots)return T.spots;T.spots=[];for(const s of drinkSpot
    It never strikes out across country for water (that's where they got stuck); only the short walk onto the trail is direct. */
 /* the way onto the trails: the nearest bit of trail you can walk straight to over dry, gentle ground — never across water or ice */
 function walkable(x0,z0,x1,z1,lim){lim=lim||1.3;const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(L/1.2));let prev=null;for(let k=0;k<=n;k++){const x=x0+(x1-x0)*k/n,z=z0+(z1-z0)*k/n;let c;try{c=col(Math.floor(x),Math.floor(z))}catch(e){return false}if(c.h<SEA&&!c.ford)return false;if(prev!=null&&Math.abs(c.h-prev)>lim)return false;prev=c.h}return true}
-function joinTrail(m,R){const x=m.x,z=m.z,cx=Math.floor(x/ATC),cz=Math.floor(z/ATC),rr=Math.ceil(R/ATC),cand=[];
- for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const G=ATGRID.get((cx+a)*100003+cz+b);if(!G)continue;for(const[ax,az,bx,bz,T]of G){if(T.kind==='road')continue;const ex=bx-ax,ez=bz-az,l2=ex*ex+ez*ez||1;let t=((x-ax)*ex+(z-az)*ez)/l2;t=t<0?0:t>1?1:t;const px=ax+ex*t,pz=az+ez*t,d=Math.hypot(x-px,z-pz);if(d<=R)cand.push({d,T,x:px,z:pz})}}
+function joinTrail(m,R,main){const x=m.x,z=m.z,cx=Math.floor(x/ATC),cz=Math.floor(z/ATC),rr=Math.ceil(R/ATC),cand=[];
+ for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const G=ATGRID.get((cx+a)*100003+cz+b);if(!G)continue;for(const[ax,az,bx,bz,T]of G){if(T.kind==='road'||T.dead||main&&T.branch)continue;const ex=bx-ax,ez=bz-az,l2=ex*ex+ez*ez||1;let t=((x-ax)*ex+(z-az)*ez)/l2;t=t<0?0:t>1?1:t;const px=ax+ex*t,pz=az+ez*t,d=Math.hypot(x-px,z-pz);if(d<=R)cand.push({d,T,x:px,z:pz})}}
  cand.sort((a,b)=>a.d-b.d);let tries=0;for(const c of cand){if(c.d<2.5)return c;if(++tries>14)break;if(walkable(x,z,c.x,c.z))return c}return null}
 function drinkRoute(x,z,R){const spots=drinkSpots();if(!spots.length)return null;const n=joinTrail({x,z},120);
  if(!n)return null;

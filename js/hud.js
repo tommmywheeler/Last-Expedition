@@ -605,7 +605,7 @@ function spawnShoal(){for(let tries=0;tries<10;tries++){const a=Math.random()*TA
     fs:{S,ox:(Math.random()-.5)*(n>1?Math.min(3,n*.35):0),oy:(Math.random()-.5)*.5,oz:(Math.random()-.5)*(n>1?Math.min(3,n*.35):0),vx:0,vy:0,vz:0}};MOBS.push(m);S.mem.push(m)}
   SHOALS.push(S);return}}
 function inWaterAt(x,y,z){return getB(Math.floor(x),Math.floor(y),Math.floor(z))===WATER}
-function fishTick(dt){if(PAUSED)return;const now=performance.now();let n=0;for(const s of SHOALS)n+=s.mem.length;if(SHOALS.length<14&&n<70&&Math.random()<dt*2.5)spawnShoal();
+function fishTick(dt){if(PAUSED)return;const now=performance.now();let n=0;for(const s of SHOALS)n+=s.mem.length;/* fewer fish about: a handful of shoals, not a crowd */if(SHOALS.length<5&&n<22&&Math.random()<dt*.6)spawnShoal();
  for(let si=SHOALS.length-1;si>=0;si--){const S=SHOALS[si],F=FSP[S.k];S.mem=S.mem.filter(m=>m.alive);
   if(!S.mem.length||Math.hypot(S.mem[0].x-P.x,S.mem[0].z-P.z)>100){for(const m of S.mem){m.alive=0;const i=MOBS.indexOf(m);if(i>=0)MOBS.splice(i,1)}SHOALS.splice(si,1);continue}
   const lead=S.mem[0];let scared=0;for(const m of S.mem){const dP=Math.hypot(m.x-P.x,m.z-P.z);if((m.fleeT||0)>now||(!P.invis&&(dP<(P.inWater?6:3.2)||(P.crouch?0:dP<4.5&&!P.invis))))scared=1}

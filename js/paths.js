@@ -210,7 +210,7 @@ window.tSpots=tSpots=function(T){if(!T.spots2){T.spots2=[]}if(T._sv!==(DRINK.lis
 const TW_SPECIAL=new Set(['wolfhunt','bearfish','bearfam','bearfight','wolves']);
 function twOK(g,m){const A=ANIM[m.k];return A&&!A.aq&&!A.flyer&&!A.shore&&!A.legend&&m.k!=='seal'&&!TW_SPECIAL.has(g.kind)&&!g.hunter&&(g.state==='travel'||g.state==='graze')&&!m.tgt&&!m.calm}
 function twLink(T,j){const L=tLinks(T).filter(l=>Math.abs(l.at-j)<=1);return L.length?L[Math.floor(Math.random()*L.length)]:null}
-function twStart(g,lead,now){const n=joinTrail(lead,160);if(!n)return false;const P_=n.T.pts,j=nearIdx(n.T,n.x,n.z);const dir=j<=0?1:j>=P_.length-1?-1:Math.random()<.5?1:-1;
+function twStart(g,lead,now){const n=joinTrail(lead,160,true)||joinTrail(lead,160);if(!n)return false;const P_=n.T.pts,j=nearIdx(n.T,n.x,n.z);const dir=j<=0?1:j>=P_.length-1?-1:Math.random()<.5?1:-1;
  g.tw={mode:'join',T:n.T,j,dir,route:[[n.x,n.z]],ri:0,crumbs:[[lead.x,lead.z]],until:0,nextDrink:now+5000+Math.random()*10000,last:now};return true}
 function twOffPoint(lead){/* somewhere to browse, a few steps off the trail, that can be walked to and back */for(let k=0;k<10;k++){const a=lead.yaw+(Math.random()<.5?1:-1)*(1.1+Math.random()*.9),r=6+Math.random()*9,x=lead.x-Math.sin(a)*r,z=lead.z-Math.cos(a)*r;
   if(!walkable(lead.x,lead.z,x,z))continue;let clear=true;try{for(let f=.25;f<=1&&clear;f+=.25){const px=lead.x+(x-lead.x)*f,pz=lead.z+(z-lead.z)*f;for(const t of trunksNear(px,pz))if(Math.hypot(t.x-px,t.z-pz)<t.r+1){clear=false;break}}}catch(e){}if(clear)return[x,z]}return null}
@@ -222,7 +222,7 @@ function twLeadTarget(g,m,now,dt){const W=g.tw;const thirsty=g.mem.some(q=>q.ali
  if(W.mode==='drink'&&age>240000){W.mode='trail';W.nextDrink=now+30000}
  switch(W.mode){
   case'join':{const t=follow(.6);if(t)return t;W.mode='trail';return null}
-  case'trail':{const P_=W.T.pts;let p=P_[W.j];if(Math.hypot(p[0]-m.x,p[1]-m.z)<2){/* reached a point: on along the trail, sometimes down a side trail */const lk=Math.random()<.18?twLink(W.T,W.j):null;
+  case'trail':{if(W.T.branch){/* walking a water branch without being thirsty: back to the main trail */W.mode='return';W.toMain=1;W.route=[W.T.pts[0]];W.ri=0;return null}const P_=W.T.pts;let p=P_[W.j];if(Math.hypot(p[0]-m.x,p[1]-m.z)<2){/* reached a point: on along the trail, sometimes down a side trail */const lk=Math.random()<.18?twLink(W.T,W.j):null;
      if(lk&&!lk.U.branch){W.T=lk.U;W.j=lk.uj;const n=lk.U.pts.length;W.dir=lk.uj<=0?1:lk.uj>=n-1?-1:Math.random()<.5?1:-1}
      else{let nj=W.j+W.dir;if(nj<0||nj>=P_.length){const end=twLink(W.T,W.j);if(end&&!end.U.branch){W.T=end.U;W.j=end.uj;const n=end.U.pts.length;W.dir=end.uj<=0?1:end.uj>=n-1?-1:(Math.random()<.5?1:-1)}else{W.dir=-W.dir}nj=Math.max(0,Math.min(W.T.pts.length-1,W.j+W.dir))}W.j=nj}p=W.T.pts[W.j]}
    /* now and then: stop for a breather, or step off to browse */if(Math.random()<dt/80){W.mode='rest';W.until=now+8000+Math.random()*14000;return null}
@@ -230,10 +230,10 @@ function twLeadTarget(g,m,now,dt){const W=g.tw;const thirsty=g.mem.some(q=>q.ali
    return[p[0],p[1],.62]}
   case'rest':{if(now>W.until)W.mode='trail';return null}
   case'explore':{const t=follow(.4);if(t)return t;if(!W.until)W.until=now+6000+Math.random()*8000;if(now<W.until)return null;W.mode='return';W.route=[W.back];W.ri=0;return null}
-  case'return':{const t=follow(.5);if(t)return t;W.mode='trail';return null}
-  case'drink':{const t=follow(thirsty?1:.7);if(t)return t;W.mode='drinkAt';W.until=now+30000;return null}
-  case'drinkAt':{if(now>W.until||g.mem.every(q=>!q.alive||(q.thirst??100)>95)){W.mode='return';/* back along the way it came, to the trail */W.route=W.route.slice(0,Math.max(1,W.route.length-1)).reverse().slice(0,3);W.ri=0;W.nextDrink=now+60000;
-     const n=joinTrail(m,40);if(n){W.T=n.T;W.j=nearIdx(n.T,n.x,n.z);W.route=[[n.x,n.z]]}}return null}}
+  case'return':{const t=follow(.5);if(t)return t;if(W.toMain){W.toMain=0;const n=joinTrail(m,60,true);if(n){W.T=n.T;W.j=nearIdx(n.T,n.x,n.z);const P_=n.T.pts;W.dir=W.j<=0?1:W.j>=P_.length-1?-1:(Math.random()<.5?1:-1)}}W.mode='trail';return null}
+  case'drink':{const t=follow(thirsty?1.45:.8);if(t)return t;W.mode='drinkAt';W.until=now+30000;return null}
+  case'drinkAt':{if(now>W.until||g.mem.every(q=>!q.alive||(q.thirst??100)>95)){W.mode='return';W.nextDrink=now+60000;W.toMain=1;
+     /* back up the water branch the way it came, all the way to the main trail — never on down some other branch */const B=W.spot&&W.spot.T;if(B&&B.branch){W.route=B.pts.slice().reverse().map(q=>[q[0],q[1]]);W.ri=0}else{const n=joinTrail(m,60,true);W.route=n?[[n.x,n.z]]:[];W.ri=0}}return null}}
  return null}
 function twSlot(W,i){const s=W.spot;if(!s)return null;const sl=s.slots&&s.slots.length?s.slots[i%s.slots.length]:[s.x,s.z],back=s.slots?Math.floor(i/s.slots.length)*2.4:0;return[sl[0]+(s.nx||0)*back,sl[1]+(s.nz||0)*back]}
 {const _em=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em(m,dt,dp);const g=m.eco&&m.eco.g;const now=performance.now();if(!g||(m.fleeT||0)>now||!twOK(g,m)){if(g&&g.tw)g.tw.off=now;return r}
@@ -249,7 +249,7 @@ function twSlot(W,i){const s=W.spot;if(!s)return null;const sl=s.slots&&s.slots.
   if(d<.6||W.mode==='rest'||W.mode==='explore'&&W.until)return d>3?[p[0],p[1],.5]:null;return[p[0],p[1],d>5?.85:.58]}}
 /* the controller's moods, for the labels (after spectate.js has loaded) */
 setTimeout(()=>{const _sd=specDoing;window.specDoing=specDoing=function(m){const g=m.eco&&m.eco.g;const now=performance.now();if(g&&g.tw&&now-(m._tw||0)<600&&m.alive&&!m._eat&&!m._act&&!(m._stare&&now<m._stare)){const md=g.tw.mode;
-  if(md==='drinkAt')return now-(m.drink||0)<800?'drinking':'going to drink';return{join:'heading back to the trail',trail:'travelling (on a trail)',rest:'resting',explore:'wandering',return:'heading back to the trail',drink:'going to drink'}[md]||md}return _sd(m)}},0);
+  if(md==='drinkAt')return now-(m.drink||0)<800?'drinking':'going to drink';if(md==='return'&&g.tw.toMain)return'heading back to the main trail';return{join:'heading back to the trail',trail:'travelling (on a trail)',rest:'resting',explore:'wandering',return:'heading back to the trail',drink:'going to drink'}[md]||md}return _sd(m)}},0);
 
 
 /* a herd animal on the trails that, for whatever reason, has made no headway for 3 s while it means to be going somewhere
