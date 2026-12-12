@@ -87,7 +87,10 @@ function huntTick(dt){const now=performance.now();let h=12;try{h=hourNow()}catch
    else{b.x+=dx/L*Math.min(L,sp);b.y+=dy/L*Math.min(L,sp);b.z+=dz/L*Math.min(L,sp);b.yaw=Math.atan2(-dx,-dz);F.vx=dx/L*sp/dt;F.vy=dy/L*sp/dt;F.vz=dz/L*sp/dt;b.spd=sp/dt;b.ph+=dt*(H.low?14:4)}}
   else if(hu.ph==='up'){if(now-hu.t0>3500){F.hunt=null;continue}b.y+=dt*4;b.ph+=dt*14}}}
 function splash(x,y,z){try{burst(x,y,z,'#d8e8f0',8,.06)}catch(e){}try{playAt('splash',1,.7,x,z,40)}catch(e){}}
-{const _bt=birdTick;window.birdTick=birdTick=function(dt){const hunting=[];for(const f of FLOCKS){const b=f.mem[0];if(b&&b.fl&&b.fl.hunt)hunting.push([b,b.x,b.y,b.z])}_bt(dt);for(const[b,x,y,z]of hunting){if(b.fl&&b.fl.hunt){b.x=x;b.y=y;b.z=z}}try{huntTick(dt)}catch(e){}}}
+{const _bt=birdTick;window.birdTick=birdTick=function(dt){const hunting=[];for(const f of FLOCKS){const b=f.mem[0];if(b&&b.fl&&b.fl.hunt)hunting.push([b,b.x,b.y,b.z,b.fl.st])}_bt(dt);for(const[b,x,y,z,st]of hunting){if(b.fl&&b.fl.hunt){b.x=x;b.y=y;b.z=z;b.fl.st='fly';b.fl.rest=0}}try{huntTick(dt)}catch(e){}
+  /* a bird may only sit where there is a perch: one caught "sitting" in mid-air (after a hunt, a scare or a reload) takes off again */
+  for(const f of FLOCKS){const T=BTYPES[BSTY[f.k]];if(!T)continue;for(const b of f.mem){const F=b.fl;if(!F||F.st!=='perch'||F.hunt)continue;let ok=false;for(const r of f.route){if(!r)continue;const t=perchAt(r,b,T);if(Math.hypot(t.x-b.x,t.y-b.y,t.z-b.z)<1){ok=true;break}}if(!ok){F.st='fly';F.rest=0;F.soarT=0}}}}}
+/* the bird finishing a hunt flies on to a perch rather than hanging where it climbed to */{const _ht=huntTick;window.huntTick=huntTick=function(dt){const was=[];for(const f of FLOCKS){const b=f.mem[0];if(b&&b.fl&&b.fl.hunt)was.push(b)}_ht(dt);for(const b of was)if(!b.fl.hunt){b.fl.st='fly';b.fl.rest=0;b.fl.soarT=0}}}
 /* ---------- great flocks across the sky (scenery: far overhead, not hunted) ---------- */
 const SKY=[];
 function skySpawn(){let h=12;try{h=hourNow()}catch(e){}const c=col(Math.floor(P.x),Math.floor(P.z));if(c.b===BIO.JU)return;const dusk=h>17.5&&h<20.5,day=h>7&&h<17.5;if(!dusk&&!day)return;
