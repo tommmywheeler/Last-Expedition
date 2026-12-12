@@ -1,0 +1,33 @@
+/* ======================================================================
+   WILD BERRIES — bushes of fruit scattered through the forests for you to pick (the bears have their own thickets along
+   the trails). Blueberries in the taiga, raspberries and brambles in the woods, cloudberries in the cold, bright fruit in
+   the jungle. Pick a handful (or eat straight from the bush); a picked bush fruits again after a while.
+   ====================================================================== */
+IC.berries=function(c,k){el(c,'#3f6a30',15,19,10,7);el(c,'#4f7a3a',18,15,7,5);const B=k,H=shade(k,.45);[[11,17],[15,14],[19,18],[14,21],[20,13],[9,13],[17,22]].forEach(([x,y])=>{el(c,'#000',x,y,3.4,3.4);el(c,B,x,y,2.8,2.8);el(c,H,x-.9,y-.9,.9,.9)})};
+it('wild_berries',{n:'Wild berries',ic:'berries',c:'#b0203a',v:2,heal:1,st:1,ex:'A handful of ripe wild berries. Sweet, and a little sharp.'});
+it('blueberries',{n:'Blueberries',ic:'berries',c:'#3a4aa8',v:2,heal:1,st:1,ex:'Small dusky blueberries from the taiga.'});
+it('cloudberries',{n:'Cloudberries',ic:'berries',c:'#e8a040',v:3,heal:2,st:1,ex:'Amber cloudberries, rare and much prized in the north.'});
+it('jungle_fruit',{n:'Jungle berries',ic:'berries',c:'#e06a1a',v:3,heal:2,st:1,ex:'Bright berries from the rainforest understorey.'});
+const FORAGE_BIO=()=>new Set([BIO.FO,BIO.AU,BIO.TG,BIO.JU,BIO.MR]);
+function wbKind(b,cold){return cold?'cloudberries':b===BIO.TG?'blueberries':b===BIO.JU?'jungle_fruit':'wild_berries'}
+function wbCol(o){return o.kind==='blueberries'?'#3a3f9a':o.kind==='cloudberries'?'#e8a040':o.kind==='jungle_fruit'?(o.v%2?'#e06a1a':'#8a2a8a'):(o.v%3?'#c4202e':'#6a1a3a')}
+/* a few bushes in each stretch of forest, off the trails and paths, clear of trunks and water */
+{const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){const c=_gc(cx,cz);try{const rng=mkRng((cx*73856093^cz*19349663)>>>0),FB=FORAGE_BIO();const n=rng()<.45?1+(rng()<.3?1:0):0;
+  for(let i=0;i<n;i++){const x=cx*CH+1+rng()*(CH-2),z=cz*CH+1+rng()*(CH-2);const k=col(Math.floor(x),Math.floor(z));if(k.h<SEA||!FB.has(k.b))continue;
+   if(typeof trailNear==='function'&&trailNear(x,z,4))continue;if(typeof onTrail==='function'&&onTrail(Math.floor(x),Math.floor(z)))continue;if(typeof nearTown==='function'&&nearTown(x,z,30))continue;
+   if((c.objs||[]).some(o=>(o.t==='tree'||o.t==='rock'||o.t==='bush'||o.t==='wberry')&&Math.hypot(o.x-x,o.z-z)<1.8))continue;
+   (c.objs=c.objs||[]).push({t:'wberry',x,y:k.h+1,z,v:Math.floor(rng()*1e6),b:k.b,cold:k.cold,kind:wbKind(k.b,k.cold),sc:.75+rng()*.4})}}catch(e){console.error(e)}return c}}
+{const _do=drawObj;window.drawObj=drawObj=function(o){if(o.t!=='wberry')return _do(o);const rng=mkRng(o.v*7+1);X.reset();X.t(o.x,o.y,o.z);X.s(o.sc,o.sc,o.sc);
+  const lf=o.b===BIO.TG?cc('#3e5a34'):o.b===BIO.JU?cc('#2e6a2a'):o.b===BIO.AU?cc('#6a6a2a'):cc('#3f6a30'),lf2=lit(lf,1.12),B=cc(wbCol(o)),B2=lit(B,1.25);
+  const n=4+Math.floor(rng()*3);for(let i=0;i<n;i++){const a=i/n*TAU+rng(),r=.3+rng()*.4;blob(Math.cos(a)*r,.32+rng()*.2,Math.sin(a)*r,.45+rng()*.2,.34+rng()*.18,.45+rng()*.2,i%2?lf:lf2,rng()*1e4,.35)}
+  if(!o.picked)for(let i=0;i<46;i++){const a=rng()*TAU,r=.2+rng()*.8,y=.22+rng()*.62,s_=.03+rng()*.022;box(Math.cos(a)*r-s_,y-s_,Math.sin(a)*r-s_,Math.cos(a)*r+s_,y+s_,Math.sin(a)*r+s_,i%3?B:B2)}}}
+/* picking */
+function wbAvail(o){return!o.picked||performance.now()-o.picked>600000}
+function wbRefresh(o){if(o.picked&&wbAvail(o)){o.picked=0;const c=CHUNKS.get(ck(Math.floor(o.x/CH),Math.floor(o.z/CH)));if(c)c.odirty=1}}
+function wbPick(o,eatNow){wbRefresh(o);if(!wbAvail(o))return msg('There are no ripe berries left on this bush. Come back later.','#333');const q=2+Math.floor(Math.random()*3);
+ if(eatNow){P.food=Math.min(20,(P.food??20)+2);P.hp=Math.min(lv('hitpoints'),P.hp+1);P.water=Math.min(20,(P.water??20)+.5);if(typeof updBars==='function')updBars();msg(`You eat a handful of ${IT[o.kind].n.toLowerCase()} straight from the bush.`,'#333');try{snd('eat')}catch(e){}}
+ else{give(o.kind,q);msg(`You pick ${q} ${IT[o.kind].n.toLowerCase()}.`,'#333');try{addXP&&addXP('cooking',2)}catch(e){}}
+ o.picked=performance.now();const c=CHUNKS.get(ck(Math.floor(o.x/CH),Math.floor(o.z/CH)));if(c)c.odirty=1;dirty()}
+{const _ec=extraCand;window.extraCand=extraCand=function(cand){_ec(cand);const pcx=Math.floor(P.x/CH),pcz=Math.floor(P.z/CH);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const c=CHUNKS.get(ck(pcx+dx,pcz+dz));if(!c||!c.objs)continue;
+  for(const o of c.objs)if(o.t==='wberry'&&Math.abs(o.x-P.x)<6&&Math.abs(o.z-P.z)<6){wbRefresh(o);const s=.85*o.sc;cand.push({e:o,type:'wberry',b:{x0:o.x-s,x1:o.x+s,y0:o.y,y1:o.y+.95*o.sc,z0:o.z-s,z1:o.z+s}})}}}}
+EXTRA_OPTS.wberry=tg=>{const o=tg.e,n=wbAvail(o)?IT[o.kind].n:'Berry bush (picked)';return wbAvail(o)?[{a:'Pick',t:n,tc:'#0ff',fn:()=>wbPick(o,false)},{a:'Eat from',t:n,tc:'#0ff',fn:()=>wbPick(o,true)}]:[{a:'Examine',t:n,tc:'#0ff',fn:()=>msg('Picked clean. The berries will ripen again in a while.','#333')}]};
