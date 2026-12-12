@@ -1008,7 +1008,7 @@ function dangerTrails(x,z,R=45){const out=new Map(),rr=Math.ceil(R/ATC),cx=Math.
    Out past 125 they're moved along cheaply (no physics), so the whole area keeps moving even where the ground isn't loaded. */
 const POP_CAP={grizzly:2,polar:2,jaguar:2,puma:2,specbear:2,wolverine:1,lynx:2,anaconda:1,caiman:4,ocelot:2,wolf:5,moose:7,deer:15,reindeer:15,guanaco:15,vicuna:12,marshdeer:10,goat:10,muskox:12,horse:10,hcattle:10,capybara:10,peccary:10,coati:10,howler:10,capuchin:10,tapir:3,anteater:2,manedwolf:2,boar:8,fox:4,arcticfox:4,andeanfox:4,hare:8,viscacha:10,beaver:6,seal:8,whale:2,orca:4,eagle:2,owl:2,condor:2,snake:3,sheep:8,cow:8};
 const POP_GRP={deer:[3,5],reindeer:[4,7],guanaco:[3,5],vicuna:[3,5],marshdeer:[1,3],moose:[1,3],wolf:[3,5],goat:[2,4],muskox:[4,6],horse:[3,6],hcattle:[3,5],peccary:[3,5],coati:[3,5],howler:[3,5],capuchin:[3,5],capybara:[2,4],boar:[1,3],hare:[1,2],seal:[1,3],viscacha:[2,4]};
-const POP_R=250,POP_MIN=105,POP_FAR=320,POP_MAX=45;
+const POP_R=210,POP_MIN=95,POP_FAR=270,POP_MAX=40;
 function popCap(k,zid){if(POP_CAP[k]!=null)return POP_CAP[k];const A=ANIM[k],r=(A.zr&&A.zr[zid])||3;return A.tm==='aggr'?2:[0,15,12,8,5,3,2,1][Math.min(7,r)]}
 function popCount(){const n={};let all=0;for(const m of MOBS){if(!m.alive||!ANIM[m.k]||m.flyer)continue;if(Math.abs(m.x-P.x)>POP_R+20||Math.abs(m.z-P.z)>POP_R+20)continue;n[m.k]=(n[m.k]||0)+1;all++}return{n,all}}
 const isBear=k=>['grizzly','specbear','polar'].includes(k);

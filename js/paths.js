@@ -15,8 +15,40 @@ const PK=(x,z)=>(x+32768)*65536+(z+32768);
 const _pcol=col;
 /* the ground before any of this (but after the footpath cuttings) */
 function baseCol(x,z){return _pcol(x,z)}
-function pwInit(){if(PW.ready)return;if(typeof loadVeins==='function')loadVeins();if(!ATRAILS.length)return;if(typeof CARVE!=='undefined'&&!CARVE.ready&&typeof buildCarve==='function')buildCarve();PW.ready=true;DRINK.list=[];DRINK.grid.clear();
+function pwInit(){if(PW.ready)return;if(typeof loadVeins==='function')loadVeins();if(!ATRAILS.length)return;if(typeof CARVE!=='undefined'&&!CARVE.ready&&typeof buildCarve==='function')buildCarve();PW.ready=true;DRINK.list=[];DRINK.grid.clear();PW.n0=ATRAILS.length;
+ if(pwLoadBake())return;
  for(const T of ATRAILS)pwIndexTrail(T)}
+/* ======================================================================
+   BAKED PATHS — all the heavy lifting above (re-routing round hills and lakes, levelling every trail, surveying every lake,
+   placing springs and ponds) gives the same answer every time for this world, so it's worked out once ahead of time and
+   shipped in js/paths_bake.js. In play, the land beside a trail is just stamped from those numbers as it's made: no
+   searching, no flood fills, no stutter. (If the world ever changes, the bake no longer matches and it's all worked out live.)
+   ====================================================================== */
+const PB_VER='pb1';
+function pbSig(){try{return(typeof planSig==='function'?planSig():'')+'|'+PB_VER+'|'+ATRAILS.length}catch(e){return null}}
+const b64e=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)};
+const b64d=str=>{const s=atob(str),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+function rleEnc(dq){const out=[];for(let i=0;i<dq.length;){const v=dq[i];let n=1;while(i+n<dq.length&&dq[i+n]===v&&n<255)n++;out.push(v&255,n);i+=n}return b64e(Uint8Array.from(out))}
+function rleDec(str,len){const u=b64d(str),dq=new Int8Array(len);let k=0;for(let i=0;i<u.length;i+=2){const v=(u[i]<<24)>>24;for(let n=0;n<u[i+1];n++)dq[k++]=v}return dq}
+function bakedDQ(T){if(T._dq)return T._dq;if(T._dqs){T._dq=rleDec(T._dqs[0],T._dqs[1]);T._dqs=null;return T._dq}return null}
+window.pwBake=function(){pwInit();/* work out everything, everywhere */let guard=0;
+ for(let q=0;q<ATRAILS.length&&guard<200000;q++,guard++){const T=ATRAILS[q];for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}
+ for(let q=0;q<ATRAILS.length;q++)processTrail(ATRAILS[q]);
+ for(let q=0;q<ATRAILS.length;q++){const T=ATRAILS[q];if(!T._graded){for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}}
+ const r2=v=>Math.round(v*100)/100,rp=a=>a.map(q=>[r2(q[0]),r2(q[1])]);const T0=PW.n0;
+ const trails=ATRAILS.map((T,i)=>{const o={};if(i>=T0||T._pmod){o.pts=rp(T.pts);o.kind=T.kind;if(T.branch)o.branch=1;o.par=T._par??null}if(T._dq)o.dq=[rleEnc(T._dq),T._dq.length];return o});
+ const spots=(DRINK.list||[]).map(s=>({x:r2(s.x),z:r2(s.z),wx:r2(s.wx),wz:r2(s.wz),nx:r2(s.nx||0),nz:r2(s.nz||0),slots:rp(s.slots||[]),cap:s.cap,T:s.T?s.T.id:-1,j:s.j,sp:s.spring?s.spring.id:-1}));
+ const springs=SPRL.map(p=>({x:r2(p.x),z:r2(p.z),R:r2(p.R),seed:r2(p.seed),h:p.h,b:p.b,cold:p.cold?1:0,slots:rp(p.slots||[])}));
+ const ponds=PW.pondList.map(p=>({x:r2(p.x),z:r2(p.z),R:r2(p.R),seed:r2(p.seed)}));
+ return{sig:(typeof planSig==='function'?planSig():'')+'|'+PB_VER+'|'+T0,n0:T0,trails,spots,springs,ponds}};
+function pwLoadBake(){const B=window.__PB;if(!B)return false;const sig=(typeof planSig==='function'?planSig():'')+'|'+PB_VER+'|'+ATRAILS.length;if(B.sig!==sig){console.warn('paths bake out of date — working paths out live');return false}
+ try{const n0=ATRAILS.length;B.trails.forEach((o,i)=>{let T=ATRAILS[i];if(i>=n0){const par=o.par!=null?ATRAILS[o.par]:null;T={pts:o.pts,kind:o.kind||'prey',zid:par?par.zid:0,id:i,spk:null,sz:'m',sp:par?par.sp:null};if(o.branch)T.branch=1;ATRAILS.push(T)}else if(o.pts){T.pts=o.pts}
+   T._graded=1;T._rr=T._wr=9;if(o.dq)T._dqs=o.dq;PW.trailDone.add(T)});
+  ATGRID.clear();PW.segGrid.clear();for(const T of ATRAILS)indexTrailGrid(T);
+  for(const p of B.ponds){PW.pondList.push(p);for(let gx=Math.floor((p.x-p.R-6)/32);gx<=Math.floor((p.x+p.R+6)/32);gx++)for(let gz=Math.floor((p.z-p.R-6)/32);gz<=Math.floor((p.z+p.R+6)/32);gz++){const k=gx*100003+gz;let L_=PW.ponds.get(k);if(!L_)PW.ponds.set(k,L_=[]);L_.push(p)}}
+  B.springs.forEach((p,i)=>{p.id=i;p.cold=!!p.cold;SPRL.push(p);for(let gx=Math.floor((p.x-4)/32);gx<=Math.floor((p.x+4)/32);gx++)for(let gz=Math.floor((p.z-4)/32);gz<=Math.floor((p.z+4)/32);gz++){const k=gx*100003+gz;let L_=SPR.get(k);if(!L_)SPR.set(k,L_=[]);L_.push(p)}});
+  for(const o of B.spots){const s={x:o.x,z:o.z,wx:o.wx,wz:o.wz,nx:o.nx,nz:o.nz,slots:o.slots,cap:o.cap,T:ATRAILS[o.T]||null,j:o.j};if(o.sp>=0)s.spring=SPRL[o.sp];addSpot(s)}
+  PW.baked=true;PW.modc.clear();return true}catch(e){console.error('paths bake failed',e);return false}}
 function pwIndexTrail(T){const P_=T.pts;for(let i=0;i+1<P_.length;i++){const[ax,az]=P_[i],[bx,bz]=P_[i+1];const seen=new Set();const L=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(L/16));for(let t=0;t<=n;t++){const k=Math.floor((ax+(bx-ax)*t/n)/32)*100003+Math.floor((az+(bz-az)*t/n)/32);if(seen.has(k))continue;seen.add(k);let L_=PW.segGrid.get(k);if(!L_)PW.segGrid.set(k,L_=[]);L_.push([T,i])}}}
 
 /* ---------- 1 + 2: grading and ponds ---------- */
@@ -42,9 +74,15 @@ function gradeTrail(T){if(T._graded)return;T._graded=1;const P_=T.pts,S=[];
  /* too steep to grade (it would take more than a 24-block cutting)? then that stretch of trail is re-routed round the hill */
  if(T._gs.capd&&(T._rr||0)<3){T._rr=(T._rr||0)+1;const runs=[];let st=-1;for(let k=0;k<=S.length;k++){const over=k<S.length&&!S[k].fix&&Math.abs(p[k]-Math.max(SEA,S[k].h))>GRADE_CAP;if(over&&st<0)st=k;if(!over&&st>=0){runs.push([st,k-1]);st=-1}}
   if(runs.length&&rerouteTrail(T,S,runs,T._rr>=3)){T._graded=0;return gradeTrail(T)}}
- for(let k=0;k<S.length;k++){const s=S[k];if(s.fix)continue;const dp=Math.max(-GRADE_CAP,Math.min(2,p[k]-Math.max(SEA,s.h)));const tgt=Math.max(SEA,s.h)+dp;const wB=Math.min(10,Math.max(1.8,Math.abs(dp)*1.8)),R=2.2+wB,Ri=Math.ceil(R);
-  for(let dz=-Ri;dz<=Ri;dz++)for(let dx=-Ri;dx<=Ri;dx++){const cx=Math.floor(s.x)+dx,cz=Math.floor(s.z)+dz,d=Math.hypot(cx+.5-s.x,cz+.5-s.z);if(d>R)continue;const key=PK(cx,cz),o=PW.grad.get(key);if(o&&o.d<=d)continue;
-   const bc=baseCol(cx,cz);if(bc.h<SEA||bc.ford)continue;try{if(typeof propNear==='function'&&propNear(cx+.5,cz+.5,2.6))continue}catch(e){}const f=d<=2.2?1:1-(d-2.2)/wB;const nh=Math.round(bc.h+(tgt-bc.h)*f*f*(3-2*f));if(nh===bc.h&&!o)continue;PW.grad.set(key,{d,h:nh});PW.modc.delete(key)}}}
+ /* the result is kept as one small number per metre (how far to cut or fill), which is all a baked world needs */
+ T._dq=new Int8Array(S.length);
+ for(let k=0;k<S.length;k++){const s=S[k];if(s.fix){T._dq[k]=127;continue}const dp=Math.max(-GRADE_CAP,Math.min(2,p[k]-Math.max(SEA,s.h)));T._dq[k]=Math.round(dp*4);stampSample(s.x,s.z,s.h,dp)}}
+function stampSample(sx,sz,sh,dp){const tgt=Math.max(SEA,sh)+dp;const wB=Math.min(10,Math.max(1.8,Math.abs(dp)*1.8)),R=2.2+wB,Ri=Math.ceil(R);
+ for(let dz=-Ri;dz<=Ri;dz++)for(let dx=-Ri;dx<=Ri;dx++){const cx=Math.floor(sx)+dx,cz=Math.floor(sz)+dz,d=Math.hypot(cx+.5-sx,cz+.5-sz);if(d>R)continue;const key=PK(cx,cz),o=PW.grad.get(key);if(o&&o.d<=d)continue;
+  const bc=baseCol(cx,cz);if(bc.h<SEA||bc.ford)continue;try{if(typeof propNear==='function'&&propNear(cx+.5,cz+.5,2.6))continue}catch(e){}const f=d<=2.2?1:1-(d-2.2)/wB;const nh=Math.round(bc.h+(tgt-bc.h)*f*f*(3-2*f));if(nh===bc.h&&!o)continue;PW.grad.set(key,{d,h:nh});PW.modc.delete(key)}}
+/* baked worlds: stamp just one stretch of trail, from the stored numbers, when the land beside it is made */
+function stampSeg(T,i){const dq=bakedDQ(T);if(!dq||!T.pts[i+1])return;if(!T._off){T._off=[0];for(let q=0;q+1<T.pts.length;q++){const L=Math.hypot(T.pts[q+1][0]-T.pts[q][0],T.pts[q+1][1]-T.pts[q][1]);T._off.push(T._off[q]+Math.ceil(L))}}
+ const[ax,az]=T.pts[i],[bx,bz]=T.pts[i+1];const L=Math.hypot(bx-ax,bz-az);let k=T._off[i];for(let t=0;t<L;t+=1,k++){const v=dq[k];if(v===127||v===undefined)continue;const x=ax+(bx-ax)*t/L,z=az+(bz-az)*t/L;stampSample(x,z,baseCol(Math.floor(x),Math.floor(z)).h,v/4)}}
 function gradeStats(T){return T._gs}
 /* A* over a 2 m grid round the steep stretch: walking up or down hill costs more the steeper it is, cliffs and water are out */
 function slopePath(ax,az,bx,bz,pad){const G=2,x0=Math.min(ax,bx)-pad,z0=Math.min(az,bz)-pad,W=Math.ceil((Math.abs(bx-ax)+pad*2)/G)+1,H=Math.ceil((Math.abs(bz-az)+pad*2)/G)+1;if(W*H>90000)return null;
@@ -62,14 +100,14 @@ function indexTrailGrid(T){const P_=T.pts;for(let i=0;i+1<P_.length;i++){const[a
 function rerouteTrail(T,S,runs,noPath){/* map sample runs back to point indices along the trail, with a margin either side */const cum=[0];for(let i=1;i<T.pts.length;i++)cum.push(cum[i-1]+Math.hypot(T.pts[i][0]-T.pts[i-1][0],T.pts[i][1]-T.pts[i-1][1]));
  const idxAt=d=>{let i=0;while(i<cum.length-1&&cum[i+1]<d)i++;return i};let pts=T.pts.slice(),changed=false;
  for(const[a,b]of runs.slice().reverse()){const ia=Math.max(0,idxAt(a)-1),ib=Math.min(pts.length-1,idxAt(b)+2);if(ib-ia<1)continue;const A=pts[ia],B=pts[ib];let path=noPath?null:slopePath(A[0],A[1],B[0],B[1],70);if(!noPath&&(!path||path.length<2))path=slopePath(A[0],A[1],B[0],B[1],140);
-  if(!path||path.length<2){/* no way round: the trail simply ends either side of the cliff (the far part becomes its own trail) */const rest=pts.slice(ib);if(rest.length>=2){const U={pts:rest,kind:T.kind,zid:T.zid,id:ATRAILS.length,spk:T.spk,sz:T.sz,sp:T.sp};ATRAILS.push(U);indexTrailGrid(U)}pts=pts.slice(0,ia+1);changed=true;continue}
+  if(!path||path.length<2){/* no way round: the trail simply ends either side of the cliff (the far part becomes its own trail) */const rest=pts.slice(ib);if(rest.length>=2){const U={pts:rest,kind:T.kind,zid:T.zid,id:ATRAILS.length,spk:T.spk,sz:T.sz,sp:T.sp,_par:T.id};ATRAILS.push(U);indexTrailGrid(U)}pts=pts.slice(0,ia+1);changed=true;continue}
   pts=pts.slice(0,ia).concat(path).concat(pts.slice(ib+1));changed=true}
  if(pts.length<2)pts=T.pts.slice(0,2);
- if(!changed)return false;unindexTrail(T);T.pts=pts;T.cum=null;T.spots2=null;for(const U of ATRAILS)U.links=null;indexTrailGrid(T);
+ if(!changed)return false;unindexTrail(T);T.pts=pts;T._pmod=1;T.cum=null;T.spots2=null;for(const U of ATRAILS)U.links=null;indexTrailGrid(T);
  for(const c of CHUNKS.values())c.tdecV=0;return true}
-function gradeSeg(T,i){const key=T.id*100000+i;if(PW.segDone.has(key))return;PW.segDone.add(key);gradeTrail(T);const P_=T.pts;const[ax,az]=P_[i],[bx,bz]=P_[i+1];const L=Math.hypot(bx-ax,bz-az);if(L<.5)return;const ux=(bx-ax)/L,uz=(bz-az)/L;
+function gradeSeg(T,i){const key=T.id*100000+i;if(PW.segDone.has(key))return;PW.segDone.add(key);if(PW.baked){stampSeg(T,i);return}gradeTrail(T);if(!T.pts[i+1])return;const P_=T.pts;const[ax,az]=P_[i],[bx,bz]=P_[i+1];const L=Math.hypot(bx-ax,bz-az);if(L<.5)return;const ux=(bx-ax)/L,uz=(bz-az)/L;
  /* a pond beside the trail? only on low, level ground with no water about already */
- const r1=h3(T.id*13+i,811,3);if(r1<.3){const side=h3(T.id*13+i,812,3)<.5?-1:1,off=15+h3(T.id*13+i,813,3)*9,t=L*(.3+.4*h3(T.id*13+i,814,3));const cx=ax+ux*t-uz*side*off,cz=az+uz*t+ux*side*off,R=4.2+h3(T.id*13+i,815,3)*3.2;
+ const r1=PW.baked?1:h3(T.id*13+i,811,3);if(r1<.3){const side=h3(T.id*13+i,812,3)<.5?-1:1,off=15+h3(T.id*13+i,813,3)*9,t=L*(.3+.4*h3(T.id*13+i,814,3));const cx=ax+ux*t-uz*side*off,cz=az+uz*t+ux*side*off,R=4.2+h3(T.id*13+i,815,3)*3.2;
   let ok=true,lo=1e9,hi=-1e9;for(let a=0;a<12&&ok;a++)for(const r of[0,R*.6,R+3,R+7]){const c=baseCol(Math.floor(cx+Math.cos(a*.5236)*r),Math.floor(cz+Math.sin(a*.5236)*r));if(c.h<SEA||c.ford||c.h>SEA+3){ok=false;break}lo=Math.min(lo,c.h);hi=Math.max(hi,c.h)}
   if(ok&&hi-lo<=2&&!(typeof nearTown==='function'&&nearTown(cx,cz,45))){for(let a=0;a<8&&ok;a++)for(const r of[16,28]){const c=baseCol(Math.floor(cx+Math.cos(a*.785)*r),Math.floor(cz+Math.sin(a*.785)*r));if(c.h<SEA){ok=false;break}}
    if(ok&&!PW.pondList.some(p=>Math.hypot(p.x-cx,p.z-cz)<60)){const p={x:cx,z:cz,R,seed:r1*100};PW.pondList.push(p);if(typeof pwRegen==='function')setTimeout(()=>pwRegen(cx-R-6,cz-R-6,cx+R+6,cz+R+6),0);for(let gx=Math.floor((cx-R-6)/32);gx<=Math.floor((cx+R+6)/32);gx++)for(let gz=Math.floor((cz-R-6)/32);gz<=Math.floor((cz+R+6)/32);gz++){const k=gx*100003+gz;let L_=PW.ponds.get(k);if(!L_)PW.ponds.set(k,L_=[]);L_.push(p)}PW.modc.clear()}}}}
@@ -105,7 +143,7 @@ function linkSpot(s,T0){/* the branch: from the nearest bit of trail, gently, to
  const P_=n.T.pts;let j=0,bd=1e9;for(let i=0;i<P_.length;i++){const d=(P_[i][0]-n.x)**2+(P_[i][1]-n.z)**2;if(d<bd){bd=d;j=i}}
  const len=Math.hypot(s.x-n.x,s.z-n.z);if(len<3&&!way){s.T=n.T;s.j=j;return true}
  /* the branch leaves the trail at a slant, the way a real game path does */const mx=n.x+(s.x-n.x)*.5+(s.nx||0)*len*.08,mz=n.z+(s.z-n.z)*.5+(s.nz||0)*len*.08;
- const T={pts:way?way.map(q=>[q[0],q[1]]).concat([[s.x,s.z]]):[[n.x,n.z],[mx,mz],[s.x,s.z]],kind:'prey',branch:1,zid:n.T.zid,id:ATRAILS.length,spk:null,sz:'m',sp:n.T.sp};ATRAILS.push(T);
+ const T={pts:way?way.map(q=>[q[0],q[1]]).concat([[s.x,s.z]]):[[n.x,n.z],[mx,mz],[s.x,s.z]],kind:'prey',branch:1,zid:n.T.zid,id:ATRAILS.length,spk:null,sz:'m',sp:n.T.sp,_par:n.T.id};ATRAILS.push(T);
  for(let i=0;i+1<T.pts.length;i++){const[ax,az]=T.pts[i],[bx,bz]=T.pts[i+1];const L=Math.hypot(bx-ax,bz-az),k_=Math.max(1,Math.ceil(L/(ATC/2)));const seen=new Set();for(let t=0;t<=k_;t++){const cx=Math.floor((ax+(bx-ax)*t/k_)/ATC),cz2=Math.floor((az+(bz-az)*t/k_)/ATC),kc=cx*100003+cz2;if(seen.has(kc))continue;seen.add(kc);let Lc=ATGRID.get(kc);if(!Lc)ATGRID.set(kc,Lc=[]);Lc.push([ax,az,bx,bz,T])}}
  pwIndexTrail(T);n.T.links=null;s.T=T;s.j=T.pts.length-1;
  /* chunks already made along it redraw their trail marks */for(const c of CHUNKS.values()){const x0=c.cx*CH,z0=c.cz*CH;if(Math.min(s.x,n.x)-4<x0+CH&&Math.max(s.x,n.x)+4>x0&&Math.min(s.z,n.z)-4<z0+CH&&Math.max(s.z,n.z)+4>z0)c.tdecV=0}
@@ -113,7 +151,7 @@ function linkSpot(s,T0){/* the branch: from the nearest bit of trail, gently, to
 function bodySpots(B){if(B.done)return;B.done=1;const n=B.cells.length,want=n<150?1:n<700?2:Math.min(6,2+Math.floor(B.shore.length/70));
  const step=Math.max(1,Math.floor(B.shore.length/260)),C=[];for(let i=0;i<B.shore.length;i+=step){const[x,z]=B.shore[i];const s=judgeShore(x,z);if(!s)continue;const n_=joinTrail({x:s.x,z:s.z},150);if(!n_)continue;s.score=s.cap*2-n_.d/30;s.n=n_;C.push(s)}
  C.sort((a,b)=>b.score-a.score);const got=[];for(const s of C){if(s.cap<(n<150?2:3))continue;if(got.length>=want)break;if(got.some(o=>Math.hypot(o.x-s.x,o.z-s.z)<(n<700?20:45)))continue;if(!linkSpot(s))continue;got.push(s);addSpot(s)}}
-function processTrail(T){if(PW.trailDone.has(T)||T.branch)return;PW.trailDone.add(T);const P_=T.pts;
+function processTrail(T){if(PW.baked||PW.trailDone.has(T)||T.branch)return;PW.trailDone.add(T);const P_=T.pts;
  for(let i=0;i<P_.length;i++){const[x,z]=P_[i];for(let a=0;a<12;a++)for(const r of[6,12,20,30,42,56,75,100,130]){const wx=x+Math.cos(a*.5236)*r,wz=z+Math.sin(a*.5236)*r;if(!isWet(wx,wz))continue;const B=floodBody(wx,wz);if(B)bodySpots(B);break}}
  /* and where the trail runs dry for a long way: a spring, a little pool by the trail, so there's water every few hundred metres */
  let acc=200;for(let i=1;i<P_.length;i++){acc+=Math.hypot(P_[i][0]-P_[i-1][0],P_[i][1]-P_[i-1][1]);if(acc<300)continue;const[x,z]=P_[i];if(drinkNear(x,z,380)){acc=0;continue}if(makeSpring(T,i))acc=0}}
@@ -128,7 +166,7 @@ function makeSpring(T,i){try{gradeAround(T.pts[i][0],T.pts[i][1],50)}catch(e){}c
   /* the drinking places round the rim, facing the trail side first */const p0={R,seed:h3(T.id*31+i,952,7)*6.28};const nx=(x-cx)/off,nz=(z-cz)/off,base=Math.atan2(nz,nx),slots=[];for(const da of[0,.55,-.55,1.1,-1.1,1.65]){const a=base+da,rr=springRR(p0,a)+1,sx=cx+Math.cos(a)*rr,sz=cz+Math.sin(a)*rr;const q=col(Math.floor(sx),Math.floor(sz));if(q.h===c0.h)slots.push([sx,sz])}if(!slots.length)continue;
   const p={x:cx,z:cz,R,seed:p0.seed,h:c0.h,b:c0.b,cold:c0.cold,id:SPRL.length};SPRL.push(p);for(let gx=Math.floor((cx-4)/32);gx<=Math.floor((cx+4)/32);gx++)for(let gz=Math.floor((cz-4)/32);gz<=Math.floor((cz+4)/32);gz++){const k=gx*100003+gz;let L_=SPR.get(k);if(!L_)SPR.set(k,L_=[]);L_.push(p)}PW.modc.clear();
   p.slots=slots;const s={x:slots[0][0],z:slots[0][1],wx:cx,wz:cz,nx,nz,slots,cap:slots.length,spring:p};s.T=T;s.j=i;
-  /* if it's a few steps off, a little branch to it */if(off>4){const T2={pts:[[x,z],[(x+s.x)/2,(z+s.z)/2],[s.x,s.z]],kind:'prey',branch:1,zid:T.zid,id:ATRAILS.length,spk:null,sz:'m',sp:T.sp};ATRAILS.push(T2);for(let q=0;q+1<3;q++){const[ax,az]=T2.pts[q],[bx,bz]=T2.pts[q+1];const kc=Math.floor((ax+bx)/2/ATC)*100003+Math.floor((az+bz)/2/ATC);let Lc=ATGRID.get(kc);if(!Lc)ATGRID.set(kc,Lc=[]);Lc.push([ax,az,bx,bz,T2])}pwIndexTrail(T2);T.links=null;s.T=T2;s.j=2}
+  /* if it's a few steps off, a little branch to it */if(off>4){const T2={pts:[[x,z],[(x+s.x)/2,(z+s.z)/2],[s.x,s.z]],kind:'prey',branch:1,zid:T.zid,id:ATRAILS.length,spk:null,sz:'m',sp:T.sp,_par:T.id};ATRAILS.push(T2);for(let q=0;q+1<3;q++){const[ax,az]=T2.pts[q],[bx,bz]=T2.pts[q+1];const kc=Math.floor((ax+bx)/2/ATC)*100003+Math.floor((az+bz)/2/ATC);let Lc=ATGRID.get(kc);if(!Lc)ATGRID.set(kc,Lc=[]);Lc.push([ax,az,bx,bz,T2])}pwIndexTrail(T2);T.links=null;s.T=T2;s.j=2}
   addSpot(s);pwRegen(cx-6,cz-6,cx+6,cz+6);return true}
  return false}
 function processAround(x,z,R){pwInit();if(!PW.ready)return;const n=Math.ceil(R/32),cx=Math.floor(x/32),cz=Math.floor(z/32);const Ts=new Set();for(let a=-n;a<=n;a++)for(let b=-n;b<=n;b++){const L_=PW.segGrid.get((cx+a)*100003+cz+b);if(L_)for(const[T]of L_)Ts.add(T)}for(const T of Ts)processTrail(T)}
@@ -238,7 +276,7 @@ function meetRel(a,b){const A=MEET_GROUP(a),B=MEET_GROUP(b);if(!A&&!B)return'yie
  if(A==='bull'||B==='bull')return'rival';return null}
 function strength(g){let s=0;for(const q of g.mem)if(q.alive&&!q.cub)s+=(q.d&&q.d.lvl||10)*(q.grow||1);return s}
 const MEETS=new Map();let MEETN=0;
-setInterval(()=>{if(typeof P==='undefined'||PAUSED)return;const now=performance.now();const L=[];for(const g of ECO.groups){if(!g.tw||now-g.tw.last>800)continue;const m=g.mem.find(q=>q.alive);if(!m||!['trail','join','return','drink'].includes(g.tw.mode))continue;if(Math.abs(m.x-P.x)>320||Math.abs(m.z-P.z)>320)continue;L.push([g,m])}
+setInterval(()=>{if(typeof P==='undefined'||PAUSED)return;const now=performance.now();const L=[];for(const g of ECO.groups){if(!g.tw||now-g.tw.last>800)continue;const m=g.mem.find(q=>q.alive);if(!m||!['trail','join','return','drink'].includes(g.tw.mode))continue;if(Math.abs(m.x-P.x)>180||Math.abs(m.z-P.z)>180)continue;L.push([g,m])}
  for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const[ga,a]=L[i],[gb,b]=L[j];if(ga===gb)continue;const d=Math.hypot(a.x-b.x,a.z-b.z);if(d>16)continue;ga._mid=ga._mid||++MEETN;gb._mid=gb._mid||++MEETN;const key=Math.min(ga._mid,gb._mid)+'|'+Math.max(ga._mid,gb._mid);if(now<(MEETS.get(key)||0))continue;MEETS.set(key,now+90000);
   const rel=meetRel(a.k,b.k);if(!rel)continue;
   const sa=strength(ga),sb=strength(gb),weak=sa<sb?ga:gb,strong=weak===ga?gb:ga,ratio=Math.min(sa,sb)/Math.max(sa,sb,1),mama=ga.mem.some(q=>q.mama)||gb.mem.some(q=>q.mama);

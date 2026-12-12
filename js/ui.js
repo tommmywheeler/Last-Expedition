@@ -75,7 +75,7 @@ function agilityCheck(){if(!P.ground)return;const fx=Math.floor(P.x),fz=Math.flo
 
 /* ===================== Rendering ===================== */
 let VW=1,VH=1,DPR=1,CAM={x:0,y:0,z:0},VP=null,PROJ=null,NOW=0,DAY=1,SUN=[0,1,0],FOGC=[.6,.64,.66],TGT=null,lastBio=-1,TIME0=Date.now();
-function resize(){DPR=Math.min(2,devicePixelRatio||1)*(SET.lowres?.6:1);VW=innerWidth;VH=innerHeight;cvs.width=Math.round(VW*DPR);cvs.height=Math.round(VH*DPR);ov.width=Math.round(VW*Math.min(2,devicePixelRatio||1));ov.height=Math.round(VH*Math.min(2,devicePixelRatio||1))}
+function resize(){DPR=Math.min(2,devicePixelRatio||1)*(SET.lowres?.6:1)*(window.RSCALE||1);VW=innerWidth;VH=innerHeight;cvs.width=Math.round(VW*DPR);cvs.height=Math.round(VH*DPR);ov.width=Math.round(VW*Math.min(2,devicePixelRatio||1));ov.height=Math.round(VH*Math.min(2,devicePixelRatio||1))}
 addEventListener('resize',resize);
 const BFOG={[BIO.SW]:[.5,.57,.5],[BIO.VO]:[.5,.3,.24],[BIO.SN]:[.72,.75,.78],[BIO.DE]:[.82,.75,.6],[BIO.EN]:[.52,.72,.72],[BIO.MO]:[.62,.65,.69],[BIO.JU]:[.44,.54,.44],[BIO.SV]:[.74,.68,.54],[BIO.TG]:[.56,.62,.62],[BIO.MR]:[.6,.6,.58]};
 function envUpdate(dt){const c=SET.day?((Date.now()-TIME0)/1000/DAYSEC+.15)%1:.25;const a=c*TAU;SUN=[Math.cos(a)*.35,Math.sin(a),Math.cos(a)*.9];const L=Math.hypot(...SUN);SUN=SUN.map(v=>v/L);
