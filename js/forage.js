@@ -42,3 +42,29 @@ EXTRA_OPTS.wberry=tg=>{const o=tg.e,n=wbAvail(o)?IT[o.kind].n:'Berry bush (picke
  const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){const c=_gc(cx,cz);try{const x0=cx*CH,z0=cz*CH,d=c.d,I=(lx,y,lz)=>(y*CH+lz)*CH+lx;const keep=new Set();for(const o of c.objs||[])if(!(o.t==='tree'&&o.cut)){const kx=Math.floor(o.x)-x0,kz=Math.floor(o.z)-z0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(o.t!=='tree'&&o.t!=='rock'&&o.t!=='bush'||(!a&&!b))keep.add((kx+a)+','+(kz+b))}
   for(let lz=0;lz<CH;lz++)for(let lx=0;lx<CH;lx++){if(keep.has(lx+','+lz))continue;const h=col(x0+lx,z0+lz).h;if(h<SEA)continue;for(let y=Math.max(1,h-3);y<=h+5&&y<HY;y++){const i=I(lx,y,lz);if(d[i]===BARRIER)d[i]=A}}}catch(e){console.error(e)}return c}}
 {const _me=moveEnt;window.moveEnt=moveEnt=function(){const was=NATB[BARRIER];NATB[BARRIER]=1;try{return _me.apply(this,arguments)}finally{NATB[BARRIER]=was}}}
+
+/* ======================================================================
+   SPOOKING — animals react to each other, not just to you.
+   · Perched birds take off when a big animal walks close by, or any predator comes near (a moose through the reeds puts
+     up the ducks; a fox sends the grouse whirring).
+   · Small grazers bolt when a predator comes into view, hunting or not, and come back once it has passed.
+   · Panic spreads: when one animal bolts past, others close by that are wary by nature may bolt too.
+   · Fish scatter from a big animal wading or drinking right over them.
+   Only worked out for animals near you, a few times a second.
+   ====================================================================== */
+const SPOOK={last:new WeakMap()};
+const isPred=k=>typeof PREY!=='undefined'&&!!PREY[k];
+setInterval(()=>{if(typeof P==='undefined'||(typeof PAUSED!=='undefined'&&PAUSED))return;const now=performance.now();
+ const land=MOBS.filter(m=>m.alive&&!m.flyer&&!m.fish&&ANIM[m.k]&&Math.abs(m.x-P.x)<140&&Math.abs(m.z-P.z)<140);if(!land.length)return;
+ /* birds */try{for(const f of FLOCKS){const L=f.mem[0];if(!L||!L.fl||L.fl.st!=='perch'||Math.abs(L.x-P.x)>140||Math.abs(L.z-P.z)>140)continue;if(now-(f.alarm||0)<4000)continue;
+   for(const m of land){const sz=mobSize(m),moving=(m.spd||0)>.4||(m.fleeT||0)>now,d=Math.hypot(m.x-L.x,m.z-L.z),R=isPred(m.k)?14:sz>1.3?11:sz>.8?7:0;if(R&&d<R&&(moving||isPred(m.k))){f.alarm=now;try{if(Math.hypot(L.x-P.x,L.z-P.z)<60)playAt('flutter',.9+Math.random()*.3,.5,L.x,L.z,60)}catch(e){}break}}}}catch(e){}
+ /* grazers and predators */for(const m of land){const A=ANIM[m.k];if(A.legend||(m.fleeT||0)>now||m.tgt||m.cub)continue;const apex=isPred(m.k)&&!Object.values(PREY).some(l=>l.includes(m.k));if(apex)continue;const sz=mobSize(m);const g=m.eco&&m.eco.g;if(g&&(g.state==='fight'||g.state==='hunt'))continue;
+  if(now-(SPOOK.last.get(m)||0)<6000)continue;let from=null,why=0;
+  for(const o of land){if(o===m||o.eco&&g&&o.eco.g===g)continue;const d=Math.hypot(o.x-m.x,o.z-m.z);if(d>24)continue;
+   /* a predator that would eat it */if(isPred(o.k)&&PREY[o.k].includes(m.k)&&d<(sz<.6?20:15)){from=o;why=1;break}
+   /* someone bolting past: wary animals catch the panic */if((o.fleeT||0)>now&&d<11&&!isPred(o.k)&&!isPred(m.k)&&Math.random()<(sz<.7?.7:.4)){from=o;why=2;break}
+   /* small things scatter from big ones barging through */if(sz<.55&&mobSize(o)>1.4&&(o.spd||0)>.6&&d<5){from=o;why=3;break}}
+  if(from){SPOOK.last.set(m,now);const t=why===1?3500+Math.random()*3000:why===2?2000+Math.random()*2000:1200+Math.random()*800;
+   const mates=g?g.mem.filter(q=>q.alive):[m];for(const q of mates){q.fleeT=now+t;q.panX=from.x;q.panZ=from.z;SPOOK.last.set(q,now)}}}
+ /* fish */try{for(const s of SHOALS)for(const f of s.mem){for(const m of land){if(mobSize(m)<.9)continue;if(Math.abs(m.x-f.x)<4&&Math.abs(m.z-f.z)<4&&(now-(m.drink||-1e9)<600||(m.spd||0)>.5)){f.fleeT=now+2500;break}}}}catch(e){}
+},350);
