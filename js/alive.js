@@ -144,3 +144,43 @@ setInterval(()=>{if(typeof P==='undefined'||PAUSED)return;const now=performance.
   g.nextAct=now+15000;if(!best)continue;const pg=best.eco.g;g.state='hunt';g.prey=best;g.huntT=0;g.beh=null;pg.state='flee';pg.hunter=g;pg.t=0;pg.beh=null;for(const q of g.mem)q.calm=0;for(const q of pg.mem)q.calm=0}},2000);
 /* the birds of prey and fishers get hungry too: a hungry one hunts far more often */
 setInterval(()=>{for(const f of FLOCKS){if(!HUNTB[f.k])continue;f.food=(f.food??Math.random()*100)-2*100/150;const b=f.mem[0];if(b&&b.fl&&b.fl.hunt&&b.fl.hunt.carry){f.food=100}f.hungry=f.food<40}},2000);
+
+/* ---------- birds are never spawned as walkers ----------
+   /watch and the scavengers used to make a golden eagle (or condor, owl…) the way they make a fox: a ground animal,
+   which drew as a bird squatting on the ground that could never take off. Birds now always come as a proper flock on a roost. */
+function birdRoostFor(k,x,z,R){const fit=r=>RFIT[r.t]&&RFIT[r.t].includes(k);let best=null,bd=1e9;for(const r of roostsNear(x,z,R||500)){if(!fit(r))continue;const d=Math.hypot(r.x-x,r.z-z);if(d<bd){bd=d;best=r}}return best}
+function spawnBirdAt(k,x,z,R){const r=birdRoostFor(k,x,z,R);if(!r)return null;const n0=FLOCKS.length;spawnBirdFlock(k,r);return FLOCKS.length>n0?FLOCKS[FLOCKS.length-1]:null}
+{const _eh=ecoHerd;window.ecoHerd=ecoHerd=function(k,n,x,z){if(ANIM[k]&&ANIM[k].flyer&&typeof BSTY!=='undefined'&&BSTY[k]){const f=spawnBirdAt(k,x,z,400);return f?{mem:[],kind:k,state:'travel',bird:f}:null}return _eh(k,n,x,z)}}
+setInterval(()=>{for(let i=MOBS.length-1;i>=0;i--){const m=MOBS[i];if(m.alive&&!m.flyer&&!m.lie&&ANIM[m.k]&&ANIM[m.k].flyer){m.alive=0;MOBS.splice(i,1)}}},1000);
+/* /watch eagle (or any bird): to one of its roosts, with the bird there */
+{const _rc=runCommand;window.runCommand=runCommand=function(t){const c=String(t).trim().toLowerCase();if(!c.startsWith('/watch'))return _rc(t);const k=typeof findAnimal==='function'&&findAnimal(c.slice(6));const A=k&&ANIM[k];if(!A||!A.flyer||!BSTY[k])return _rc(t);
+  let r=null;const zs=Object.keys(A.zr||{}).map(Number);for(const q of roosts()){if(!RFIT[q.t]||!RFIT[q.t].includes(k))continue;if(zs.length&&!zs.includes(zoneOf(Math.floor(q.x),Math.floor(q.z)).id))continue;if(!r||Math.hypot(q.x-P.x,q.z-P.z)<Math.hypot(r.x-P.x,r.z-P.z))r=q}
+  if(!r){msg(`Couldn't find anywhere a ${A.n.toLowerCase()} roosts.`,'#a00');return}
+  const a=Math.random()*6.28,x=Math.round(r.x+Math.cos(a)*28),z=Math.round(r.z+Math.sin(a)*28);P.raft=null;P.fly=0;P.look=null;P.x=x+.5;P.z=z+.5;try{P.y=floorAt(P.x,P.z,250)+.05}catch(e){P.y=col(x,z).h+1}P.vx=P.vy=P.vz=0;P.yaw=Math.atan2(-(r.x-P.x),-(r.z-P.z));P.pitch=.15;
+  setTimeout(()=>{for(const f of FLOCKS)if(f.k===k&&f.route[0]===r)return;const f=spawnBirdFlock(k,r);const F=FLOCKS[FLOCKS.length-1];if(F&&F.k===k)for(const b of F.mem){b.fl.st='perch';const t=perchAt(r,b,BTYPES[BSTY[k]]);b.x=t.x;b.y=t.y;b.z=t.z;b.fl.rest=20+Math.random()*20}},1500);
+  msg(`Watching: ${A.n}. Its roost is the ${r.t==='crag'?'rocky crag':r.t==='snag'?'dead tree':r.t==='shore'?'shore':r.t==='sea'?'sea stack':'boulder'} ahead — it'll take off and hunt from there. Crouch to get closer.`,'#060')}}
+
+/* ---------- the way to water goes along the trails ----------
+   each drinking spot sits on an animal trail. A thirsty herd finds the trail it's on (or the nearest one), walks along it to
+   the closest drinking spot on that trail, then steps off to the bank. Only with no trail about does it cut across country. */
+function spotTrail(s){if(s.T!==undefined)return s.T;s.T=null;const n=trailNear(s.x,s.z,14);if(n){const P_=n.T.pts;let j=0,bd=1e9;for(let i=0;i<P_.length;i++){const d=Math.hypot(P_[i][0]-n.x,P_[i][1]-n.z);if(d<bd){bd=d;j=i}}s.T=n.T;s.j=j}return s.T}
+function drinkRoute(x,z,R){const spots=drinkSpots();if(!spots.length)return null;const n=trailNear(x,z,90);
+ if(n){const T=n.T,P_=T.pts;let j0=0,bd=1e9;for(let i=0;i<P_.length;i++){const d=Math.hypot(P_[i][0]-n.x,P_[i][1]-n.z);if(d<bd){bd=d;j0=i}}
+  let best=null,bl=1e9;for(const s of spots){if(Math.abs(s.x-x)>900||Math.abs(s.z-z)>900)continue;if(spotTrail(s)!==T)continue;let L=0;const a=Math.min(j0,s.j),b=Math.max(j0,s.j);for(let i=a;i<b;i++)L+=Math.hypot(P_[i+1][0]-P_[i][0],P_[i+1][1]-P_[i][1]);if(L<bl){bl=L;best=s}}
+  if(best&&bl<Math.max(R*2.2,500)){const path=[[n.x,n.z]],st=best.j>=j0?1:-1;for(let i=j0;i!==best.j;i+=st)path.push([P_[i][0],P_[i][1]]);path.push([P_[best.j][0],P_[best.j][1]]);return{s:best,path}}}
+ const s=drinkNear(x,z,R);return s?{s,path:null}:null}
+
+/* ---------- ice: land animals may walk out onto frozen water, but carefully (about 40% of their pace) ---------- */
+function iceAt(x,z){try{return getB(Math.floor(x),SEA,Math.floor(z))===ICE}catch(e){return false}}
+{const _mf=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z;_mf(m,dt);if(!m.alive||m.flyer||m.fish||!ANIM[m.k])return;
+  if((m.x!==ox||m.z!==oz)&&iceAt(m.x,m.z)){const k=(m.fleeT||0)>performance.now()||m.tgt?.6:.4;m.x=ox+(m.x-ox)*k;m.z=oz+(m.z-oz)*k;m.spd=(m.spd||0)*k;if(m.y<SEA+1)m.y=SEA+1}}}
+
+/* ---------- hunts that go nowhere are called off ----------
+   a hunter that hasn't gained on its prey or landed a bite for 10 seconds (prey across water, round a rock, stuck in place) gives up,
+   and so does one whose prey has taken to the water. */
+{const _mf=mobFrame;window.mobFrame=mobFrame=function(m,dt){_mf(m,dt);const g=m.eco&&m.eco.g;if(!g||g.state!=='hunt'||!m.alive)return;const lead=g.mem.find(q=>q.alive);if(lead!==m)return;const pr=g.prey,now=performance.now();
+  const stop=()=>{g.state='travel';g.wp=null;g.huntT=0;g.nextAct=now+30000;if(pr&&pr.eco){const pg=pr.eco.g;if(pg.hunter===g)pg.hunter=null;if(pg.state==='flee'){pg.state='graze';pg.t=10}}g.prey=null;g._hd=null};
+  if(!pr||!pr.alive){g._hd=null;return}const d=Math.hypot(pr.x-m.x,pr.z-m.z);
+  if(g._hd==null||g._hp!==pr){g._hd=d;g._ht=now;g._hp=pr;g._hh=pr.hp;return}if(d<g._hd-1.2){g._hd=d;g._ht=now}if(pr.hp<g._hh){g._hh=pr.hp;g._ht=now}
+  let wet=false;try{const c=col(Math.floor(pr.x),Math.floor(pr.z));wet=c.h<SEA&&!c.ford&&!iceAt(pr.x,pr.z)}catch(e){}
+  if(wet||now-g._ht>10000)stop()}}

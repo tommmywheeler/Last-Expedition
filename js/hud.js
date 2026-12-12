@@ -508,9 +508,9 @@ function roostsNear(x,z,R){roosts();const out=[],RC=ROOST.RC,n=Math.ceil(R/RC)+1
 /* --- flocks --- */
 const FLOCKS=[];
 const RFIT={crag:['eagle','condor','owl','raven'],snag:['songbird','raven','macaw','toucan','owl'],stone:['songbird','raven'],shore:['duck','heron','jabiru'],sea:['gull']};
-function spawnBirdFlock(){const L=roostsNear(P.x,P.z,300).filter(r=>{const d=Math.hypot(r.x-P.x,r.z-P.z);return d>90});if(!L.length)return;const r=L[Math.floor(Math.random()*L.length)],zid=zoneOf(r.x,r.z).id;
- const ks=RFIT[r.t].filter(k=>ANIM[k]&&ANIM[k].zr&&ANIM[k].zr[zid]);if(!ks.length)return;const w=ks.map(k=>1/(ANIM[k].zr[zid]||3));let q=Math.random()*w.reduce((a,b)=>a+b,0),k=ks[0];for(let i=0;i<ks.length;i++){q-=w[i];if(q<=0){k=ks[i];break}}
- if(FLOCKS.some(f=>f.k===k&&BSTY[k]==='raptor'))return;const T=BTYPES[BSTY[k]];const n=T.flock[0]+Math.floor(Math.random()*(T.flock[1]-T.flock[0]+1));
+function spawnBirdFlock(fk,fr){const L=fr?[fr]:roostsNear(P.x,P.z,300).filter(r=>{const d=Math.hypot(r.x-P.x,r.z-P.z);return d>90});if(!L.length)return;const r=L[Math.floor(Math.random()*L.length)],zid=zoneOf(r.x,r.z).id;
+ const ks=fk?[fk]:RFIT[r.t].filter(k=>ANIM[k]&&ANIM[k].zr&&ANIM[k].zr[zid]);if(!ks.length)return;const w=ks.map(k=>1/((ANIM[k].zr||{})[zid]||3));let q=Math.random()*w.reduce((a,b)=>a+b,0),k=ks[0];for(let i=0;i<ks.length;i++){q-=w[i];if(q<=0){k=ks[i];break}}
+ if(!fk&&FLOCKS.some(f=>f.k===k&&BSTY[k]==='raptor'))return;const T=BTYPES[BSTY[k]];const n=T.flock[0]+Math.floor(Math.random()*(T.flock[1]-T.flock[0]+1));
  /* its flight path: a walk along the roost network (only roosts that suit it), out and back */const route=[r];let cur=r;for(let i=0;i<5;i++){const nx=cur.nb.filter(q=>RFIT[q.t].includes(k)&&!route.includes(q));const any=nx.length?nx:cur.nb.filter(q=>!route.includes(q));if(!any.length)break;cur=any[Math.floor(Math.random()*any.length)];route.push(cur)}
  const f={k,mem:[],route,ri:0,dir:1,alarm:0};const A=ANIM[k],cv=T.c[Math.floor(Math.random()*T.c.length)];
  for(let i=0;i<n;i++){const top=RTOP[r.t];const m={k,d:MON[k],x:r.x+(Math.random()-.5)*2,y:r.y+top+(T.soar?30:0),z:r.z+(Math.random()-.5)*2,hp:MON[k].hp,alive:1,yaw:Math.random()*TAU,grow:1,szK:1,flyer:1,home:{x:r.x,y:r.y,z:r.z},ph:Math.random()*6,spd:0,
