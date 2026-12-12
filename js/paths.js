@@ -1,0 +1,153 @@
+/* ======================================================================
+   PATHS & WATER — the animal trail network made walkable, and proper drinking places.
+   1. Grading: the ground along every animal trail is smoothed so there are no steps or sudden drops on it
+      (a 9 m rolling average of the ground, cut or filled at most 4 blocks, blended out over a couple of metres each side).
+   2. Ponds: small ponds dug beside the trails where the ground is low and level, so lowland trails have water.
+   3. Drinking places: every pond, lake and river stretch near the trails is found. Each body of water gets drinking places
+      (1 for a pond, up to 6 round a big lake, spread round different sides), only where the bank is low, level and open,
+      with room along the shore for 1–6 animals to stand side by side at the water's edge. Each is joined to the nearest
+      trail by a short branch path that you can see.
+   4. Animals spawn on or by a trail, not out in the wilds.
+   All of it is worked out a piece at a time as the land around you is generated, so nothing is computed far away.
+   ====================================================================== */
+const PW={grad:new Map(),segDone:new Set(),segGrid:new Map(),ponds:new Map(),pondList:[],bodyCell:new Map(),bodies:[],trailDone:new Set(),ready:false,modc:new Map()};
+const PK=(x,z)=>(x+32768)*65536+(z+32768);
+const _pcol=col;
+/* the ground before any of this (but after the footpath cuttings) */
+function baseCol(x,z){return _pcol(x,z)}
+function pwInit(){if(PW.ready)return;if(typeof loadVeins==='function')loadVeins();if(!ATRAILS.length)return;if(typeof CARVE!=='undefined'&&!CARVE.ready&&typeof buildCarve==='function')buildCarve();PW.ready=true;DRINK.list=[];DRINK.grid.clear();
+ for(const T of ATRAILS)pwIndexTrail(T)}
+function pwIndexTrail(T){const P_=T.pts;for(let i=0;i+1<P_.length;i++){const[ax,az]=P_[i],[bx,bz]=P_[i+1];const seen=new Set();const L=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(L/16));for(let t=0;t<=n;t++){const k=Math.floor((ax+(bx-ax)*t/n)/32)*100003+Math.floor((az+(bz-az)*t/n)/32);if(seen.has(k))continue;seen.add(k);let L_=PW.segGrid.get(k);if(!L_)PW.segGrid.set(k,L_=[]);L_.push([T,i])}}}
+
+/* ---------- 1 + 2: grading and ponds ---------- */
+function gradeSeg(T,i){const key=T.id*100000+i;if(PW.segDone.has(key))return;PW.segDone.add(key);const P_=T.pts;const[ax,az]=P_[i],[bx,bz]=P_[i+1];const L=Math.hypot(bx-ax,bz-az);if(L<.5)return;const ux=(bx-ax)/L,uz=(bz-az)/L;
+ if(typeof nearTown==='function'&&nearTown((ax+bx)/2,(az+bz)/2,25))return;
+ const S=[];for(let t=-8;t<=L+8;t+=1){const x=ax+ux*t,z=az+uz*t;const c=baseCol(Math.floor(x),Math.floor(z));S.push({t,x,z,h:c.h,wet:c.h<SEA||!!c.ford})}
+ /* stay clear of water crossings: bridges and fords are made separately */for(let k=0;k<S.length;k++)if(S[k].wet)for(let q=Math.max(0,k-6);q<=Math.min(S.length-1,k+6);q++)S[q].nw=1;
+ const W=4;for(let k=0;k<S.length;k++){let s=0,n=0;for(let q=k-W;q<=k+W;q++){const o=S[Math.max(0,Math.min(S.length-1,q))];s+=Math.max(SEA,o.h);n++}S[k].p=s/n}
+ for(const s of S){if(s.t<0||s.t>L||s.nw)continue;if(Math.abs(s.p-s.h)>4)continue;
+  for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){const cx=Math.floor(s.x)+dx,cz=Math.floor(s.z)+dz,d=Math.hypot(cx+.5-s.x,cz+.5-s.z);if(d>3.2)continue;const k=PK(cx,cz),o=PW.grad.get(k);if(o&&o.d<=d)continue;
+   const bc=baseCol(cx,cz);if(bc.h<SEA||bc.ford)continue;const target=d<=1.8?s.p:bc.h+(s.p-bc.h)*(1-(d-1.8)/1.4);const nh=Math.round(target);if(nh===bc.h&&!o)continue;PW.grad.set(k,{d,h:nh});PW.modc.delete(k)}}
+ /* a pond beside the trail? only on low, level ground with no water about already */
+ const r1=h3(T.id*13+i,811,3);if(r1<.3){const side=h3(T.id*13+i,812,3)<.5?-1:1,off=15+h3(T.id*13+i,813,3)*9,t=L*(.3+.4*h3(T.id*13+i,814,3));const cx=ax+ux*t-uz*side*off,cz=az+uz*t+ux*side*off,R=4.2+h3(T.id*13+i,815,3)*3.2;
+  let ok=true,lo=1e9,hi=-1e9;for(let a=0;a<12&&ok;a++)for(const r of[0,R*.6,R+3,R+7]){const c=baseCol(Math.floor(cx+Math.cos(a*.5236)*r),Math.floor(cz+Math.sin(a*.5236)*r));if(c.h<SEA||c.ford||c.h>SEA+3){ok=false;break}lo=Math.min(lo,c.h);hi=Math.max(hi,c.h)}
+  if(ok&&hi-lo<=2&&!(typeof nearTown==='function'&&nearTown(cx,cz,45))){for(let a=0;a<8&&ok;a++)for(const r of[16,28]){const c=baseCol(Math.floor(cx+Math.cos(a*.785)*r),Math.floor(cz+Math.sin(a*.785)*r));if(c.h<SEA){ok=false;break}}
+   if(ok&&!PW.pondList.some(p=>Math.hypot(p.x-cx,p.z-cz)<60)){const p={x:cx,z:cz,R,seed:r1*100};PW.pondList.push(p);if(typeof pwRegen==='function')setTimeout(()=>pwRegen(cx-R-6,cz-R-6,cx+R+6,cz+R+6),0);for(let gx=Math.floor((cx-R-6)/32);gx<=Math.floor((cx+R+6)/32);gx++)for(let gz=Math.floor((cz-R-6)/32);gz<=Math.floor((cz+R+6)/32);gz++){const k=gx*100003+gz;let L_=PW.ponds.get(k);if(!L_)PW.ponds.set(k,L_=[]);L_.push(p)}PW.modc.clear()}}}}
+function pondH(x,z,h){const L_=PW.ponds.get(Math.floor(x/32)*100003+Math.floor(z/32));if(!L_)return null;for(const p of L_){const dx=x+.5-p.x,dz=z+.5-p.z,d=Math.hypot(dx,dz);const a=Math.atan2(dz,dx),rr=p.R*(1+.16*Math.sin(a*3+p.seed)+.08*Math.cos(a*5+p.seed));if(d<rr)return d<rr*.55?SEA-2:SEA-1;if(d<rr+5)return Math.min(h,SEA+Math.floor((d-rr)/1.6))}return null}
+window.col=col=function(x,z){const c=_pcol(x,z);if(!PW.ready)return c;const k=PK(x,z);const m=PW.modc.get(k);if(m)return m;let h=c.h;const g=PW.grad.get(k);if(g)h=g.h;const ph=pondH(x,z,h);if(ph!=null)h=ph;else{const sh=springH(x,z,h);if(sh!=null)h=sh}if(h===c.h)return c;const o=Object.assign({},c,{h});if(ph!=null&&ph<SEA){o.pond=1}PW.modc.set(k,o);if(PW.modc.size>400000)PW.modc.clear();return o};
+function gradeAround(x,z,R){pwInit();if(!PW.ready)return;const n=Math.ceil(R/32),cx=Math.floor(x/32),cz=Math.floor(z/32);for(let a=-n;a<=n;a++)for(let b=-n;b<=n;b++){const L_=PW.segGrid.get((cx+a)*100003+cz+b);if(!L_)continue;for(const[T,i]of L_)gradeSeg(T,i)}}
+
+/* ---------- 3: water bodies and their drinking places ---------- */
+const SPG=new Map();function spotsIn(gx,gz){return SPG.get(gx*100003+gz)||[]}
+function addSpot(s){DRINK.list=DRINK.list||[];DRINK.list.push(s);const gx=Math.floor(s.x/40),gz=Math.floor(s.z/40),k=gx*100003+gz;if(!DRINK.grid.has(k))DRINK.grid.set(k,s);let L_=SPG.get(k);if(!L_)SPG.set(k,L_=[]);L_.push(s)}
+window.drinkSpots=drinkSpots=function(){return DRINK.list||[]};
+window.drinkNear=drinkNear=function(x,z,R){let b=null,bd=R;const n=Math.ceil(R/40),cx=Math.floor(x/40),cz=Math.floor(z/40);for(let a=-n;a<=n;a++)for(let c=-n;c<=n;c++)for(const s of spotsIn(cx+a,cz+c)){const d=Math.hypot(s.x-x,s.z-z);if(d<bd){bd=d;b=s}}return b};
+const isWet=(x,z)=>{const c=col(Math.floor(x),Math.floor(z));return c.h<SEA&&!c.ford&&c.b!==BIO.OC};
+function floodBody(sx,sz){const G=2,start=[Math.floor(sx/G),Math.floor(sz/G)];const k0=start[0]*100003+start[1];if(PW.bodyCell.has(k0))return null;const B={id:PW.bodies.length,cells:[],shore:[]};PW.bodies.push(B);
+ const Q=[start];PW.bodyCell.set(k0,B.id);while(Q.length&&B.cells.length<5000){const[cx,cz]=Q.shift();B.cells.push([cx,cz]);let land=0;for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,nz=cz+dz,k=nx*100003+nz;if(PW.bodyCell.has(k))continue;if(isWet(nx*G+1,nz*G+1)){PW.bodyCell.set(k,B.id);Q.push([nx,nz])}else land++}if(land)B.shore.push([cx*G+1,cz*G+1])}
+ B.big=B.cells.length>=5000;return B}
+/* how good is this bit of bank? returns a drinking place or null */
+function judgeShore(wx,wz){let nx=0,nz=0;for(let a=0;a<12;a++){const ux=Math.cos(a*.5236),uz=Math.sin(a*.5236);if(!isWet(wx+ux*2.5,wz+uz*2.5)){nx+=ux;nz+=uz}}const L=Math.hypot(nx,nz);if(L<1.5)return null;nx/=L;nz/=L;
+ /* the water's edge along that line, then the standing place just up the bank */let ex=wx,ez=wz;for(let k=0;k<8&&isWet(ex+nx,ez+nz);k++){ex+=nx;ez+=nz}const sx=ex+nx*1.6,sz=ez+nz*1.6;const sc=col(Math.floor(sx),Math.floor(sz));if(sc.h<SEA||sc.h>SEA+1)return null;const hs=sc.h;
+ /* level, open ground to stand on (no cliff behind, no trees in the way) */for(let a=0;a<8;a++)for(const r of[1.5,3,4.5]){const qx=sx+Math.cos(a*.785)*r,qz=sz+Math.sin(a*.785)*r;const q=col(Math.floor(qx),Math.floor(qz));if(q.h>=SEA&&Math.abs(q.h-hs)>1)return null}
+ try{for(const t of trunksNear(sx,sz))if(Math.hypot(t.x-sx,t.z-sz)<t.r+1.5)return null}catch(e){}
+ /* room along the shore for a few to drink side by side */const tx=-nz,tz=nx,slots=[[sx,sz]];for(const dir of[1,-1])for(let k=1;k<=3;k++){const px=sx+tx*dir*k*1.7,pz=sz+tz*dir*k*1.7;const q=col(Math.floor(px),Math.floor(pz));if(q.h<SEA||Math.abs(q.h-hs)>1)break;let w=false;for(const r of[1,1.8,2.6])if(isWet(px-nx*r,pz-nz*r)){w=true;break}if(!w)break;slots.push([px,pz])}
+ return{x:sx,z:sz,wx:ex-nx*.6,wz:ez-nz*.6,nx,nz,slots:slots.slice(0,6),cap:Math.min(6,slots.length)}}
+function linkSpot(s,T0){/* the branch: from the nearest bit of trail you can walk straight to, gently, to the drinking place */const n=joinTrail({x:s.x,z:s.z},70);if(!n||!walkable(s.x,s.z,n.x,n.z))return false;
+ const P_=n.T.pts;let j=0,bd=1e9;for(let i=0;i<P_.length;i++){const d=(P_[i][0]-n.x)**2+(P_[i][1]-n.z)**2;if(d<bd){bd=d;j=i}}
+ const len=Math.hypot(s.x-n.x,s.z-n.z);if(len<3){s.T=n.T;s.j=j;return true}
+ /* the branch leaves the trail at a slant, the way a real game path does */const mx=n.x+(s.x-n.x)*.5+(s.nx||0)*len*.08,mz=n.z+(s.z-n.z)*.5+(s.nz||0)*len*.08;
+ const T={pts:[[n.x,n.z],[mx,mz],[s.x,s.z]],kind:'prey',branch:1,zid:n.T.zid,id:ATRAILS.length,spk:null,sz:'m',sp:n.T.sp};ATRAILS.push(T);
+ for(let i=0;i+1<T.pts.length;i++){const[ax,az]=T.pts[i],[bx,bz]=T.pts[i+1];const L=Math.hypot(bx-ax,bz-az),k_=Math.max(1,Math.ceil(L/(ATC/2)));const seen=new Set();for(let t=0;t<=k_;t++){const cx=Math.floor((ax+(bx-ax)*t/k_)/ATC),cz2=Math.floor((az+(bz-az)*t/k_)/ATC),kc=cx*100003+cz2;if(seen.has(kc))continue;seen.add(kc);let Lc=ATGRID.get(kc);if(!Lc)ATGRID.set(kc,Lc=[]);Lc.push([ax,az,bx,bz,T])}}
+ pwIndexTrail(T);n.T.links=null;s.T=T;s.j=2;
+ /* chunks already made along it redraw their trail marks */for(const c of CHUNKS.values()){const x0=c.cx*CH,z0=c.cz*CH;if(Math.min(s.x,n.x)-4<x0+CH&&Math.max(s.x,n.x)+4>x0&&Math.min(s.z,n.z)-4<z0+CH&&Math.max(s.z,n.z)+4>z0)c.tdecV=0}
+ return true}
+function bodySpots(B){if(B.done)return;B.done=1;const n=B.cells.length,want=n<150?1:n<700?2:Math.min(6,2+Math.floor(B.shore.length/70));
+ const step=Math.max(1,Math.floor(B.shore.length/260)),C=[];for(let i=0;i<B.shore.length;i+=step){const[x,z]=B.shore[i];const s=judgeShore(x,z);if(!s)continue;const n_=joinTrail({x:s.x,z:s.z},70);if(!n_)continue;s.score=s.cap*2-n_.d/15;s.n=n_;C.push(s)}
+ C.sort((a,b)=>b.score-a.score);const got=[];for(const s of C){if(got.length>=want)break;if(got.some(o=>Math.hypot(o.x-s.x,o.z-s.z)<(n<700?20:45)))continue;if(!linkSpot(s))continue;got.push(s);addSpot(s)}}
+function processTrail(T){if(PW.trailDone.has(T)||T.branch)return;PW.trailDone.add(T);const P_=T.pts;
+ for(let i=0;i<P_.length;i++){const[x,z]=P_[i];for(let a=0;a<12;a++)for(const r of[6,12,20,30,42,56]){const wx=x+Math.cos(a*.5236)*r,wz=z+Math.sin(a*.5236)*r;if(!isWet(wx,wz))continue;const B=floodBody(wx,wz);if(B)bodySpots(B);break}}
+ /* and where the trail runs dry for a long way: a spring, a little pool by the trail, so there's water every few hundred metres */
+ let acc=200;for(let i=1;i<P_.length;i++){acc+=Math.hypot(P_[i][0]-P_[i-1][0],P_[i][1]-P_[i-1][1]);if(acc<180)continue;const[x,z]=P_[i];if(drinkNear(x,z,220)){acc=0;continue}if(makeSpring(T,i))acc=0}}
+const SPR=new Map(),SPRL=[];
+/* something new dug into ground that's already been made: that bit of land is remade */
+function pwRegen(x0,z0,x1,z1){try{for(const [key,c] of [...CHUNKS]){const cx0=c.cx*CH,cz0=c.cz*CH;if(cx0>x1||cx0+CH<x0||cz0>z1||cz0+CH<z0)continue;unloadChunk(key,c)}}catch(e){console.error(e)}}
+function springH(x,z,h){const L_=SPR.get(Math.floor(x/32)*100003+Math.floor(z/32));if(!L_)return null;for(const p of L_){const d=Math.hypot(x+.5-p.x,z+.5-p.z);if(d<p.R)return p.h-1}return null}
+function makeSpring(T,i){const P_=T.pts,[x,z]=P_[i],[px,pz]=P_[Math.max(0,i-1)];let ux=x-px,uz=z-pz;const L=Math.hypot(ux,uz)||1;ux/=L;uz/=L;
+ for(const side of[1,-1])for(const off of[5.5,7]){const cx=x-uz*side*off,cz=z+ux*side*off,R=1.5+h3(T.id*31+i,951,7)*.7;const c0=col(Math.floor(cx),Math.floor(cz));if(c0.h<SEA+1||c0.ford)continue;if(typeof nearTown==='function'&&nearTown(cx,cz,30))continue;if(SPRL.some(p=>Math.hypot(p.x-cx,p.z-cz)<120))continue;
+  let ok=true;for(let a=0;a<12&&ok;a++)for(const r of[1,R,R+1.2,R+2.6]){const q=col(Math.floor(cx+Math.cos(a*.5236)*r),Math.floor(cz+Math.sin(a*.5236)*r));if(q.h<SEA||Math.abs(q.h-c0.h)>(r>R+2?1:0)){ok=false;break}}if(!ok)continue;
+  /* the drinking places round the rim, facing the trail side first */const nx=(x-cx)/off,nz=(z-cz)/off,base=Math.atan2(nz,nx),slots=[];for(const da of[0,.6,-.6,1.2,-1.2]){const a=base+da,sx=cx+Math.cos(a)*(R+1),sz=cz+Math.sin(a)*(R+1);const q=col(Math.floor(sx),Math.floor(sz));if(q.h===c0.h)slots.push([sx,sz])}if(!slots.length)continue;
+  const p={x:cx,z:cz,R,h:c0.h,b:c0.b,cold:c0.cold,id:SPRL.length};SPRL.push(p);for(let gx=Math.floor((cx-4)/32);gx<=Math.floor((cx+4)/32);gx++)for(let gz=Math.floor((cz-4)/32);gz<=Math.floor((cz+4)/32);gz++){const k=gx*100003+gz;let L_=SPR.get(k);if(!L_)SPR.set(k,L_=[]);L_.push(p)}PW.modc.clear();
+  const s={x:slots[0][0],z:slots[0][1],wx:cx,wz:cz,nx,nz,slots,cap:slots.length,spring:p};s.T=T;s.j=i;
+  /* if it's a few steps off, a little branch to it */if(off>4){const T2={pts:[[x,z],[(x+s.x)/2,(z+s.z)/2],[s.x,s.z]],kind:'prey',branch:1,zid:T.zid,id:ATRAILS.length,spk:null,sz:'m',sp:T.sp};ATRAILS.push(T2);for(let q=0;q+1<3;q++){const[ax,az]=T2.pts[q],[bx,bz]=T2.pts[q+1];const kc=Math.floor((ax+bx)/2/ATC)*100003+Math.floor((az+bz)/2/ATC);let Lc=ATGRID.get(kc);if(!Lc)ATGRID.set(kc,Lc=[]);Lc.push([ax,az,bx,bz,T2])}pwIndexTrail(T2);T.links=null;s.T=T2;s.j=2}
+  addSpot(s);pwRegen(cx-6,cz-6,cx+6,cz+6);return true}
+ return false}
+function processAround(x,z,R){pwInit();if(!PW.ready)return;const n=Math.ceil(R/32),cx=Math.floor(x/32),cz=Math.floor(z/32);const Ts=new Set();for(let a=-n;a<=n;a++)for(let b=-n;b<=n;b++){const L_=PW.segGrid.get((cx+a)*100003+cz+b);if(L_)for(const[T]of L_)Ts.add(T)}for(const T of Ts)processTrail(T)}
+
+/* everything near a chunk is worked out before the chunk is made */
+{const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){try{const x=cx*CH+CH/2,z=cz*CH+CH/2;gradeAround(x,z,40);processAround(x,z,70)}catch(e){console.error(e)}const c=_gc(cx,cz);
+  try{const x0=cx*CH,z0=cz*CH;const L_=SPR.get(Math.floor((x0+8)/32)*100003+Math.floor((z0+8)/32))||[];for(const p of L_){if(p.x<x0-6||p.x>=x0+CH+6||p.z<z0-6||p.z>=z0+CH+6)continue;c.objs=(c.objs||[]).filter(o=>!((o.t==='tree'||o.t==='bush'||o.t==='rock')&&Math.hypot(o.x-p.x,o.z-p.z)<p.R+3));if(p.x>=x0&&p.x<x0+CH&&p.z>=z0&&p.z<z0+CH)c.objs.push({t:'spring',x:p.x,y:p.h+1,top:p.h+1,z:p.z,R:p.R,v:p.id,cold:p.cold})}}catch(e){console.error(e)}return c}}
+{const _do=drawObj;window.drawObj=drawObj=function(o){if(o.t!=='spring')return _do(o);const rng=mkRng(o.v*977+3);X.reset();X.t(o.x,o.top??o.y,o.z);
+  /* a little spring pool: clear water in a stony hollow, a few mossy stones and reeds round the rim */const Wc=cc(o.cold?'#8ab4c8':'#4f86a0'),W2=lit(Wc,1.15),St=cc('#8a8478'),St2=cc('#a09a8e'),Ms=cc('#5a7a3a');
+  cyl(0,-.22,0,o.R+.05,o.R+.05,.02,16,Wc);cyl(0,-.215,0,o.R*.55,o.R*.55,.02,12,W2);
+  for(let i=0;i<9;i++){const a=i/9*TAU+rng()*.4,r=o.R+.15+rng()*.25;blob(Math.cos(a)*r,-.05,Math.sin(a)*r,.22+rng()*.18,.14+rng()*.1,.2+rng()*.15,i%3?St:St2,rng()*1e4,.3);if(rng()<.4)blob(Math.cos(a)*r,.06,Math.sin(a)*r,.16,.04,.14,Ms,rng()*1e4,.2)}
+  if(!o.cold)for(let i=0;i<10;i++){const a=rng()*TAU,r=o.R+.2+rng()*.5;X.push();X.t(Math.cos(a)*r,-.1,Math.sin(a)*r);X.r(0,(rng()-.5)*.3);box(-.015,0,-.015,.015,.5+rng()*.4,.015,cc('#4a6a2a'));X.pop()}}}
+
+/* the old spot finder is retired; routes use the trail each place is joined to */
+window.spotTrail=spotTrail=function(s){return s.T||null};
+window.tSpots=tSpots=function(T){if(!T.spots2){T.spots2=[]}if(T._sv!==(DRINK.list||[]).length){T._sv=(DRINK.list||[]).length;T.spots2=(DRINK.list||[]).filter(s=>s.T===T)}return T.spots2};
+
+/* ---------- 4: animals start out on or beside a trail ---------- */
+{const _eh=ecoHerd;window.ecoHerd=ecoHerd=function(k,n,x,z){const A=ANIM[k];if(A&&!A.aq&&!A.flyer&&!A.shore&&k!=='seal'&&typeof joinTrail==='function'){try{gradeAround(x,z,40);const t=joinTrail({x,z},160);if(t){x=Math.round(t.x+(Math.random()-.5)*3);z=Math.round(t.z+(Math.random()-.5)*3)}else if(!ANIM[k].legend)return null}catch(e){}}return _eh(k,n,x,z)}}
+
+/* ======================================================================
+   THE TRAIL WALKER — one calm, steady controller for herds going about their day.
+   The leader walks the trail point to point, taking junctions now and then; the rest follow in single file on its
+   footsteps (not cutting corners into trees). Now and then the herd steps off to browse a few metres away, then comes
+   back to the exact place it left and carries on. When thirsty it follows the trails to the nearest drinking place,
+   lines up along the bank, drinks, and walks back to the trail. It hands over to the old behaviour only for fleeing,
+   fighting, hunting and feeding — and afterwards rejoins the nearest trail it can walk to.
+   ====================================================================== */
+const TW_SPECIAL=new Set(['wolfhunt','bearfish','bearfam','bearfight','wolves']);
+function twOK(g,m){const A=ANIM[m.k];return A&&!A.aq&&!A.flyer&&!A.shore&&!A.legend&&m.k!=='seal'&&!TW_SPECIAL.has(g.kind)&&!g.hunter&&(g.state==='travel'||g.state==='graze')&&!m.tgt&&!m.calm}
+function twLink(T,j){const L=tLinks(T).filter(l=>Math.abs(l.at-j)<=1);return L.length?L[Math.floor(Math.random()*L.length)]:null}
+function twStart(g,lead,now){const n=joinTrail(lead,160);if(!n)return false;const P_=n.T.pts,j=nearIdx(n.T,n.x,n.z);const dir=j<=0?1:j>=P_.length-1?-1:Math.random()<.5?1:-1;
+ g.tw={mode:'join',T:n.T,j,dir,route:[[n.x,n.z]],ri:0,crumbs:[[lead.x,lead.z]],until:0,nextDrink:now+5000+Math.random()*10000,last:now};return true}
+function twOffPoint(lead){/* somewhere to browse, a few steps off the trail, that can be walked to and back */for(let k=0;k<10;k++){const a=lead.yaw+(Math.random()<.5?1:-1)*(1.1+Math.random()*.9),r=6+Math.random()*9,x=lead.x-Math.sin(a)*r,z=lead.z-Math.cos(a)*r;
+  if(!walkable(lead.x,lead.z,x,z))continue;let clear=true;try{for(let f=.25;f<=1&&clear;f+=.25){const px=lead.x+(x-lead.x)*f,pz=lead.z+(z-lead.z)*f;for(const t of trunksNear(px,pz))if(Math.hypot(t.x-px,t.z-pz)<t.r+1){clear=false;break}}}catch(e){}if(clear)return[x,z]}return null}
+function twLeadTarget(g,m,now,dt){const W=g.tw;const thirsty=g.mem.some(q=>q.alive&&(q.thirst??100)<35);
+ const follow=(f)=>{/* walk the current route */while(W.ri<W.route.length&&Math.hypot(W.route[W.ri][0]-m.x,W.route[W.ri][1]-m.z)<1.8)W.ri++;if(W.ri>=W.route.length)return null;const p=W.route[W.ri];return[p[0],p[1],f]};
+ if(thirsty&&now>W.nextDrink&&!W.mode.startsWith('drink')&&W.mode!=='join'){const r=drinkRoute(m.x,m.z,320);if(r&&r.path){W.mode='drink';W.route=r.path.concat([[r.s.x,r.s.z]]);W.ri=0;W.spot=r.s;W.back=null}else W.nextDrink=now+30000}
+ /* nothing may hang: a leg that takes far too long is given up */if(W.mode!==W._m){W._m=W.mode;W._t=now}const age=now-W._t;
+ if((W.mode==='explore'&&!W.until||W.mode==='return'||W.mode==='join')&&age>25000){if(W.mode==='explore'){W.mode='return';W.route=[W.back];W.ri=0}else{const n=joinTrail(m,60);if(n){W.T=n.T;W.j=nearIdx(n.T,n.x,n.z)}W.mode='trail'}}
+ if(W.mode==='drink'&&age>240000){W.mode='trail';W.nextDrink=now+30000}
+ switch(W.mode){
+  case'join':{const t=follow(.6);if(t)return t;W.mode='trail';return null}
+  case'trail':{const P_=W.T.pts;let p=P_[W.j];if(Math.hypot(p[0]-m.x,p[1]-m.z)<2){/* reached a point: on along the trail, sometimes down a side trail */const lk=Math.random()<.18?twLink(W.T,W.j):null;
+     if(lk&&!lk.U.branch){W.T=lk.U;W.j=lk.uj;const n=lk.U.pts.length;W.dir=lk.uj<=0?1:lk.uj>=n-1?-1:Math.random()<.5?1:-1}
+     else{let nj=W.j+W.dir;if(nj<0||nj>=P_.length){const end=twLink(W.T,W.j);if(end&&!end.U.branch){W.T=end.U;W.j=end.uj;const n=end.U.pts.length;W.dir=end.uj<=0?1:end.uj>=n-1?-1:(Math.random()<.5?1:-1)}else{W.dir=-W.dir}nj=Math.max(0,Math.min(W.T.pts.length-1,W.j+W.dir))}W.j=nj}p=W.T.pts[W.j]}
+   /* now and then: stop for a breather, or step off to browse */if(Math.random()<dt/80){W.mode='rest';W.until=now+8000+Math.random()*14000;return null}
+   if(Math.random()<dt/100){const o=twOffPoint(m);if(o){W.mode='explore';W.back=[m.x,m.z];W.route=[o];W.ri=0;W.until=0;return[o[0],o[1],.4]}}
+   return[p[0],p[1],.62]}
+  case'rest':{if(now>W.until)W.mode='trail';return null}
+  case'explore':{const t=follow(.4);if(t)return t;if(!W.until)W.until=now+6000+Math.random()*8000;if(now<W.until)return null;W.mode='return';W.route=[W.back];W.ri=0;return null}
+  case'return':{const t=follow(.5);if(t)return t;W.mode='trail';return null}
+  case'drink':{const t=follow(thirsty?1:.7);if(t)return t;W.mode='drinkAt';W.until=now+30000;return null}
+  case'drinkAt':{if(now>W.until||g.mem.every(q=>!q.alive||(q.thirst??100)>95)){W.mode='return';/* back along the way it came, to the trail */W.route=W.route.slice(0,Math.max(1,W.route.length-1)).reverse().slice(0,3);W.ri=0;W.nextDrink=now+60000;
+     const n=joinTrail(m,40);if(n){W.T=n.T;W.j=nearIdx(n.T,n.x,n.z);W.route=[[n.x,n.z]]}}return null}}
+ return null}
+function twSlot(W,i){const s=W.spot;if(!s)return null;const sl=s.slots&&s.slots.length?s.slots[i%s.slots.length]:[s.x,s.z],back=s.slots?Math.floor(i/s.slots.length)*2.4:0;return[sl[0]+(s.nx||0)*back,sl[1]+(s.nz||0)*back]}
+{const _em=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em(m,dt,dp);const g=m.eco&&m.eco.g;const now=performance.now();if(!g||(m.fleeT||0)>now||!twOK(g,m)){if(g&&g.tw)g.tw.off=now;return r}
+  const live=g.mem.filter(q=>q.alive),lead=live[0];if(!lead)return r;
+  if(!g.tw||(g.tw.off||0)>g.tw.last||now-g.tw.last>1500){if(!twStart(g,lead,now)){return r}}
+  const W=g.tw;W.last=now;W.off=0;g.state='travel';g.beh='tw';g.bt=1e9;g.nextDrink=now+1e9;m._tw=now;
+  if(m===lead){const t=twLeadTarget(g,m,now,dt);const c=W.crumbs,lc=c[c.length-1];if(Math.hypot(m.x-lc[0],m.z-lc[1])>.7){c.push([m.x,m.z]);if(c.length>240)c.splice(0,40)}
+   if(W.mode==='drinkAt'){const sl=twSlot(W,0);if(sl&&Math.hypot(sl[0]-m.x,sl[1]-m.z)>.5)return[sl[0],sl[1],.4];m.yaw=Math.atan2(-(W.spot.wx-m.x),-(W.spot.wz-m.z));m.drink=now;m.thirst=Math.min(100,(m.thirst??100)+dt*8);return null}
+   return t}
+  /* followers: in the leader's footsteps, a couple of body lengths apart */const i=live.indexOf(m);
+  if(W.mode==='drinkAt'){const sl=twSlot(W,i);if(sl){const d=Math.hypot(sl[0]-m.x,sl[1]-m.z);if(d>.5)return[sl[0],sl[1],d>6?.8:.45];m.yaw=Math.atan2(-(W.spot.wx-m.x),-(W.spot.wz-m.z));m.drink=now;m.thirst=Math.min(100,(m.thirst??100)+dt*8);return null}}
+  const c=W.crumbs,gap=Math.max(1.6,mobSize(lead)*1.6),k=Math.round(i*gap/.7);const p=c[Math.max(0,c.length-1-k)];const d=Math.hypot(p[0]-m.x,p[1]-m.z);
+  if(d<.6||W.mode==='rest'||W.mode==='explore'&&W.until)return d>3?[p[0],p[1],.5]:null;return[p[0],p[1],d>5?.85:.58]}}
+/* the controller's moods, for the labels (after spectate.js has loaded) */
+setTimeout(()=>{const _sd=specDoing;window.specDoing=specDoing=function(m){const g=m.eco&&m.eco.g;const now=performance.now();if(g&&g.tw&&now-(m._tw||0)<600&&m.alive&&!m._eat&&!m._act&&!(m._stare&&now<m._stare)){const md=g.tw.mode;
+  if(md==='drinkAt')return now-(m.drink||0)<800?'drinking':'going to drink';return{join:'heading back to the trail',trail:'travelling (on a trail)',rest:'resting',explore:'wandering',return:'heading back to the trail',drink:'going to drink'}[md]||md}return _sd(m)}},0);

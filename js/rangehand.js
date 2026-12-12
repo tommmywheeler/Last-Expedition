@@ -758,7 +758,7 @@ function trunksNear(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),out=[];fo
 {const _mf=mobFrame;window.mobFrame=mobFrame=function(m,dt){if(!m.alive)return _mf(m,dt);const ox=m.x,oz=m.z,A=ANIM[m.k];_mf(m,dt);if(!m.alive||m.aq||!A)return;
   if(m.tgt)rallyAround(m);else m.rallied=0;
   /* keep dry: a land animal that just stepped into water steps back out */if(!(A.shore||A.aq||m.k==='capybara')&&(m.x!==ox||m.z!==oz)){const c=col(Math.floor(m.x),Math.floor(m.z));if(c.h<SEA&&!c.ford&&!(typeof iceAt==='function'&&iceAt(m.x,m.z))&&(col(Math.floor(ox),Math.floor(oz)).h>=SEA||typeof iceAt==='function'&&iceAt(ox,oz))){m.x=ox;m.z=oz;if(m.fleeT>performance.now()){m.panX=m.x+(m.x-(m.panX??P.x));m.panZ=m.z+(m.z-(m.panZ??P.z))}}}
-  /* trunks: push out of any trunk, and turn along it so the next step goes round */const r=mobSize(m)*.35;for(const t of trunksNear(m.x,m.z)){const dx=m.x-t.x,dz=m.z-t.z,d=Math.hypot(dx,dz),min=t.r+r;if(d<min){const nx=d>1e-3?dx/d:1,nz=d>1e-3?dz/d:0;m.x=t.x+nx*min;m.z=t.z+nz*min;const mvx=m.x-ox,mvz=m.z-oz,side=(mvx*-nz+mvz*nx)>=0?1:-1;m.x+=-nz*side*.04;m.z+=nx*side*.04}}}}
+  /* trunks: push out of any trunk, and turn along it so the next step goes round (a slimmer trunk and a slimmer body than they look, so they slip past) */const r=mobSize(m)*.2;for(const t of trunksNear(m.x,m.z)){const dx=m.x-t.x,dz=m.z-t.z,d=Math.hypot(dx,dz),min=t.r*.75+r;if(d<min){const nx=d>1e-3?dx/d:1,nz=d>1e-3?dz/d:0;m.x=t.x+nx*min;m.z=t.z+nz*min;const mvx=m.x-ox,mvz=m.z-oz,side=(mvx*-nz+mvz*nx)>=0?1:-1;m.x+=-nz*side*.12;m.z+=nx*side*.12}}}}
 /* studying an animal tells you what it is */
 function studyText(m){const A=ANIM[m.k]||{},T=lv('tracking');const tm={flee:'Shy: it bolts as soon as it notices you.',defend:'Stands its ground and watches; pushed too close, it will fight.',aggr:'A predator. It may stalk you and attack.'}[A.tm]||'';
  const zones=Object.keys(A.zr||{}).map(z=>ZONES.find(q=>q.id==z)?.n).filter(Boolean).join(', ');const size={s:'small',m:'medium-sized',l:'large'}[A.sz]||'';
@@ -962,7 +962,7 @@ function treeCell(x,z){const c=CHUNKS.get(ck(Math.floor(x/CH),Math.floor(z/CH)))
 {const SPECIAL=new Set(['wolfhunt','bearfish','bearfam','bearfight','wolves']);
  const simple=(g,m)=>{const A=ANIM[m.k];return A&&!A.aq&&!A.bird&&!A.fly&&!A.legend&&!SPECIAL.has(g.kind)&&!g.hunter&&(g.state==='travel'||g.state==='graze')};
  const setBeh=(g,b,lead)=>{g.beh=b;g.wp=null;g.rw=null;g.paus=0;if(b==='trail'){g.bt=35+rnd()*55;g.tr=null;g.state='travel'}else if(b==='roam'){g.bt=18+rnd()*30;g.state='travel';/* wander only a little way off the trail */const n=lead&&trailNear(lead.x,lead.z,60);g.anc=n?{x:n.x,z:n.z}:lead?{x:lead.x,z:lead.z}:null}else{g.bt=12+rnd()*22;g.state='graze';g.t=g.bt}};
- function trailStep(g,lead){const k=lead.k;if(!g.tr){const n=trailNear(lead.x,lead.z,90,k)||trailNear(lead.x,lead.z,50);if(!n)return null;const Pt=n.T.pts;let j=0,bd=1e9;for(let i=0;i<Pt.length;i++){const d=Math.hypot(Pt[i][0]-n.x,Pt[i][1]-n.z);if(d<bd){bd=d;j=i}}g.tr={T:n.T,j,dir:rnd()<.5?1:-1};if(n.d>3)return{x:n.x,z:n.z}}
+ function trailStep(g,lead){const k=lead.k;if(!g.tr){const n=(typeof joinTrail==='function'&&joinTrail(lead,120))||trailNear(lead.x,lead.z,90,k)||trailNear(lead.x,lead.z,50);if(!n)return null;const Pt=n.T.pts;let j=0,bd=1e9;for(let i=0;i<Pt.length;i++){const d=Math.hypot(Pt[i][0]-n.x,Pt[i][1]-n.z);if(d<bd){bd=d;j=i}}g.tr={T:n.T,j,dir:rnd()<.5?1:-1};if(n.d>3)return{x:n.x,z:n.z}}
   const t=g.tr,Pt=t.T.pts;let j=t.j+t.dir*2;if(j<0||j>=Pt.length){/* end of this vein: pick up whichever crosses here next */g.tr=null;const n=trailNear(Pt[t.j][0]+(rnd()-.5)*30,Pt[t.j][1]+(rnd()-.5)*30,40,k);if(n&&n.T!==t.T){g.tr=null;return{x:n.x,z:n.z}}t.dir=-t.dir;j=t.j+t.dir*2;g.tr=t}j=Math.max(0,Math.min(Pt.length-1,j));const pj=Pt[Math.max(0,Math.min(Pt.length-1,j-t.dir))];t.j=j;/* keep to the right-hand side of the trail, so animals going opposite ways pass each other */const dx=Pt[j][0]-pj[0],dz=Pt[j][1]-pj[1],L=Math.hypot(dx,dz)||1,side=g.side||(g.side=.7+rnd()*.4);return{x:Pt[j][0]-dz/L*side+(rnd()-.5)*.4,z:Pt[j][1]+dx/L*side+(rnd()-.5)*.4}}
  const _em3=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em3(m,dt,dp);const g=m.eco&&m.eco.g;if(!g||m.calm||m.tgt||P.dead)return r;const now=performance.now();if(m.fleeT>now)return r;
   if(!P.look&&dp<SENSE(m.k)*stealthK()*1.05)return r;if(!simple(g,m))return r;
@@ -1135,18 +1135,18 @@ setInterval(()=>{if(!RH.traps)return;for(const t of RH.traps){const d=Math.hypot
   if(t.bait)box(-.06,.05,-.05,.06,.1,.05,cc('#a84a3a'));if(t.caught){X.t(0,.02,.25);X.r(1,1.2);box(-.12,0,-.25,.12,.18,.25,cc(ANIM[t.caught].c1||'#8a6a48'))}}}
 /* ===== drinking places: low, easy banks where the game trails meet water; herds on a trail stop off to drink ===== */
 const DRINK={list:null,grid:new Map()};
-function drinkSpots(){if(DRINK.list)return DRINK.list;if(!ATRAILS.length)return[];DRINK.list=[];
+function drinkSpots(){return DRINK.list||[]}/* (superseded by js/paths.js — kept for reference) */function drinkSpotsOld(){if(DRINK.list)return DRINK.list;if(!ATRAILS.length)return[];DRINK.list=[];
  /* a good drinking place: the trail comes near the water, and from the trail to the water's edge is an easy, gentle walk —
     no cliff, no steep bank, no step up or down, open level ground to stand on. Checked every few points along every trail. */
  const H=(x,z)=>{const c=col(Math.round(x),Math.round(z));return c.h<SEA?SEA-.5:c.h};
- const add=(x,z)=>{const c0=col(Math.round(x),Math.round(z));if(c0.h<SEA||c0.h>SEA+5)return;let best=null,bs=1e9;
+ const add=(x,z,T,j)=>{const c0=col(Math.round(x),Math.round(z));if(c0.h<SEA||c0.h>SEA+5)return;let best=null,bs=1e9;
   for(let a=0;a<16;a++){const ux=Math.cos(a*Math.PI/8),uz=Math.sin(a*Math.PI/8);for(let r=2;r<=14;r+=1){const wx=x+ux*r,wz=z+uz*r,cw=col(Math.round(wx),Math.round(wz));if(cw.h>=SEA)continue;if(cw.cold&&cw.h>SEA-1&&false)continue;
     /* walk it: every step from the trail to a point 1.6 short of the water must be dry, gentle and free of big drops */let ok=true,prev=c0.h;const sx=wx-ux*1.6,sz=wz-uz*1.6;const n=Math.max(2,Math.ceil((r-1.6)/.8));
     for(let k=1;k<=n;k++){const px=x+(sx-x)*k/n,pz=z+(sz-z)*k/n,h=H(px,pz);if(h<SEA||Math.abs(h-prev)>1.05){ok=false;break}prev=h}
     if(ok){/* somewhere level to stand, with no cliff looming over it */const hs=H(sx,sz);let mx=0;for(let b=0;b<8;b++){const qx=sx+Math.cos(b*.785)*3,qz=sz+Math.sin(b*.785)*3,hq=H(qx,qz);mx=Math.max(mx,hq-hs)}if(mx>2.2||hs>SEA+2.5)ok=false}
     if(ok){const sc=r+(Math.abs(H(sx,sz)-SEA))*3;if(sc<bs){bs=sc;best={x:sx,z:sz,wx,wz}}}break}}
-  if(!best)return;const k=Math.floor(best.x/26)*100003+Math.floor(best.z/26);if(DRINK.grid.has(k))return;DRINK.grid.set(k,best);DRINK.list.push(best)};
- for(const T of ATRAILS){const P_=T.pts;add(P_[0][0],P_[0][1]);add(P_[P_.length-1][0],P_[P_.length-1][1]);for(let i=2;i<P_.length;i+=2)add(P_[i][0],P_[i][1])}return DRINK.list}
+  if(!best)return;best.T=T;best.j=j;const k=Math.floor(best.x/26)*100003+Math.floor(best.z/26);if(DRINK.grid.has(k))return;DRINK.grid.set(k,best);DRINK.list.push(best)};
+ for(const T of ATRAILS){const P_=T.pts,L=P_.length-1;add(P_[0][0],P_[0][1],T,0);add(P_[L][0],P_[L][1],T,L);for(let i=2;i<L;i+=2)add(P_[i][0],P_[i][1],T,i)}return DRINK.list}
 function drinkNear(x,z,R){drinkSpots();let b=null,bd=R;const n=Math.ceil(R/40),cx=Math.floor(x/40),cz=Math.floor(z/40);for(let a=-n;a<=n;a++)for(let c=-n;c<=n;c++){const s=DRINK.grid.get((cx+a)*100003+cz+c);if(s){const d=Math.hypot(s.x-x,s.z-z);if(d<bd){bd=d;b=s}}}return b}
 {const SPECIAL=new Set(['wolfhunt','bearfish','bearfam','bearfight','wolves']);
  const _em6=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const g=m.eco&&m.eco.g;const r=_em6(m,dt,dp);if(!g||m.calm||m.tgt||P.dead)return r;const now=performance.now();if(m.fleeT>now)return r;const A=ANIM[m.k];
@@ -1157,13 +1157,13 @@ function drinkNear(x,z,R){drinkSpots();let b=null,bd=R;const n=Math.ceil(R/40),c
   const thirsty=g.mem.some(q=>q.alive&&(q.thirst??100)<35);
   if(isLead&&g.beh!=='drink'&&(g.nextDrink||0)<now&&thirsty){const R_=typeof drinkRoute==='function'?drinkRoute(m.x,m.z,thirsty?320:70):(drinkNear(m.x,m.z,thirsty?320:70)&&{s:drinkNear(m.x,m.z,thirsty?320:70),path:null});if(R_){const s=R_.s;g.beh0=g.beh;g.beh='drink';g.dk=s;g.bt=999;g.sip=0;g.dT=now;g.dpath=R_.path;g.dpi=0}else{g.nextDrink=now+20000;/* nowhere to drink for miles: dew and snowmelt see it through */for(const q of g.mem)if((q.thirst??100)<20)q.thirst=45}}
   if(g.beh!=='drink')return r;const s=g.dk;if(!s){g.beh='trail';return r}
-  const i=g.mem.indexOf(m),ex=s.wx-s.x,ez=s.wz-s.z,L=Math.hypot(ex,ez)||1,px=-ez/L,pz=ex/L,off=(i-(g.mem.length-1)/2)*1.3,tx=s.x+px*off,tz=s.z+pz*off;
+  const i=g.mem.indexOf(m),ex=s.wx-s.x,ez=s.wz-s.z,L=Math.hypot(ex,ez)||1,px=-ez/L,pz=ex/L,off=(i-(g.mem.length-1)/2)*1.3;let tx=s.x+px*off,tz=s.z+pz*off;/* side by side along the bank, each at the water's edge; any more wait a step behind */if(s.slots&&s.slots.length){const sl=s.slots[i%s.slots.length],back=Math.floor(i/s.slots.length)*2.4;tx=sl[0]+(s.nx||0)*back;tz=sl[1]+(s.nz||0)*back}
   if(isLead&&(g.sip>0||now-(g.dT||now)>300000)){g.sip-=dt;if(g.sip<=0||now-(g.dT||now)>300000){g.beh=g.beh0==='drink'||g.beh0==null?'trail':g.beh0;g.bt=40+rnd()*50;g.tr=null;g.wp=null;g.dk=null;g.dpath=null;g.nextDrink=now+60000+rnd()*60000;for(const q of g.mem)if(g.sip<=0)q.thirst=100;return r}}
   /* walk there along the animal trail, single file behind the lead, and only leave it for the last stretch to the bank */
   if(g.dpath&&g.dpi<g.dpath.length){g.state='travel';if(isLead){let w=g.dpath[g.dpi];while(w&&Math.hypot(w[0]-m.x,w[1]-m.z)<2.2){g.dpi++;w=g.dpath[g.dpi]}if(w)return[w[0],w[1],.62]}
    else{const lo=(i%2?-1:1)*.55,bx=lead.x+Math.sin(lead.yaw)*(1.8+i*1.4)+Math.cos(lead.yaw)*lo,bz=lead.z+Math.cos(lead.yaw)*(1.8+i*1.4)-Math.sin(lead.yaw)*lo;const d=Math.hypot(bx-m.x,bz-m.z);if(d<.6)return null;return[bx,bz,d>4?.9:.62]}}
   const d=Math.hypot(tx-m.x,tz-m.z);if(d>.7){g.state='travel';return[tx,tz,d>8?.62:.4]}
-  /* at the edge: face the water, head down */m.yaw=Math.atan2(-(s.wx-m.x),-(s.wz-m.z));m.spd=0;m.drink=now;m.thirst=Math.min(100,(m.thirst??100)+dt*7);if(isLead&&!g.sip)g.sip=12+rnd()*10;return null}}
+  /* at the edge: face the water, head down */m.yaw=s.nx!=null?Math.atan2(s.nx,s.nz):Math.atan2(-(s.wx-m.x),-(s.wz-m.z));m.spd=0;m.drink=now;m.thirst=Math.min(100,(m.thirst??100)+dt*7);if(isLead&&!g.sip)g.sip=12+rnd()*10;return null}}
 /* building a lookout works like building a shelter: you stand by the tree and work, a log at a time, with the axe/hammer swinging and chips flying */
 {window.buildLookout=buildLookout=function(o){if(P.act&&P.act.k==='lookout')return;if(!invCount('hammer')){msg('You need your hammer.');return}const log=pitLogs();if(!log||invCount(log)<6){msg('You need 6 logs to build a lookout platform.');return}
   const el=document.getElementById('bprog');if(el)el.remove();P.act={k:'lookout',o,log,step:0,steps:6,timer:2,ox:P.x,oz:P.z,spot:{x:o.x,z:o.z}};if(typeof holdTool==='function')holdTool('hammer','building');msg('You start hauling planks up into the crown.','#333');dirty()};

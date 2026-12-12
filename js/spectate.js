@@ -100,7 +100,7 @@ function devProj(x,y,z,W,H){const V=VP;const w=V[3]*x+V[7]*y+V[11]*z+V[15];if(w<
    const s=Math.max(4,Math.min(9,900/pr[2]));const ay=top?top[1]:py;x.fillStyle=col_;x.beginPath();x.moveTo(px,ay-s);x.lineTo(px+s,ay);x.lineTo(px,ay+s);x.lineTo(px-s,ay);x.closePath();x.stroke();x.fill();
    if(d<LAB){const t=(lab||DEVK[k][1])+' · '+Math.round(d)+' m';x.strokeText(t,px,ay-s-4);x.fillText(t,px,ay-s-4)}};
  for(const it of DEVM.list){const d=Math.hypot(it.x-cx,it.z-cz);if(d>R)continue;const y=it.y!=null?it.y:devY(it.o,it.x,it.z);mark(it.k,it.x,y,it.z,it.lab,d)}
- for(const m of MOBS){if(!m.alive)continue;const d=Math.hypot(m.x-cx,m.z-cz);if(d>120)continue;let h=1.5;try{h=mobH(m)}catch(e){}const pr=devProj(m.x,(m.y||0)+h+.6,m.z,W,H);cnt.mob=(cnt.mob||0)+1;if(!pr)continue;
+ for(const m of MOBS){if(!m.alive)continue;const d=Math.hypot(m.x-cx,m.z-cz);if(d>(m.fish?18:120))continue;let h=1.5;try{h=mobH(m)}catch(e){}const pr=devProj(m.x,(m.y||0)+h+.6,m.z,W,H);cnt.mob=(cnt.mob||0)+1;if(!pr)continue;
   const dg=specDoing(m),t=specName(m)+(m.mama?' (mother)':m.cub?' (cub)':'')+' — '+dg;x.fillStyle=m.tgt?'#ff6060':(m.fleeT||0)>now?'#ffd060':DEVS.find(e=>dg.startsWith(e[0]))?.[1]||'#fff';x.strokeText(t,pr[0],pr[1]);x.fillText(t,pr[0],pr[1]);
   if(m.thirst!=null&&d<60){const w=34,yy=pr[1]+5;for(const[v,c,o]of[[m.thirst,'#3aa0ff',-w-2],[m.hunger,'#e0a040',2]]){x.fillStyle='rgba(0,0,0,.7)';x.fillRect(pr[0]+o,yy,w,4);x.fillStyle=v<35?'#ff5050':c;x.fillRect(pr[0]+o,yy,w*v/100,4)}}}
  /* key */const keys=Object.keys(DEVK);const bw=176,bh=18+keys.length*16;x.fillStyle='rgba(0,0,0,.55)';x.fillRect(W-bw-12,150,bw,bh);x.textAlign='left';x.font='600 11px system-ui,sans-serif';x.fillStyle='#fff';x.fillText('Developer markers (H)',W-bw-2,165);

@@ -145,10 +145,10 @@ setTimeout(()=>{try{if(audCtx()){clip('chop');clip('treefall')}}catch(e){}},5000
 /* ---------- drinking holes: where animals come to drink on frozen water, a small patch stays open ---------- */
 {const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){const c=_gc(cx,cz);try{if(typeof drinkSpots!=='function'||!drinkSpots().length)return c;const x0=cx*CH,z0=cz*CH,d=c.d,I=(lx,y,lz)=>(y*CH+lz)*CH+lx;
   const g0x=Math.floor((x0-8)/40),g1x=Math.floor((x0+CH+8)/40),g0z=Math.floor((z0-8)/40),g1z=Math.floor((z0+CH+8)/40);
-  for(let gx=g0x;gx<=g1x;gx++)for(let gz=g0z;gz<=g1z;gz++){const s=DRINK.grid.get(gx*100003+gz);if(!s)continue;
+  for(let gx=g0x;gx<=g1x;gx++)for(let gz=g0z;gz<=g1z;gz++){for(const s of (typeof spotsIn==='function'?spotsIn(gx,gz):[DRINK.grid.get(gx*100003+gz)].filter(Boolean))){
    /* centre the hole between the bank and the water point, so the drinker stands right at its edge */const hx=s.wx*.75+s.x*.25,hz=s.wz*.75+s.z*.25,R=2.7+h3(Math.floor(s.wx),517,Math.floor(s.wz))*1.2;
    for(let z=Math.floor(hz-R-1);z<=hz+R+1;z++)for(let x=Math.floor(hx-R-1);x<=hx+R+1;x++){const lx=x-x0,lz=z-z0;if(lx<0||lz<0||lx>=CH||lz>=CH)continue;
-    const a=Math.atan2(z+.5-hz,x+.5-hx),rr=R*(.82+.18*Math.sin(a*3+s.wx)+.1*Math.cos(a*5+s.wz));if(Math.hypot(x+.5-hx,z+.5-hz)>rr)continue;const k=I(lx,SEA,lz);if(d[k]===ICE)d[k]=WATER}}}catch(e){console.error(e)}return c}}
+    const a=Math.atan2(z+.5-hz,x+.5-hx),rr=R*(.82+.18*Math.sin(a*3+s.wx)+.1*Math.cos(a*5+s.wz));if(Math.hypot(x+.5-hx,z+.5-hz)>rr)continue;const k=I(lx,SEA,lz);if(d[k]===ICE)d[k]=WATER}}}}catch(e){console.error(e)}return c}}
 
 /* ---------- needs: every animal gets thirsty and hungry, and does something about it ----------
    thirst runs down over ~3 minutes; when it's low the herd walks to the nearest drinking spot (rangehand ecoMove).
@@ -165,7 +165,7 @@ function needsOf(m){const A=ANIM[m.k];return A&&!m.flyer&&!m.fish&&!A.aq&&!A.leg
   const e=m._eat;if(e){if(m.tgt||(m.fleeT||0)>now||m._act||(g&&(g.beh==='drink'||g.state==='flee'||g.state==='fight'))||now>e.until||m.hunger>=99){m._eat=null;m._eatCool=now+(m.hunger>60?40000:8000)+Math.random()*20000;return}
    if(now>e.step){e.step=now+2500+Math.random()*3500;e.walk=now+700}
    if(now<e.walk){/* a slow step to the next tuft */}else{m.x=ox;m.z=oz;m.spd=0;m.drink=now}m.hunger=Math.min(100,m.hunger+dt*8);return}
-  if(m.cub||m.tgt||m._act||(m.fleeT||0)>now||now<(m._eatCool||0))return;if(g&&(g.beh==='drink'||g.state==='hunt'||g.state==='flee'||g.state==='fight'))return;
+  if(m.cub||m.tgt||m._act||(m.fleeT||0)>now||now<(m._eatCool||0))return;if(g&&(g.beh==='drink'||g.tw&&g.tw.mode&&g.tw.mode.startsWith('drink')||g.state==='hunt'||g.state==='flee'||g.state==='fight'))return;
   const p=m.hunger<45?dt/3:dt/40;if(Math.random()<p){let ok=true;try{const c=col(Math.floor(m.x),Math.floor(m.z));ok=c.h>=SEA}catch(e){}if(ok)m._eat={until:now+8000+Math.random()*12000,step:0,walk:0}}}}
 /* a hungry predator looks much further for something to hunt */
 setInterval(()=>{if(typeof P==='undefined'||PAUSED)return;const now=performance.now();
@@ -195,7 +195,7 @@ setInterval(()=>{for(let i=MOBS.length-1;i>=0;i--){const m=MOBS[i];if(m.alive&&!
 /* ---------- the way to water goes along the trails ----------
    each drinking spot sits on an animal trail. A thirsty herd finds the trail it's on (or the nearest one), walks along it to
    the closest drinking spot on that trail, then steps off to the bank. Only with no trail about does it cut across country. */
-function spotTrail(s){if(s.T!==undefined)return s.T;s.T=null;const n=trailNear(s.x,s.z,14);if(n){const P_=n.T.pts;let j=0,bd=1e9;for(let i=0;i<P_.length;i++){const d=Math.hypot(P_[i][0]-n.x,P_[i][1]-n.z);if(d<bd){bd=d;j=i}}s.T=n.T;s.j=j}return s.T}
+function spotTrail(s){if(s.T!==undefined)return s.T;/* (spots made from a trail point already know it) */s.T=null;const n=trailNear(s.x,s.z,14);if(n){const P_=n.T.pts;let j=0,bd=1e9;for(let i=0;i<P_.length;i++){const d=Math.hypot(P_[i][0]-n.x,P_[i][1]-n.z);if(d<bd){bd=d;j=i}}s.T=n.T;s.j=j}return s.T}
 /* the trail network as a graph: each trail knows where it meets other trails (junctions within a few metres, and its ends) */
 function nearIdx(T,x,z){const P_=T.pts;let j=0,bd=1e9;for(let i=0;i<P_.length;i++){const d=(P_[i][0]-x)**2+(P_[i][1]-z)**2;if(d<bd){bd=d;j=i}}return j}
 function tCum(T){if(T.cum)return T.cum;const c=[0];for(let i=1;i<T.pts.length;i++)c.push(c[i-1]+Math.hypot(T.pts[i][0]-T.pts[i-1][0],T.pts[i][1]-T.pts[i-1][1]));return T.cum=c}
@@ -207,8 +207,13 @@ function tLinks(T){if(T.links)return T.links;const L=[],seen=new Map(),P_=T.pts;
 function tSpots(T){if(T.spots)return T.spots;T.spots=[];for(const s of drinkSpots()){if(Math.abs(s.x-T.pts[0][0])>3000)continue;if(spotTrail(s)===T)T.spots.push(s)}return T.spots}
 /* a thirsty animal finds the nearest trail, then follows the trails — through junctions — until it reaches a drinking place.
    It never strikes out across country for water (that's where they got stuck); only the short walk onto the trail is direct. */
-function drinkRoute(x,z,R){const spots=drinkSpots();if(!spots.length)return null;const n=trailNear(x,z,60);
- if(!n){/* off the trails: only water within sight */const s=drinkNear(x,z,45);return s?{s,path:null}:null}
+/* the way onto the trails: the nearest bit of trail you can walk straight to over dry, gentle ground — never across water or ice */
+function walkable(x0,z0,x1,z1){const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(L/1.2));let prev=null;for(let k=0;k<=n;k++){const x=x0+(x1-x0)*k/n,z=z0+(z1-z0)*k/n;let c;try{c=col(Math.floor(x),Math.floor(z))}catch(e){return false}if(c.h<SEA&&!c.ford)return false;if(prev!=null&&Math.abs(c.h-prev)>1.3)return false;prev=c.h}return true}
+function joinTrail(m,R){const x=m.x,z=m.z,cx=Math.floor(x/ATC),cz=Math.floor(z/ATC),rr=Math.ceil(R/ATC),cand=[];
+ for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const G=ATGRID.get((cx+a)*100003+cz+b);if(!G)continue;for(const[ax,az,bx,bz,T]of G){if(T.kind==='road')continue;const ex=bx-ax,ez=bz-az,l2=ex*ex+ez*ez||1;let t=((x-ax)*ex+(z-az)*ez)/l2;t=t<0?0:t>1?1:t;const px=ax+ex*t,pz=az+ez*t,d=Math.hypot(x-px,z-pz);if(d<=R)cand.push({d,T,x:px,z:pz})}}
+ cand.sort((a,b)=>a.d-b.d);let tries=0;for(const c of cand){if(c.d<2.5)return c;if(++tries>14)break;if(walkable(x,z,c.x,c.z))return c}return null}
+function drinkRoute(x,z,R){const spots=drinkSpots();if(!spots.length)return null;const n=joinTrail({x,z},120);
+ if(!n)return null;
  const T0=n.T,j0=nearIdx(T0,n.x,n.z);
  /* Dijkstra over (trail, entry index) */const best=new Map(),Q=[{T:T0,j:j0,c:0,par:null}];best.set(T0,0);let goal=null,gc=1e9,seen=0;
  while(Q.length&&seen<160){Q.sort((a,b)=>a.c-b.c);const q=Q.shift();if(q.c>=gc)break;seen++;const cum=tCum(q.T);
@@ -219,10 +224,10 @@ function drinkRoute(x,z,R){const spots=drinkSpots();if(!spots.length)return null
  const path=[[n.x,n.z]];for(const[T,a,b]of legs){const st=b>=a?1:-1;for(let i=a;i!==b;i+=st)path.push([T.pts[i][0],T.pts[i][1]]);path.push([T.pts[b][0],T.pts[b][1]])}
  return{s:goal.s,path}}
 
-/* ---------- ice: land animals may walk out onto frozen water, but carefully (about 40% of their pace) ---------- */
+/* ---------- ice: land animals may walk out onto frozen water, a touch slower than on land ---------- */
 function iceAt(x,z){try{return getB(Math.floor(x),SEA,Math.floor(z))===ICE}catch(e){return false}}
 {const _mf=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z;_mf(m,dt);if(!m.alive||m.flyer||m.fish||!ANIM[m.k])return;
-  if((m.x!==ox||m.z!==oz)&&iceAt(m.x,m.z)){const k=(m.fleeT||0)>performance.now()||m.tgt?.6:.4;m.x=ox+(m.x-ox)*k;m.z=oz+(m.z-oz)*k;m.spd=(m.spd||0)*k;if(m.y<SEA+1)m.y=SEA+1}}}
+  if((m.x!==ox||m.z!==oz)&&iceAt(m.x,m.z)){const k=(m.fleeT||0)>performance.now()||m.tgt?1:.85;m.x=ox+(m.x-ox)*k;m.z=oz+(m.z-oz)*k;m.spd=(m.spd||0)*k;if(m.y<SEA+1)m.y=SEA+1}}}
 
 /* ---------- hunts that go nowhere are called off ----------
    a hunter that hasn't gained on its prey or landed a bite for 10 seconds (prey across water, round a rock, stuck in place) gives up,
@@ -241,7 +246,7 @@ function BERRYC(p){return p.b===B_.TG?'#3a3f9a':p.b===B_.JU?(p.v%2?'#e06a1a':'#8
   const G=PROPS.G,cx=Math.floor(m.x/G),cz=Math.floor(m.z/G);let best=null,bd=46;for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const L=PROPS.grid.get((cx+a)*100003+cz+b);if(!L)continue;for(const p of L){if(p.k!=='berry'||now<p.cool)continue;const d=Math.hypot(p.x-m.x,p.z-m.z);if(d<bd){bd=d;best=p}}}
   if(best){m._act={p:best,ph:'go',until:now+22000+Math.random()*14000,t0:now};best.cool=now+60000;m._eat=null}}}
 
-function wantsMove(m,now){if((m.fleeT||0)>now)return true;if(m._eat||m._stare&&now<m._stare||now-(m.drink||-1e9)<1500)return false;const a=m._act;if(a)return a.ph==='go';
+function wantsMove(m,now){if(now-(m._tw||0)<600&&!(m.fleeT>now))return false;if((m.fleeT||0)>now)return true;if(m._eat||m._stare&&now<m._stare||now-(m.drink||-1e9)<1500)return false;const a=m._act;if(a)return a.ph==='go';
  const g=m.eco&&m.eco.g;if(m.tgt)return Math.hypot(P.x-m.x,P.z-m.z)>2.5;if(!g)return false;if(g.state==='hunt'&&g.prey)return Math.hypot(g.prey.x-m.x,g.prey.z-m.z)>2.5;if(g.paus>0)return false;
  const lead=g.mem.find(q=>q.alive);if(lead!==m)/* a follower is only stuck if it has fallen well behind */return Math.hypot(lead.x-m.x,lead.z-m.z)>8;
  const w=g.beh==='drink'&&g.dpath&&g.dpath[g.dpi]?{x:g.dpath[g.dpi][0],z:g.dpath[g.dpi][1]}:g.beh==='drink'&&g.dk?g.dk:g.beh==='roam'?g.rw:g.wp;return!!w&&Math.hypot(w.x-m.x,w.z-m.z)>2.5}
