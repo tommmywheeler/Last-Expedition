@@ -766,7 +766,7 @@ addEventListener('keyup',e=>{if((e.key==='r'||e.key==='R')&&rodHeld()){rodUp();e
 FBAR.innerHTML='<div id="fbT">Reel it in</div><div style="height:8px;margin-top:6px;background:rgba(0,0,0,.45);border:1px solid rgba(255,240,210,.5)"><div id="fbP" style="height:100%;width:0;background:#e8d8a8"></div></div><div style="height:4px;margin-top:3px;background:rgba(0,0,0,.35)"><div id="fbX" style="height:100%;width:0;background:#c84a2a"></div></div>';document.body.appendChild(FBAR);
 function rodTick(dt){const now=performance.now();if(!rodHeld()&&ROD.st!=='idle'){ROD.st='idle';FBAR.style.display='none';return}FSPOTS.length=0;
  for(let i=FSPOTS2.length-1;i>=0;i--){const s=FSPOTS2[i];if(Math.hypot(s.x-P.x,s.z-P.z)>170||(s.fade&&now-s.fade>4000))FSPOTS2.splice(i,1)}
- if(FSPOTS2.filter(s=>!s.big).length<7||FSPOTS2.filter(s=>s.big).length<3)for(let i=0;i<2;i++)trySpot();
+ /* a quarter as many as before */if(FSPOTS2.filter(s=>!s.big).length<2||FSPOTS2.filter(s=>s.big).length<1)if(Math.random()<.35)trySpot();
  if(ROD.st==='fly'){ROD.vy-=14*dt;ROD.bx+=ROD.vx*dt;ROD.by+=ROD.vy*dt;ROD.bz+=ROD.vz*dt;const W=waterCol(ROD.bx,ROD.bz),g=Math.max(SEA,col(Math.floor(ROD.bx),Math.floor(ROD.bz)).h)+1;
   if(W&&ROD.by<=W.top-.05){ROD.by=W.top-.05;ROD.st='float';snd('splash');burst(ROD.bx,ROD.by,ROD.bz,'#d8e8f0',6,.05);ROD.spot=FSPOTS2.find(s=>!s.fade&&Math.hypot(s.x-ROD.bx,s.z-ROD.bz)<s.r+.6)||null;ROD.biteT=now+(ROD.spot?(ROD.spot.big?5000+Math.random()*9000:2500+Math.random()*6000):1e12)}
   else if(!W&&ROD.by<=g){ROD.by=g;ROD.st='reel';msg('Your line lands on the bank.','#555')}}
@@ -972,4 +972,4 @@ setInterval(()=>{try{soundTick()}catch(e){}},250);
 setInterval(()=>{try{if(!SET.snd||typeof OfflineAudioContext==='undefined')return;let n=0;for(const m of MOBS){if(!m.alive||(!ANIM[m.k]&&!m.fish)||Math.abs(m.x-P.x)+Math.abs(m.z-P.z)>200)continue;for(let v=0;v<5&&n<3;v++)if(!ASND.cache.has(m.k+'|'+v+'|idle')){aBuf(m.k,v,'idle');n++}for(const kd of['hurt','die','alarm'])for(let v=0;v<2&&n<4;v++)if(!ASND.cache.has(m.k+'|'+v+'|'+kd)){aBuf(m.k,v,kd);n++}if(n>=3)break}}catch(e){}},700);
 /* no trees standing in a footpath or on an animal trail (animals were getting caught on them) */
 {const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){const c=_gc(cx,cz);try{if(c.objs&&c.objs.length){if(typeof loadVeins==='function')loadVeins();c.objs=c.objs.filter(o=>{if(o.t!=='tree'&&o.t!=='bush')return true;const x=Math.floor(o.x),z=Math.floor(o.z);
-  if(onTrail(x,z,1)||onTrail(x+1,z,1)||onTrail(x-1,z,1)||onTrail(x,z+1,1)||onTrail(x,z-1,1))return false;if(trailNear(o.x,o.z,1.8))return false;return true})}}catch(e){console.error(e)}return c}}
+  if(onTrail(x,z,1)||onTrail(x+1,z,1)||onTrail(x-1,z,1)||onTrail(x,z+1,1)||onTrail(x,z-1,1))return false;if(trailNear(o.x,o.z,2.8))return false;return true})}}catch(e){console.error(e)}return c}}

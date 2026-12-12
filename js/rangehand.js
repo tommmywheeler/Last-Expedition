@@ -961,7 +961,7 @@ function treeCell(x,z){const c=CHUNKS.get(ck(Math.floor(x/CH),Math.floor(z/CH)))
 /* ===== daily rhythm: walk a stretch of trail, wander and browse a while, maybe stand and rest, then back onto the trail ===== */
 {const SPECIAL=new Set(['wolfhunt','bearfish','bearfam','bearfight','wolves']);
  const simple=(g,m)=>{const A=ANIM[m.k];return A&&!A.aq&&!A.bird&&!A.fly&&!A.legend&&!SPECIAL.has(g.kind)&&!g.hunter&&(g.state==='travel'||g.state==='graze')};
- const setBeh=(g,b,lead)=>{g.beh=b;g.wp=null;g.rw=null;g.paus=0;if(b==='trail'){g.bt=35+rnd()*55;g.tr=null;g.state='travel'}else if(b==='roam'){g.bt=18+rnd()*30;g.state='travel'}else{g.bt=12+rnd()*22;g.state='graze';g.t=g.bt}};
+ const setBeh=(g,b,lead)=>{g.beh=b;g.wp=null;g.rw=null;g.paus=0;if(b==='trail'){g.bt=35+rnd()*55;g.tr=null;g.state='travel'}else if(b==='roam'){g.bt=18+rnd()*30;g.state='travel';/* wander only a little way off the trail */const n=lead&&trailNear(lead.x,lead.z,60);g.anc=n?{x:n.x,z:n.z}:lead?{x:lead.x,z:lead.z}:null}else{g.bt=12+rnd()*22;g.state='graze';g.t=g.bt}};
  function trailStep(g,lead){const k=lead.k;if(!g.tr){const n=trailNear(lead.x,lead.z,90,k)||trailNear(lead.x,lead.z,50);if(!n)return null;const Pt=n.T.pts;let j=0,bd=1e9;for(let i=0;i<Pt.length;i++){const d=Math.hypot(Pt[i][0]-n.x,Pt[i][1]-n.z);if(d<bd){bd=d;j=i}}g.tr={T:n.T,j,dir:rnd()<.5?1:-1};if(n.d>3)return{x:n.x,z:n.z}}
   const t=g.tr,Pt=t.T.pts;let j=t.j+t.dir*2;if(j<0||j>=Pt.length){/* end of this vein: pick up whichever crosses here next */g.tr=null;const n=trailNear(Pt[t.j][0]+(rnd()-.5)*30,Pt[t.j][1]+(rnd()-.5)*30,40,k);if(n&&n.T!==t.T){g.tr=null;return{x:n.x,z:n.z}}t.dir=-t.dir;j=t.j+t.dir*2;g.tr=t}j=Math.max(0,Math.min(Pt.length-1,j));const pj=Pt[Math.max(0,Math.min(Pt.length-1,j-t.dir))];t.j=j;/* keep to the right-hand side of the trail, so animals going opposite ways pass each other */const dx=Pt[j][0]-pj[0],dz=Pt[j][1]-pj[1],L=Math.hypot(dx,dz)||1,side=g.side||(g.side=.7+rnd()*.4);return{x:Pt[j][0]-dz/L*side+(rnd()-.5)*.4,z:Pt[j][1]+dx/L*side+(rnd()-.5)*.4}}
  const _em3=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em3(m,dt,dp);const g=m.eco&&m.eco.g;if(!g||m.calm||m.tgt||P.dead)return r;const now=performance.now();if(m.fleeT>now)return r;
@@ -973,7 +973,7 @@ function treeCell(x,z){const c=CHUNKS.get(ck(Math.floor(x/CH),Math.floor(z/CH)))
   if(g.beh==='trail'){if(isLead){if(!g.wp||Math.hypot(g.wp.x-m.x,g.wp.z-m.z)<2.2){g.wp=trailStep(g,m);if(!g.wp){setBeh(g,'roam',m);return null}}return[g.wp.x,g.wp.z,.62]}
    const i=g.mem.indexOf(m),lo=(i%2?-1:1)*.55,bx=lead.x+Math.sin(lead.yaw)*(1.8+i*1.4)+Math.cos(lead.yaw)*lo,bz=lead.z+Math.cos(lead.yaw)*(1.8+i*1.4)-Math.sin(lead.yaw)*lo;const d=Math.hypot(bx-m.x,bz-m.z);if(d<.6)return null;return[bx,bz,d>4?.9:.62]}
   /* roam: amble about off the trail, stopping now and then to browse; the group spreads out loosely */
-  if(isLead){if(g.paus>0){g.paus-=dt;if(rnd()<dt*.4)m.anim=now;return null}if(!g.rw||Math.hypot(g.rw.x-m.x,g.rw.z-m.z)<1.5){if(g.rw&&rnd()<.5){g.paus=2+rnd()*6;g.rw=null;return null}let w=null;for(let q=0;q<8&&!w;q++){const a=rnd()*TAU,rr=5+rnd()*12,x=m.x+Math.cos(a)*rr,z=m.z+Math.sin(a)*rr;if(ecoOK(Math.round(x),Math.round(z)))w={x,z}}g.rw=w||{x:m.x,z:m.z}}return[g.rw.x,g.rw.z,.34]}
+  if(isLead){if(g.paus>0){g.paus-=dt;if(rnd()<dt*.4)m.anim=now;return null}if(!g.rw||Math.hypot(g.rw.x-m.x,g.rw.z-m.z)<1.5){if(g.rw&&rnd()<.5){g.paus=2+rnd()*6;g.rw=null;return null}let w=null;const an=g.anc||{x:m.x,z:m.z};let h0=SEA;try{h0=Math.max(SEA,col(Math.floor(m.x),Math.floor(m.z)).h)}catch(e){}for(let q=0;q<12&&!w;q++){const a=rnd()*TAU,rr=4+rnd()*10,x=m.x+Math.cos(a)*rr,z=m.z+Math.sin(a)*rr;if(Math.hypot(x-an.x,z-an.z)>20)continue;if(!ecoOK(Math.round(x),Math.round(z)))continue;if(typeof freeAt==='function'){let ok=true;for(const f of[.33,.66,1])if(!freeAt(m,m.x+(x-m.x)*f,m.z+(z-m.z)*f,h0)){ok=false;break}if(!ok)continue}w={x,z}}g.rw=w||{x:m.x,z:m.z}}return[g.rw.x,g.rw.z,.34]}
   if(m.wt===undefined||(m.wt-=dt)<=0){m.wt=3+rnd()*6;const a=rnd()*TAU,rr=2+rnd()*5;m.wx=lead.x+Math.cos(a)*rr;m.wz=lead.z+Math.sin(a)*rr;if(rnd()<.4)m.anim=now}
   if(Math.hypot(m.wx-m.x,m.wz-m.z)>.5)return[m.wx,m.wz,Math.hypot(lead.x-m.x,lead.z-m.z)>9?.8:.34];return null}}
 
@@ -1136,9 +1136,17 @@ setInterval(()=>{if(!RH.traps)return;for(const t of RH.traps){const d=Math.hypot
 /* ===== drinking places: low, easy banks where the game trails meet water; herds on a trail stop off to drink ===== */
 const DRINK={list:null,grid:new Map()};
 function drinkSpots(){if(DRINK.list)return DRINK.list;if(!ATRAILS.length)return[];DRINK.list=[];
- const add=(x,z)=>{const c=col(Math.round(x),Math.round(z));if(c.h<SEA||c.h>SEA+3)return;let w=null,bd=1e9;for(let a=0;a<8;a++)for(const r of[3,6,9]){const wx=x+Math.cos(a*Math.PI/4)*r,wz=z+Math.sin(a*Math.PI/4)*r;if(col(Math.round(wx),Math.round(wz)).h<SEA&&r<bd){bd=r;w={x:wx,z:wz}}}if(!w)return;
-  const k=Math.floor(x/40)*100003+Math.floor(z/40);if(DRINK.grid.has(k))return;/* stand on the bank, a step back from the water's edge */const L=Math.hypot(w.x-x,w.z-z)||1,sx=w.x-(w.x-x)/L*1.6,sz=w.z-(w.z-z)/L*1.6;const s={x:sx,z:sz,wx:w.x,wz:w.z};DRINK.grid.set(k,s);DRINK.list.push(s)};
- for(const T of ATRAILS){const P_=T.pts;add(P_[0][0],P_[0][1]);add(P_[P_.length-1][0],P_[P_.length-1][1]);for(let i=3;i<P_.length;i+=4)add(P_[i][0],P_[i][1])}return DRINK.list}
+ /* a good drinking place: the trail comes near the water, and from the trail to the water's edge is an easy, gentle walk —
+    no cliff, no steep bank, no step up or down, open level ground to stand on. Checked every few points along every trail. */
+ const H=(x,z)=>{const c=col(Math.round(x),Math.round(z));return c.h<SEA?SEA-.5:c.h};
+ const add=(x,z)=>{const c0=col(Math.round(x),Math.round(z));if(c0.h<SEA||c0.h>SEA+5)return;let best=null,bs=1e9;
+  for(let a=0;a<16;a++){const ux=Math.cos(a*Math.PI/8),uz=Math.sin(a*Math.PI/8);for(let r=2;r<=14;r+=1){const wx=x+ux*r,wz=z+uz*r,cw=col(Math.round(wx),Math.round(wz));if(cw.h>=SEA)continue;if(cw.cold&&cw.h>SEA-1&&false)continue;
+    /* walk it: every step from the trail to a point 1.6 short of the water must be dry, gentle and free of big drops */let ok=true,prev=c0.h;const sx=wx-ux*1.6,sz=wz-uz*1.6;const n=Math.max(2,Math.ceil((r-1.6)/.8));
+    for(let k=1;k<=n;k++){const px=x+(sx-x)*k/n,pz=z+(sz-z)*k/n,h=H(px,pz);if(h<SEA||Math.abs(h-prev)>1.05){ok=false;break}prev=h}
+    if(ok){/* somewhere level to stand, with no cliff looming over it */const hs=H(sx,sz);let mx=0;for(let b=0;b<8;b++){const qx=sx+Math.cos(b*.785)*3,qz=sz+Math.sin(b*.785)*3,hq=H(qx,qz);mx=Math.max(mx,hq-hs)}if(mx>2.2||hs>SEA+2.5)ok=false}
+    if(ok){const sc=r+(Math.abs(H(sx,sz)-SEA))*3;if(sc<bs){bs=sc;best={x:sx,z:sz,wx,wz}}}break}}
+  if(!best)return;const k=Math.floor(best.x/26)*100003+Math.floor(best.z/26);if(DRINK.grid.has(k))return;DRINK.grid.set(k,best);DRINK.list.push(best)};
+ for(const T of ATRAILS){const P_=T.pts;add(P_[0][0],P_[0][1]);add(P_[P_.length-1][0],P_[P_.length-1][1]);for(let i=2;i<P_.length;i+=2)add(P_[i][0],P_[i][1])}return DRINK.list}
 function drinkNear(x,z,R){drinkSpots();let b=null,bd=R;const n=Math.ceil(R/40),cx=Math.floor(x/40),cz=Math.floor(z/40);for(let a=-n;a<=n;a++)for(let c=-n;c<=n;c++){const s=DRINK.grid.get((cx+a)*100003+cz+c);if(s){const d=Math.hypot(s.x-x,s.z-z);if(d<bd){bd=d;b=s}}}return b}
 {const SPECIAL=new Set(['wolfhunt','bearfish','bearfam','bearfight','wolves']);
  const _em6=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const g=m.eco&&m.eco.g;const r=_em6(m,dt,dp);if(!g||m.calm||m.tgt||P.dead)return r;const now=performance.now();if(m.fleeT>now)return r;const A=ANIM[m.k];
@@ -1147,10 +1155,10 @@ function drinkNear(x,z,R){drinkSpots();let b=null,bd=R;const n=Math.ceil(R/40),c
   /* on the trail and thirsty, with a drinking place close by: go and drink */
   /* thirst: when the herd's water runs low (see alive.js) the lead takes them to the nearest drinking place, even a long way off */
   const thirsty=g.mem.some(q=>q.alive&&(q.thirst??100)<35);
-  if(isLead&&g.beh!=='drink'&&(g.nextDrink||0)<now&&(thirsty||g.beh==='trail'&&rnd()<dt*.5)){const R_=typeof drinkRoute==='function'?drinkRoute(m.x,m.z,thirsty?320:70):(drinkNear(m.x,m.z,thirsty?320:70)&&{s:drinkNear(m.x,m.z,thirsty?320:70),path:null});if(R_){const s=R_.s;g.beh0=g.beh;g.beh='drink';g.dk=s;g.bt=999;g.sip=0;g.dT=now;g.dpath=R_.path;g.dpi=0}else g.nextDrink=now+20000}
+  if(isLead&&g.beh!=='drink'&&(g.nextDrink||0)<now&&thirsty){const R_=typeof drinkRoute==='function'?drinkRoute(m.x,m.z,thirsty?320:70):(drinkNear(m.x,m.z,thirsty?320:70)&&{s:drinkNear(m.x,m.z,thirsty?320:70),path:null});if(R_){const s=R_.s;g.beh0=g.beh;g.beh='drink';g.dk=s;g.bt=999;g.sip=0;g.dT=now;g.dpath=R_.path;g.dpi=0}else{g.nextDrink=now+20000;/* nowhere to drink for miles: dew and snowmelt see it through */for(const q of g.mem)if((q.thirst??100)<20)q.thirst=45}}
   if(g.beh!=='drink')return r;const s=g.dk;if(!s){g.beh='trail';return r}
   const i=g.mem.indexOf(m),ex=s.wx-s.x,ez=s.wz-s.z,L=Math.hypot(ex,ez)||1,px=-ez/L,pz=ex/L,off=(i-(g.mem.length-1)/2)*1.3,tx=s.x+px*off,tz=s.z+pz*off;
-  if(isLead&&(g.sip>0||now-(g.dT||now)>150000)){g.sip-=dt;if(g.sip<=0||now-(g.dT||now)>150000){g.beh=g.beh0==='drink'||g.beh0==null?'trail':g.beh0;g.bt=40+rnd()*50;g.tr=null;g.wp=null;g.dk=null;g.dpath=null;g.nextDrink=now+60000+rnd()*60000;for(const q of g.mem)if(g.sip<=0)q.thirst=100;return r}}
+  if(isLead&&(g.sip>0||now-(g.dT||now)>300000)){g.sip-=dt;if(g.sip<=0||now-(g.dT||now)>300000){g.beh=g.beh0==='drink'||g.beh0==null?'trail':g.beh0;g.bt=40+rnd()*50;g.tr=null;g.wp=null;g.dk=null;g.dpath=null;g.nextDrink=now+60000+rnd()*60000;for(const q of g.mem)if(g.sip<=0)q.thirst=100;return r}}
   /* walk there along the animal trail, single file behind the lead, and only leave it for the last stretch to the bank */
   if(g.dpath&&g.dpi<g.dpath.length){g.state='travel';if(isLead){let w=g.dpath[g.dpi];while(w&&Math.hypot(w[0]-m.x,w[1]-m.z)<2.2){g.dpi++;w=g.dpath[g.dpi]}if(w)return[w[0],w[1],.62]}
    else{const lo=(i%2?-1:1)*.55,bx=lead.x+Math.sin(lead.yaw)*(1.8+i*1.4)+Math.cos(lead.yaw)*lo,bz=lead.z+Math.cos(lead.yaw)*(1.8+i*1.4)-Math.sin(lead.yaw)*lo;const d=Math.hypot(bx-m.x,bz-m.z);if(d<.6)return null;return[bx,bz,d>4?.9:.62]}}

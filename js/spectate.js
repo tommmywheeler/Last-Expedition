@@ -11,7 +11,7 @@ const SPEC={m:null,back:null,d:7,ui:null};
 const specName=m=>(m.d&&m.d.n)||(ANIM[m.k]&&ANIM[m.k].n)||m.k;
 function specGroup(m){if(typeof ECO==='undefined')return null;for(const g of ECO.groups)if(g.mem&&g.mem.includes(m))return g;return null}
 function specDoing(m){const now=performance.now();if(!m.alive)return'dead';
- if(m._act){const k=m._act.p.k;return m._act.ph==='go'?{rub:'heading for a rubbing tree',lick:'heading for a mineral lick',scent:'heading for a scent post'}[k]:{rub:'scratching its back on a tree',lick:'licking minerals',scent:'sniffing a scent post'}[k]}
+ if(m._act){const k=m._act.p.k;return m._act.ph==='go'?{rub:'heading for a rubbing tree',lick:'heading for a mineral lick',scent:'heading for a scent post',berry:'heading for a berry bush'}[k]:{rub:'scratching its back on a tree',lick:'licking minerals',scent:'sniffing a scent post',berry:'eating berries'}[k]}
  if(m.flyer){const st=m.fl&&m.fl.st;if(m.fl&&m.fl.hunt)return'hunting ('+(m.fl.hunt.ph||'stalking')+')';return st==='perch'?'perched':st==='soar'?'soaring':'flying'}
  if(m.fish)return'swimming';if(m._eat)return now<m._eat.walk?'grazing (moving on)':'eating grass';if(now-(m.drink||-1e9)<400)return'drinking';if(m.tgt)return m.tgt===P?'attacking you':'attacking';if((m.fleeT||0)>now)return'fleeing';if(m._stare)return'watching you';
  const g=specGroup(m);if(g&&g.beh==='drink'&&g.state!=='hunt')return'going to drink';if(g&&(g.state==='travel'||g.state==='graze')&&g.beh){if(g.beh==='trail')return'travelling (on a trail)';if(g.beh==='roam')return'wandering';if(g.beh==='rest')return'resting'}if(m.mama)return'guarding her cubs';if(g&&g.state)return{graze:'grazing',travel:'travelling',feed:'feeding on a kill',hunt:'hunting',fight:'fighting',rest:'resting'}[g.state]||g.state;return(m.spd||0)>.3?'walking':'resting'}
@@ -76,8 +76,8 @@ addEventListener('wheel',e=>{if(!SPEC.back||MOD)return;e.stopImmediatePropagatio
 
 /* ---------- H: developer markers ---------- */
 const DEVM={on:false,cv:null,x:null,cache:new WeakMap()};
-const DEVS=[['travelling','#9fd8ff'],['wandering','#c8f0a0'],['resting','#b0b0b0'],['going to drink','#3aa0ff'],['drinking','#3aa0ff'],['eating grass','#e0c060'],['grazing','#e0c060'],['hunting','#ff9050'],['feeding','#ff9050']];
-const DEVK={drink:['#3aa0ff','Drinking spot'],rub:['#c8874a','Rubbing tree'],lick:['#f2f2f2','Mineral lick'],scent:['#c070ff','Scent post'],roost:['#ffd23a','Bird roost'],fish:['#30e0d0','Fishing spot'],bridge:['#ff8a30','Bridge'],ford:['#60ff70','Animal crossing'],hot:['#ff4060','Herd hotspot'],mob:['#ffffff','Animal']};
+const DEVS=[['travelling','#9fd8ff'],['wandering','#c8f0a0'],['resting','#b0b0b0'],['going to drink','#3aa0ff'],['drinking','#3aa0ff'],['eating grass','#e0c060'],['eating berries','#e0304a'],['heading for a berry','#e0304a'],['grazing','#e0c060'],['hunting','#ff9050'],['feeding','#ff9050']];
+const DEVK={drink:['#3aa0ff','Drinking spot'],rub:['#c8874a','Rubbing tree'],lick:['#f2f2f2','Mineral lick'],scent:['#c070ff','Scent post'],berry:['#e0304a','Berry bush'],roost:['#ffd23a','Bird roost'],fish:['#30e0d0','Fishing spot'],bridge:['#ff8a30','Bridge'],ford:['#60ff70','Animal crossing'],hot:['#ff4060','Herd hotspot'],mob:['#ffffff','Animal']};
 function devY(o,x,z){let y=DEVM.cache.get(o);if(y==null){try{const c=col(Math.floor(x),Math.floor(z));y=Math.max(c.h,SEA)+1}catch(e){y=SEA+1}DEVM.cache.set(o,y)}return y}
 function devItems(){const out=[];const add=(o,k,x,z,y,lab)=>out.push({o,k,x,z,y,lab});
  try{for(const s of drinkSpots())add(s,'drink',s.x,s.z)}catch(e){}
