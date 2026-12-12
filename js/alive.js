@@ -69,16 +69,16 @@ function propUse(m,now){const A=ANIM[m.k];if(!A||m.cub||m.fish||m.flyer||m._act|
   if(m._det){if(now>m._det.until)m._det=null;else{const s=dt*2.2;const nx=m.x+Math.sin(m._det.a)*s,nz=m.z+Math.cos(m._det.a)*s;const c=col(Math.floor(nx),Math.floor(nz));if(c.h>=SEA||c.ford){m.x=nx;m.z=nz;m.yaw=Math.atan2(-Math.sin(m._det.a),-Math.cos(m._det.a))}}}
   /* grizzly mothers with cubs: come too close and she charges */if(m.mama&&!P.invis&&!P.dead){const cubs=m.eco&&m.eco.g.mem.some(c=>c.cub&&c.alive);const d=Math.hypot(P.x-m.x,P.z-m.z);if(cubs&&d<24&&!m.tgt){m.tgt=1;m.cd=1;try{animalSound(m,'alarm')}catch(e){};msg('A mother grizzly — she\'s coming for you!','#c00')}if(m.tgt&&d>60){m.tgt=0}}}}
 setInterval(()=>{try{const now=performance.now();for(const m of MOBS){if(!m.alive||Math.abs(m.x-P.x)+Math.abs(m.z-P.z)>150)continue;propUse(m,now)}}catch(e){}},700);
-/* the sounds: licking sounds like grazing; sniffing is quiet */{const _d=doing;window.doing=doing=function(m,now){if(m._act&&m._act.ph==='do'){const S=spFor(m);if(m._act.p.k==='lick')return['graze',(S&&S.ep)||1,.5];return null}if(m._stare&&now<m._stare)return null;return _d(m,now)}}
+/* the sounds: licking sounds like grazing; sniffing is quiet */{const _d=doing;window.doing=doing=function(m,now){if(m._act&&m._act.ph==='do'){const S=spFor(m);if(m._act.p.k==='lick')return['graze',(S&&S.ep)||1,.5];return null}if(m._stare&&now<m._stare)return null;if(m._eat&&now>m._eat.walk){const S=spFor(m);return['graze',(S&&S.ep)||1,.45]}return _d(m,now)}}
 /* a bear rearing against a tree */{const _dm=drawMob;window.drawMob=drawMob=function(m,now){if(!m.rear)return _dm(m,now);const r=m.rear;const _xr=X.r;let first=true;X.r=function(ax,an){_xr.call(X,ax,an);if(first&&ax===1){first=false;_xr.call(X,0,r);X.t(0,r*.6,0)}};try{return _dm(m,now)}finally{X.r=_xr}}}
 /* ---------- hunting from the air ---------- */
-const HUNTB={eagle:{prey:k=>k==='hare'||k==='viscacha'||k==='rat'||k==='songbird'||k.startsWith('f_trout')||k.startsWith('f_salmon')||k.startsWith('f_grayling'),R:70,ok:.45,night:0},
+const HUNTB={eagle:{prey:k=>k==='hare'||k==='viscacha'||k==='rat'||k==='songbird'||(k.startsWith('f_')&&!/shark|tuna|whale|sturg|cod|halibut|marlin/.test(k)),R:110,ok:.45,night:0},
  blackcrown:{prey:k=>k==='hare'||k==='songbird'||k.startsWith('f_'),R:70,ok:.5,night:0},owl:{prey:k=>k==='hare'||k==='rat'||k==='viscacha',R:45,ok:.5,night:1},
  heron:{prey:k=>k.startsWith('f_')&&!['f_tuna','f_swordfish','f_shark','f_pike'].includes(k),R:22,ok:.55,night:0,low:1},jabiru:{prey:k=>k.startsWith('f_')&&!['f_tuna','f_swordfish','f_shark','f_pike','f_salmon'].includes(k),R:22,ok:.5,low:1},
  gull:{prey:k=>k==='f_mackerel'||k==='f_anchovies',R:30,ok:.4,low:1}};
 function huntTick(dt){const now=performance.now();let h=12;try{h=hourNow()}catch(e){}const night=h<5||h>21;
  for(const f of FLOCKS){const H=HUNTB[f.k];if(!H)continue;const b=f.mem[0];if(!b||!b.alive)continue;const F=b.fl;
-  if(!F.hunt){if(Math.hypot(b.x-P.x,b.z-P.z)>110||now<(f.huntCool||0)||(H.night&&!night)||(!H.night&&night&&H.night!==undefined&&H.night===1))continue;if(Math.random()>dt/25)continue;f.huntCool=now+40000;
+  if(!F.hunt){if(Math.hypot(b.x-P.x,b.z-P.z)>170||now<(f.huntCool||0)||(H.night&&!night)||(!H.night&&night&&H.night!==undefined&&H.night===1))continue;if(Math.random()>dt/(f.hungry?4:9))continue;f.huntCool=now+16000+Math.random()*10000;
    let best=null,bd=H.R;for(const m of MOBS){if(!m.alive||m===b||m.flyer&&m.fl&&m.fl.st!=='perch'||!H.prey(m.k))continue;const d=Math.hypot(m.x-b.x,m.z-b.z);if(d<bd){if(m.fish){const W=waterCol(m.x,m.z);if(!W||m.y<W.top-1.4)continue}bd=d;best=m}}
    if(best){F.hunt={prey:best,ph:'dive',t0:now};F.st='fly';F.soarT=0}continue}
   const hu=F.hunt,pr=hu.prey;if(hu.ph==='dive'){if(!pr.alive||now-hu.t0>14000){hu.ph='up';hu.t0=now;continue}const ty=pr.fish?(waterCol(pr.x,pr.z)||{top:pr.y}).top-.1:pr.y+.3;const dx=pr.x-b.x,dy=ty-b.y,dz=pr.z-b.z,L=Math.hypot(dx,dy,dz);
@@ -118,3 +118,29 @@ setTimeout(()=>{try{if(audCtx()){clip('chop');clip('treefall')}}catch(e){}},5000
    /* centre the hole between the bank and the water point, so the drinker stands right at its edge */const hx=s.wx*.75+s.x*.25,hz=s.wz*.75+s.z*.25,R=2.7+h3(Math.floor(s.wx),517,Math.floor(s.wz))*1.2;
    for(let z=Math.floor(hz-R-1);z<=hz+R+1;z++)for(let x=Math.floor(hx-R-1);x<=hx+R+1;x++){const lx=x-x0,lz=z-z0;if(lx<0||lz<0||lx>=CH||lz>=CH)continue;
     const a=Math.atan2(z+.5-hz,x+.5-hx),rr=R*(.82+.18*Math.sin(a*3+s.wx)+.1*Math.cos(a*5+s.wz));if(Math.hypot(x+.5-hx,z+.5-hz)>rr)continue;const k=I(lx,SEA,lz);if(d[k]===ICE)d[k]=WATER}}}catch(e){console.error(e)}return c}}
+
+/* ---------- needs: every animal gets thirsty and hungry, and does something about it ----------
+   thirst runs down over ~3 minutes; when it's low the herd walks to the nearest drinking spot (rangehand ecoMove).
+   hunger runs down over ~4 minutes: grazers stop and crop the grass; predators go looking for prey further afield;
+   eating a kill fills them back up. */
+const CARNI=new Set(Object.keys(typeof PREY!=='undefined'?PREY:{}));
+function needsOf(m){const A=ANIM[m.k];return A&&!m.flyer&&!m.fish&&!A.aq&&!A.legend}
+{const _mf=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z;_mf(m,dt);if(!m.alive||!needsOf(m))return;const now=performance.now();
+  if(m.thirst==null){m.thirst=30+Math.random()*70;m.hunger=30+Math.random()*70}
+  m.thirst=Math.max(0,m.thirst-dt*100/(170+(m.k.length%5)*15));m.hunger=Math.max(0,m.hunger-dt*100/(230+(m.k.length%7)*15));
+  const g=m.eco&&m.eco.g;if(g&&g.state==='feed')m.hunger=Math.min(100,m.hunger+dt*9);
+  if(CARNI.has(m.k)&&!['grizzly','blackbear','brownbear','sunbear','specbear','boar'].includes(m.k))return;
+  /* grazing: head down, cropping the grass, a few steps between mouthfuls */
+  const e=m._eat;if(e){if(m.tgt||(m.fleeT||0)>now||m._act||(g&&(g.beh==='drink'||g.state==='flee'||g.state==='fight'))||now>e.until||m.hunger>=99){m._eat=null;m._eatCool=now+(m.hunger>60?40000:8000)+Math.random()*20000;return}
+   if(now>e.step){e.step=now+2500+Math.random()*3500;e.walk=now+700}
+   if(now<e.walk){/* a slow step to the next tuft */}else{m.x=ox;m.z=oz;m.spd=0;m.drink=now}m.hunger=Math.min(100,m.hunger+dt*8);return}
+  if(m.cub||m.tgt||m._act||(m.fleeT||0)>now||now<(m._eatCool||0))return;if(g&&(g.beh==='drink'||g.state==='hunt'||g.state==='flee'||g.state==='fight'))return;
+  const p=m.hunger<45?dt/3:dt/40;if(Math.random()<p){let ok=true;try{const c=col(Math.floor(m.x),Math.floor(m.z));ok=c.h>=SEA}catch(e){}if(ok)m._eat={until:now+8000+Math.random()*12000,step:0,walk:0}}}}
+/* a hungry predator looks much further for something to hunt */
+setInterval(()=>{if(typeof P==='undefined'||PAUSED)return;const now=performance.now();
+ for(const g of ECO.groups){if(!(g.state==='travel'||g.state==='graze')||g.hunter||g.beh==='drink'||(g.nextAct||0)>now)continue;const L=g.mem.find(q=>q.alive&&!q.cub);if(!L||!PREY[L.k]||(L.hunger??100)>45)continue;
+  if(Math.abs(L.x-P.x)>320||Math.abs(L.z-P.z)>320)continue;const pl=PREY[L.k];let best=null,bd=140;
+  for(const m of MOBS){if(!m.alive||!pl.includes(m.k)||m.tgt||!m.eco||m.eco.g===g)continue;const pg=m.eco.g;if(pg.hunter||pg.state==='fight')continue;const d=Math.hypot(m.x-L.x,m.z-L.z);if(d<bd){bd=d;best=m}}
+  g.nextAct=now+15000;if(!best)continue;const pg=best.eco.g;g.state='hunt';g.prey=best;g.huntT=0;g.beh=null;pg.state='flee';pg.hunter=g;pg.t=0;pg.beh=null;for(const q of g.mem)q.calm=0;for(const q of pg.mem)q.calm=0}},2000);
+/* the birds of prey and fishers get hungry too: a hungry one hunts far more often */
+setInterval(()=>{for(const f of FLOCKS){if(!HUNTB[f.k])continue;f.food=(f.food??Math.random()*100)-2*100/150;const b=f.mem[0];if(b&&b.fl&&b.fl.hunt&&b.fl.hunt.carry){f.food=100}f.hungry=f.food<40}},2000);

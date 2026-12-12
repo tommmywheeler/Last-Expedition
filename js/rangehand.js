@@ -1142,15 +1142,17 @@ function drinkSpots(){if(DRINK.list)return DRINK.list;if(!ATRAILS.length)return[
 function drinkNear(x,z,R){drinkSpots();let b=null,bd=R;const n=Math.ceil(R/40),cx=Math.floor(x/40),cz=Math.floor(z/40);for(let a=-n;a<=n;a++)for(let c=-n;c<=n;c++){const s=DRINK.grid.get((cx+a)*100003+cz+c);if(s){const d=Math.hypot(s.x-x,s.z-z);if(d<bd){bd=d;b=s}}}return b}
 {const SPECIAL=new Set(['wolfhunt','bearfish','bearfam','bearfight','wolves']);
  const _em6=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const g=m.eco&&m.eco.g;const r=_em6(m,dt,dp);if(!g||m.calm||m.tgt||P.dead)return r;const now=performance.now();if(m.fleeT>now)return r;const A=ANIM[m.k];
-  if(!A||A.aq||A.bird||A.legend||SPECIAL.has(g.kind)||g.hunter||!(g.state==='travel'||g.state==='graze'))return r;if(!P.look&&!P.invis&&dp<SENSE(m.k)*stealthK()*1.05)return r;
+  if(!A||A.aq||A.bird||A.legend||SPECIAL.has(g.kind)||g.hunter||!(g.state==='travel'||g.state==='graze'))return r;if(!P.look&&!P.invis&&dp<SENSE(m.k)*stealthK()*1.05&&g.beh!=='drink')return r;
   const lead=g.mem.find(q=>q.alive)||m,isLead=m===lead;
   /* on the trail and thirsty, with a drinking place close by: go and drink */
-  if(isLead&&g.beh==='trail'&&(g.nextDrink||0)<now&&rnd()<dt*.5){const s=drinkNear(m.x,m.z,70);if(s){g.beh='drink';g.dk=s;g.bt=999;g.sip=0}else g.nextDrink=now+20000}
+  /* thirst: when the herd's water runs low (see alive.js) the lead takes them to the nearest drinking place, even a long way off */
+  const thirsty=g.mem.some(q=>q.alive&&(q.thirst??100)<35);
+  if(isLead&&g.beh!=='drink'&&(g.nextDrink||0)<now&&(thirsty||g.beh==='trail'&&rnd()<dt*.5)){const s=drinkNear(m.x,m.z,thirsty?320:70);if(s){g.beh0=g.beh;g.beh='drink';g.dk=s;g.bt=999;g.sip=0;g.dT=now}else g.nextDrink=now+20000}
   if(g.beh!=='drink')return r;const s=g.dk;if(!s){g.beh='trail';return r}
   const i=g.mem.indexOf(m),ex=s.wx-s.x,ez=s.wz-s.z,L=Math.hypot(ex,ez)||1,px=-ez/L,pz=ex/L,off=(i-(g.mem.length-1)/2)*1.3,tx=s.x+px*off,tz=s.z+pz*off;
-  if(isLead&&g.sip>0){g.sip-=dt;if(g.sip<=0){g.beh='trail';g.bt=40+rnd()*50;g.tr=null;g.wp=null;g.dk=null;g.nextDrink=now+240000+rnd()*240000;return r}}
+  if(isLead&&(g.sip>0||now-(g.dT||now)>150000)){g.sip-=dt;if(g.sip<=0||now-(g.dT||now)>150000){g.beh=g.beh0==='drink'||g.beh0==null?'trail':g.beh0;g.bt=40+rnd()*50;g.tr=null;g.wp=null;g.dk=null;g.nextDrink=now+60000+rnd()*60000;for(const q of g.mem)if(g.sip<=0)q.thirst=100;return r}}
   const d=Math.hypot(tx-m.x,tz-m.z);if(d>.7){g.state='travel';return[tx,tz,d>8?.62:.4]}
-  /* at the edge: face the water, head down */m.yaw=Math.atan2(-(s.wx-m.x),-(s.wz-m.z));m.spd=0;m.drink=now;if(isLead&&!g.sip)g.sip=12+rnd()*10;return null}}
+  /* at the edge: face the water, head down */m.yaw=Math.atan2(-(s.wx-m.x),-(s.wz-m.z));m.spd=0;m.drink=now;m.thirst=Math.min(100,(m.thirst??100)+dt*7);if(isLead&&!g.sip)g.sip=12+rnd()*10;return null}}
 /* building a lookout works like building a shelter: you stand by the tree and work, a log at a time, with the axe/hammer swinging and chips flying */
 {window.buildLookout=buildLookout=function(o){if(P.act&&P.act.k==='lookout')return;if(!invCount('hammer')){msg('You need your hammer.');return}const log=pitLogs();if(!log||invCount(log)<6){msg('You need 6 logs to build a lookout platform.');return}
   const el=document.getElementById('bprog');if(el)el.remove();P.act={k:'lookout',o,log,step:0,steps:6,timer:2,ox:P.x,oz:P.z,spot:{x:o.x,z:o.z}};if(typeof holdTool==='function')holdTool('hammer','building');msg('You start hauling planks up into the crown.','#333');dirty()};

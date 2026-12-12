@@ -13,8 +13,8 @@ function specGroup(m){if(typeof ECO==='undefined')return null;for(const g of ECO
 function specDoing(m){const now=performance.now();if(!m.alive)return'dead';
  if(m._act){const k=m._act.p.k;return m._act.ph==='go'?{rub:'heading for a rubbing tree',lick:'heading for a mineral lick',scent:'heading for a scent post'}[k]:{rub:'scratching its back on a tree',lick:'licking minerals',scent:'sniffing a scent post'}[k]}
  if(m.flyer){const st=m.fl&&m.fl.st;if(m.fl&&m.fl.hunt)return'hunting ('+(m.fl.hunt.ph||'stalking')+')';return st==='perch'?'perched':st==='soar'?'soaring':'flying'}
- if(m.fish)return'swimming';if(now-(m.drink||-1e9)<400)return'drinking';if(m.tgt)return m.tgt===P?'attacking you':'attacking';if((m.fleeT||0)>now)return'fleeing';if(m._stare)return'watching you';
- if(m.mama)return'guarding her cubs';const g=specGroup(m);if(g&&g.state)return{graze:'grazing',travel:'travelling',feed:'feeding on a kill',hunt:'hunting',fight:'fighting',rest:'resting'}[g.state]||g.state;return(m.spd||0)>.3?'walking':'resting'}
+ if(m.fish)return'swimming';if(m._eat)return now<m._eat.walk?'grazing (moving on)':'eating grass';if(now-(m.drink||-1e9)<400)return'drinking';if(m.tgt)return m.tgt===P?'attacking you':'attacking';if((m.fleeT||0)>now)return'fleeing';if(m._stare)return'watching you';
+ const g=specGroup(m);if(g&&g.beh==='drink'&&g.state!=='hunt')return'going to drink';if(g&&(g.state==='travel'||g.state==='graze')&&g.beh){if(g.beh==='trail')return'travelling (on a trail)';if(g.beh==='roam')return'wandering';if(g.beh==='rest')return'resting'}if(m.mama)return'guarding her cubs';if(g&&g.state)return{graze:'grazing',travel:'travelling',feed:'feeding on a kill',hunt:'hunting',fight:'fighting',rest:'resting'}[g.state]||g.state;return(m.spd||0)>.3?'walking':'resting'}
 function specList(){return MOBS.filter(m=>m.alive&&(ANIM[m.k]||m.flyer||m.fish))}
 
 /* ---------- the menu ---------- */
@@ -57,7 +57,7 @@ function specStop(){if(!SPEC.back)return;const B=SPEC.back;SPEC.back=null;SPEC.m
  const b=document.getElementById('specbar');if(b)b.style.display='none';msg('You stop watching.','#333')}
 function specNext(dir){const m=SPEC.m;if(!m)return;const n=specName(m);const L=specList().filter(q=>specName(q)===n).sort((a,b)=>Math.hypot(a.x-SPEC.back.x,a.z-SPEC.back.z)-Math.hypot(b.x-SPEC.back.x,b.z-SPEC.back.z));if(L.length<2)return msg(`That's the only ${n.toLowerCase()} nearby.`,'#a40');const i=L.indexOf(m);SPEC.m=L[(i+dir+L.length)%L.length];specBar()}
 function specBar(){const b=document.getElementById('specbar');const m=SPEC.m;if(!b||!m)return;const extra=m.mama?' (mother)':m.cub?' (cub)':'';
- b.innerHTML=`<b>${esc(specName(m))}${extra}</b>${m.d&&m.d.lvl?` · level ${m.d.lvl}`:''} · ${esc(specDoing(m))} · ${Math.round(Math.hypot(m.x-SPEC.back.x,m.z-SPEC.back.z))} m from you<small>Mouse to circle · scroll to zoom · ← → next ${esc(specName(m).toLowerCase())} · /animals to pick another · W or Esc to stop</small>`}
+ b.innerHTML=`<b>${esc(specName(m))}${extra}</b>${m.d&&m.d.lvl?` · level ${m.d.lvl}`:''} · ${esc(specDoing(m))} · ${Math.round(Math.hypot(m.x-SPEC.back.x,m.z-SPEC.back.z))} m from you${m.thirst!=null?` <small style="display:inline;margin:0 0 0 6px">💧 ${Math.round(m.thirst)}%  🍖 ${Math.round(m.hunger)}%</small>`:''}<small>Mouse to circle · scroll to zoom · ← → next ${esc(specName(m).toLowerCase())} · /animals to pick another · W or Esc to stop</small>`}
 setInterval(()=>{if(SPEC.m)specBar()},300);
 {const _ph=physics;window.physics=physics=function(dt){if(!SPEC.back)return _ph(dt);let m=SPEC.m;
   if(!m||!m.alive||!MOBS.includes(m)){const n=m?specName(m):null;const L=specList().filter(q=>specName(q)===n);if(L.length){const s=SPEC.m;SPEC.m=m=L.sort((a,b)=>Math.hypot(a.x-s.x,a.z-s.z)-Math.hypot(b.x-s.x,b.z-s.z))[0];msg(`The ${n.toLowerCase()} is gone. Watching another one.`,'#a40')}else{specStop();msg(`The ${n?n.toLowerCase():'animal'} is gone.`,'#a40');return}}
@@ -76,6 +76,7 @@ addEventListener('wheel',e=>{if(!SPEC.back||MOD)return;e.stopImmediatePropagatio
 
 /* ---------- H: developer markers ---------- */
 const DEVM={on:false,cv:null,x:null,cache:new WeakMap()};
+const DEVS=[['travelling','#9fd8ff'],['wandering','#c8f0a0'],['resting','#b0b0b0'],['going to drink','#3aa0ff'],['drinking','#3aa0ff'],['eating grass','#e0c060'],['grazing','#e0c060'],['hunting','#ff9050'],['feeding','#ff9050']];
 const DEVK={drink:['#3aa0ff','Drinking spot'],rub:['#c8874a','Rubbing tree'],lick:['#f2f2f2','Mineral lick'],scent:['#c070ff','Scent post'],roost:['#ffd23a','Bird roost'],fish:['#30e0d0','Fishing spot'],bridge:['#ff8a30','Bridge'],ford:['#60ff70','Animal crossing'],hot:['#ff4060','Herd hotspot'],mob:['#ffffff','Animal']};
 function devY(o,x,z){let y=DEVM.cache.get(o);if(y==null){try{const c=col(Math.floor(x),Math.floor(z));y=Math.max(c.h,SEA)+1}catch(e){y=SEA+1}DEVM.cache.set(o,y)}return y}
 function devItems(){const out=[];const add=(o,k,x,z,y,lab)=>out.push({o,k,x,z,y,lab});
@@ -100,6 +101,7 @@ function devProj(x,y,z,W,H){const V=VP;const w=V[3]*x+V[7]*y+V[11]*z+V[15];if(w<
    if(d<LAB){const t=(lab||DEVK[k][1])+' · '+Math.round(d)+' m';x.strokeText(t,px,ay-s-4);x.fillText(t,px,ay-s-4)}};
  for(const it of DEVM.list){const d=Math.hypot(it.x-cx,it.z-cz);if(d>R)continue;const y=it.y!=null?it.y:devY(it.o,it.x,it.z);mark(it.k,it.x,y,it.z,it.lab,d)}
  for(const m of MOBS){if(!m.alive)continue;const d=Math.hypot(m.x-cx,m.z-cz);if(d>120)continue;let h=1.5;try{h=mobH(m)}catch(e){}const pr=devProj(m.x,(m.y||0)+h+.6,m.z,W,H);cnt.mob=(cnt.mob||0)+1;if(!pr)continue;
-  const t=specName(m)+(m.mama?' (mother)':m.cub?' (cub)':'')+' — '+specDoing(m);x.fillStyle=m.tgt?'#ff6060':(m.fleeT||0)>now?'#ffd060':'#fff';x.strokeText(t,pr[0],pr[1]);x.fillText(t,pr[0],pr[1])}
+  const dg=specDoing(m),t=specName(m)+(m.mama?' (mother)':m.cub?' (cub)':'')+' — '+dg;x.fillStyle=m.tgt?'#ff6060':(m.fleeT||0)>now?'#ffd060':DEVS.find(e=>dg.startsWith(e[0]))?.[1]||'#fff';x.strokeText(t,pr[0],pr[1]);x.fillText(t,pr[0],pr[1]);
+  if(m.thirst!=null&&d<60){const w=34,yy=pr[1]+5;for(const[v,c,o]of[[m.thirst,'#3aa0ff',-w-2],[m.hunger,'#e0a040',2]]){x.fillStyle='rgba(0,0,0,.7)';x.fillRect(pr[0]+o,yy,w,4);x.fillStyle=v<35?'#ff5050':c;x.fillRect(pr[0]+o,yy,w*v/100,4)}}}
  /* key */const keys=Object.keys(DEVK);const bw=176,bh=18+keys.length*16;x.fillStyle='rgba(0,0,0,.55)';x.fillRect(W-bw-12,150,bw,bh);x.textAlign='left';x.font='600 11px system-ui,sans-serif';x.fillStyle='#fff';x.fillText('Developer markers (H)',W-bw-2,165);
- keys.forEach((k,i)=>{const y=182+i*16;x.fillStyle=DEVK[k][0];x.fillRect(W-bw-2,y-8,9,9);x.fillStyle='#ddd';x.fillText(`${DEVK[k][1]}  ${cnt[k]||0}`,W-bw+14,y)})})();
+ keys.forEach((k,i)=>{const y=182+i*16;x.fillStyle=DEVK[k][0];x.fillRect(W-bw-2,y-8,9,9);x.fillStyle='#ddd';x.fillText(`${DEVK[k][1]}  ${cnt[k]||0}`,W-bw+14,y)});{const y0=150+bh+8,h2=18+DEVS.length*15+16;x.fillStyle='rgba(0,0,0,.55)';x.fillRect(W-bw-12,y0,bw,h2);x.fillStyle='#fff';x.fillText('Animal labels',W-bw-2,y0+15);DEVS.forEach(([n,c],i)=>{x.fillStyle=c;x.fillText(n,W-bw-2,y0+31+i*15)});x.fillStyle='#ddd';x.fillText('bars: water | food',W-bw-2,y0+31+DEVS.length*15)}})();
