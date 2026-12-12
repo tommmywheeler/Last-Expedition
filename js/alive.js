@@ -110,3 +110,11 @@ function skyDraw(now,dt){if(now>SKYT){SKYT=now+(100+Math.random()*160)*1000;if(S
 {const _snd=snd;window.snd=snd=function(t){if(t==='chop'){try{if(SET.snd&&AC&&AC.state==='running'){const b=clip('chop');if(b){const s=AC.createBufferSource();s.buffer=b;s.playbackRate.value=.92+Math.random()*.16;const g=AC.createGain();g.gain.value=.32;s.connect(g);g.connect(AC.destination);s.start();return}}}catch(e){}}return _snd(t)}}
 {const _ft=fellTree;window.fellTree=fellTree=function(tr,c){const r=_ft(tr,c);try{if(SET.snd&&AC&&AC.state==='running'){const b=clip('treefall');if(b){const s=AC.createBufferSource();s.buffer=b;const g=AC.createGain();g.gain.value=.4;s.connect(g);g.connect(AC.destination);s.start()}}}catch(e){}return r}}
 setTimeout(()=>{try{if(audCtx()){clip('chop');clip('treefall')}}catch(e){}},5000);
+
+/* ---------- drinking holes: where animals come to drink on frozen water, a small patch stays open ---------- */
+{const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){const c=_gc(cx,cz);try{if(typeof drinkSpots!=='function'||!drinkSpots().length)return c;const x0=cx*CH,z0=cz*CH,d=c.d,I=(lx,y,lz)=>(y*CH+lz)*CH+lx;
+  const g0x=Math.floor((x0-8)/40),g1x=Math.floor((x0+CH+8)/40),g0z=Math.floor((z0-8)/40),g1z=Math.floor((z0+CH+8)/40);
+  for(let gx=g0x;gx<=g1x;gx++)for(let gz=g0z;gz<=g1z;gz++){const s=DRINK.grid.get(gx*100003+gz);if(!s)continue;
+   /* centre the hole between the bank and the water point, so the drinker stands right at its edge */const hx=s.wx*.75+s.x*.25,hz=s.wz*.75+s.z*.25,R=2.7+h3(Math.floor(s.wx),517,Math.floor(s.wz))*1.2;
+   for(let z=Math.floor(hz-R-1);z<=hz+R+1;z++)for(let x=Math.floor(hx-R-1);x<=hx+R+1;x++){const lx=x-x0,lz=z-z0;if(lx<0||lz<0||lx>=CH||lz>=CH)continue;
+    const a=Math.atan2(z+.5-hz,x+.5-hx),rr=R*(.82+.18*Math.sin(a*3+s.wx)+.1*Math.cos(a*5+s.wz));if(Math.hypot(x+.5-hx,z+.5-hz)>rr)continue;const k=I(lx,SEA,lz);if(d[k]===ICE)d[k]=WATER}}}catch(e){console.error(e)}return c}}
