@@ -722,7 +722,7 @@ function crossDecor(C){const out=[],a=Math.atan2(-C.ux,-C.uz),P_=(t,s)=>({x:C.ax
   else if(o.k==='post'){const h=o.h||1.6;box(-.13,-1.5,-.13,.13,h,.13,WD2);box(-.15,h-.05,-.15,.15,h+.08,.15,WD);if(o.lash){box(-.16,h-.55,-.16,.16,h-.4,.16,RP);box(-.16,h-1.25,-.16,.16,h-1.12,.16,RP)}}
   else if(o.k==='rope'){/* sagging rope handrail, with ties down to the deck every so often */const s=o.s/2,N=12,pts=[];for(let i=0;i<=N;i++){const t=i/N,z=-s+t*o.s,sag=.55*(1-(2*t-1)**2);pts.push([0,1.25-sag,z])}tube(pts,taper(pts.length,.045,.045),RP,4,rng);
    for(let i=1;i<N;i++){if(i%2)continue;const p=pts[i];box(-.02,0,p[2]-.02,.02,p[1],p[2]+.02,RP)}const p2=pts.map(p=>[p[0],p[1]-.45-.1*Math.sin(p[2]),p[2]]).slice(1,-1);tube(p2,taper(p2.length,.03,.03),lit(RP,.9),4,rng)}
-  else if(o.k==='stepstone'){const s=o.s,B=lit(cc('#a8a294'),.9+rng()*.2);blob(0,.35,0,s,.42,s*.85,B,rng()*1e4,.22);blob(0,.74,0,s*.82,.08,s*.7,lit(B,1.12),rng()*1e4,.15);blob(0,.05,0,s*1.15,.2,s,lit(B,.7),rng()*1e4,.3)}
+  else if(o.k==='stepstone'){const s=o.s,B=lit(cc('#b8b2a4'),.95+rng()*.2);blob(0,.35,0,s,.42,s*.85,B,rng()*1e4,.22);blob(0,.74,0,s*.82,.08,s*.7,lit(B,1.12),rng()*1e4,.15);blob(0,.05,0,s*1.15,.2,s,lit(B,.7),rng()*1e4,.3)}
   else if(o.k==='boulder'){const s=o.s,B=lit(cc('#7e7a72'),.85+rng()*.3);blob(0,0,0,s,s*.55,s*.85,B,rng()*1e4,.3);if(rng()<.4)blob(s*.4,s*.3,.1,s*.45,s*.35,s*.4,lit(B,1.1),rng()*1e4,.3);if(o.snow)blob(0,s*.4,0,s*.75,s*.18,s*.62,cc('#eef2f4'),rng()*1e4,.2);else if(rng()<.5)blob(.1,s*.42,.1,s*.5,s*.1,s*.4,cc('#6a7a3a'),rng()*1e4,.3)}}}
 /* ======================================================================
    FISHING, REWORKED: a casting rod and fishing spots you can see on the water.
@@ -838,7 +838,7 @@ function buildCarve(){if(CARVE.ready||!TRAILS.length)return;const raw=window.__r
   for(const T of ATRAILS){const P=T.pts,C=[];let prev=null;for(let i=0;i+1<P.length;i++){const[ax,az]=P[i],[bx,bz]=P[i+1],L=Math.hypot(bx-ax,bz-az);for(let s_=0;s_<L;s_+=.7){const x=Math.floor(ax+(bx-ax)*s_/L),z=Math.floor(az+(bz-az)*s_/L);if(prev&&prev[0]===x&&prev[1]===z)continue;prev=[x,z];C.push([x,z,raw(x,z).h<SEA])}}
    for(let i=0;i<C.length;){if(!C[i][2]){i++;continue}let j=i;while(j<C.length&&C[j][2])j++;const run=C.slice(i,j);
     if(run.length<=30&&i>0&&j<C.length&&!nearTown(run[0][0],run[0][1],0)){CARVE.fords++;const m=run[run.length>>1];(CARVE.flist=CARVE.flist||[]).push({x:m[0]+.5,z:m[1]+.5,a:run[0],b:run[run.length-1],n:run.length});
-     for(const[x,z]of run)(CARVE.fordC=CARVE.fordC||new Set()).add(x*65536+z);
+     {const FC=CARVE.fordC=CARVE.fordC||new Set();let pv=null;for(const[x,z]of run){if(pv&&pv[0]!==x&&pv[1]!==z)FC.add(x*65536+pv[1]);/* no diagonal steps: fill the corner */FC.add(x*65536+z);pv=[x,z]}}
      for(const[x,z]of run)for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){if(Math.abs(dx)+Math.abs(dz)>1)continue;const X_=x+dx,Z_=z+dz,q=raw(X_,Z_);if(q.h<SEA&&!crossAt(X_+.5,Z_+.5))CARVE.ford.add(X_*65536+Z_)}
      /* the banks either side are cut into an easy slope down to the stones, following the path */
      for(const[dir,k0]of[[-1,i-1],[1,j]]){for(let n=0;n<16;n++){const k=k0+dir*n;if(k<0||k>=C.length||C[k][2])break;const[x,z]=C[k],need=SEA+.3+(n+1)*.42;if(raw(x,z).h>need+.6)addS(x+.5,z+.5,need,1.6)}}}
@@ -850,7 +850,7 @@ function buildCarve(){if(CARVE.ready||!TRAILS.length)return;const raw=window.__r
   for(let lz=0;lz<CH;lz++)for(let lx=0;lx<CH;lx++){const x=x0+lx,z=z0+lz;if(!CARVE.ford.has(x*65536+z))continue;const r=h3(x,331,z);
    /* a shallow, stony riffle: the river keeps running over it, ankle deep (frozen rivers stay frozen) */const iced=d[I(lx,SEA,lz)]===ICE;if(!iced)d[I(lx,SEA,lz)]=WATER;d[I(lx,SEA-1,lz)]=r<.4?GRAVEL:r<.75?STONE:COBBLE;
    c.objs=c.objs||[];const onPath=CARVE.fordC&&CARVE.fordC.has(x*65536+z);
-   if(iced)continue;if(onPath&&h3(x,343,z)<.62){/* a stepping stone, flat-topped, standing just clear of the water */c.objs.push({t:'brg',k:'stepstone',x:x+.5+(h3(x,345,z)-.5)*.3,y:SEA+.38,z:z+.5+(h3(x,347,z)-.5)*.3,a:h3(x,349,z)*6,v:x*7+z*13,s:.42+h3(x,351,z)*.16})}
+   if(iced)continue;if(onPath){/* a big stepping stone on every step of the path: solid underfoot, its top just clear of the water; the river runs round and between them */d[I(lx,SEA,lz)]=BARRIER;c.objs.push({t:'brg',k:'stepstone',x:x+.5+(h3(x,345,z)-.5)*.12,y:SEA+.33,z:z+.5+(h3(x,347,z)-.5)*.12,a:h3(x,349,z)*6,v:x*7+z*13,s:.6+h3(x,351,z)*.18})}
    else if(!onPath&&h3(x,337,z)<.22){const s_=.28+h3(x,339,z)*.4;c.objs.push({t:'brg',k:'boulder',x:x+.5,y:SEA+.35,z:z+.5,a:h3(x,341,z)*6,v:x*7+z*13,s:s_,snow:col(x,z).cold})}}}catch(e){console.error(e)}return c}}
 
 /* towns: the paths and animal trails leave them alone */
