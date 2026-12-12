@@ -871,3 +871,96 @@ function nearTown(x,z,m){for(const t of townList())if(Math.hypot(x-t.x,z-t.z)<t.
  if(!CARVE.ready)buildCarve();const L=CARVE.flist||[];if(!L.length)return msg('No animal crossings found.','#a40');const F=L[Math.floor(Math.random()*L.length)];
  const dx=F.b[0]-F.a[0],dz=F.b[1]-F.a[1],l=Math.hypot(dx,dz)||1;const x=Math.round(F.a[0]-dx/l*4),z=Math.round(F.a[1]-dz/l*4);_rc(`/tp ${x} ${z}`);setTimeout(()=>{P.yaw=Math.atan2(-dx,-dz);P.pitch=-.15},60);
  msg(`Animal crossing ${L.indexOf(F)+1} of ${L.length} — ${F.n} m of stones across the water.`,'#060')}}
+/* ======================================================================
+   ANIMAL SOUNDS: every animal has its own voice, synthesised (no recordings) — five takes per species, so the same
+   animal never sounds quite the same twice. They call now and then when you're near, sound the alarm when they bolt,
+   cry out when hit and when they die. Sounds come from where the animal is (left/right) and fade with distance.
+   ====================================================================== */
+const ASND={cache:new Map(),busy:0,SR:22050};
+function aRender(dur,fn){const c=new OfflineAudioContext(1,Math.ceil(dur*ASND.SR),ASND.SR);const out=c.createGain();out.gain.value=.9;out.connect(c.destination);fn(c,out);return c.startRendering()}
+/* one voiced syllable: an oscillator with a pitch contour, vibrato/FM, a filter and an envelope */
+function syl(c,dst,o){const t0=o.t||0,d=o.d,os=c.createOscillator();os.type=o.w||'sawtooth';const F=o.f;os.frequency.setValueAtTime(F[0][1],t0);for(const[k,v]of F.slice(1))os.frequency.linearRampToValueAtTime(Math.max(20,v),t0+k*d);
+ if(o.vib){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=o.vib[0];lg.gain.value=o.vib[1];l.connect(lg);lg.connect(os.frequency);l.start(t0);l.stop(t0+d+.05)}
+ if(o.fm){const m=c.createOscillator(),mg=c.createGain();m.frequency.value=F[0][1]*o.fm[0];mg.gain.value=F[0][1]*o.fm[1];m.connect(mg);mg.connect(os.frequency);m.start(t0);m.stop(t0+d+.05)}
+ let n=os;for(const fl of(o.filt?(Array.isArray(o.filt[0])?o.filt:[o.filt]):[])){const b=c.createBiquadFilter();b.type=fl[0];b.frequency.value=fl[1];b.Q.value=fl[2]||1;n.connect(b);n=b}
+ const g=c.createGain(),pk=o.g||.3,a=o.a||.08;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(pk,t0+a*d);if(o.trem){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=o.trem[0];lg.gain.value=pk*o.trem[1];l.connect(lg);lg.connect(g.gain);l.start(t0);l.stop(t0+d)}
+ g.gain.setValueAtTime(pk,t0+d*(o.h||.6));g.gain.exponentialRampToValueAtTime(.001,t0+d);n.connect(g);g.connect(dst);os.start(t0);os.stop(t0+d+.02)}
+/* a breath of noise through a filter */
+function aNz(c,dst,o){const d=o.d,t0=o.t||0,b=c.createBuffer(1,Math.ceil(d*ASND.SR)+1,ASND.SR),a=b.getChannelData(0);let lp=0;for(let i=0;i<a.length;i++){const w=Math.random()*2-1;lp=o.brown?lp*.96+w*.04:w;a[i]=o.brown?lp*6:w}
+ const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type=o.ft||'bandpass';f.frequency.setValueAtTime(o.f||1000,t0);if(o.f2)f.frequency.linearRampToValueAtTime(o.f2,t0+d);f.Q.value=o.q||1;
+ const g=c.createGain(),pk=o.g||.2;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(pk,t0+(o.a||.1)*d);g.gain.setValueAtTime(pk,t0+d*(o.h||.5));g.gain.exponentialRampToValueAtTime(.001,t0+d);s.connect(f);f.connect(g);g.connect(dst);s.start(t0)}
+/* the voices. p = pitch scale, r = random for this take */
+const VOX={
+ roar(c,o,p,r){const d=1+r()*.8,f=85*p;syl(c,o,{d,w:'sawtooth',f:[[0,f*.8],[.3,f*1.25],[1,f*.7]],vib:[7+r()*4,f*.08],filt:[['lowpass',700*p,1.5]],g:.5,a:.2});aNz(c,o,{d,f:400*p,q:.7,g:.35,a:.25,brown:1});syl(c,o,{d,w:'square',f:[[0,f*.5],[1,f*.4]],filt:['lowpass',300,1],g:.2,a:.3})},
+ growl(c,o,p,r){const d=.7+r()*.6,f=70*p;syl(c,o,{d,w:'sawtooth',f:[[0,f],[1,f*.9]],trem:[18+r()*10,.7],filt:['lowpass',500*p,2],g:.45,a:.15});aNz(c,o,{d,f:300*p,g:.25,brown:1,a:.2})},
+ scream(c,o,p,r){const d=.9+r()*.6,f=620*p;syl(c,o,{d,w:'sawtooth',f:[[0,f*.7],[.15,f*1.2],[1,f*.55]],vib:[9,f*.04],filt:[['bandpass',1400*p,1.2]],g:.4,a:.08});aNz(c,o,{d,f:2200*p,q:1.5,g:.12})},
+ howl(c,o,p,r){if(r()<.3){/* yips */const n=3+Math.floor(r()*4);for(let i=0;i<n;i++)syl(c,o,{t:i*.17,d:.13,w:'triangle',f:[[0,900*p],[1,600*p]],filt:['bandpass',1200*p,2],g:.35});return}
+  const d=1.8+r()*1.4,f=(330+r()*120)*p;syl(c,o,{d,w:'sine',f:[[0,f*.8],[.2,f*1.25],[.7,f*1.2],[1,f*.75]],vib:[5,f*.015],g:.45,a:.25,h:.7});syl(c,o,{d,w:'triangle',f:[[0,f*1.6],[.2,f*2.5],[.7,f*2.4],[1,f*1.5]],g:.08,a:.3})},
+ bark(c,o,p,r){const n=1+Math.floor(r()*3);for(let i=0;i<n;i++){const t=i*(.32+r()*.15);syl(c,o,{t,d:.16+r()*.08,w:'sawtooth',f:[[0,800*p],[.4,950*p],[1,480*p]],filt:[['bandpass',1300*p,1.5]],g:.4,a:.05,h:.3});aNz(c,o,{t,d:.12,f:1800*p,g:.12})}},
+ scream2(c,o,p,r){/* fox scream */const d=.5+r()*.4;syl(c,o,{d,w:'sawtooth',f:[[0,700*p],[.3,1300*p],[1,600*p]],filt:['bandpass',1600*p,2],g:.35,vib:[25,40]});aNz(c,o,{d,f:2500*p,g:.1})},
+ bleat(c,o,p,r){const n=r()<.4?2:1;for(let i=0;i<n;i++){const d=.45+r()*.35,f=(320+r()*80)*p;syl(c,o,{t:i*(d+.12),d,w:'sawtooth',f:[[0,f],[.3,f*1.08],[1,f*.85]],trem:[8+r()*4,.65],filt:[['bandpass',1100*p,2.5],['lowpass',2500,1]],g:.4,a:.1})}},
+ moo(c,o,p,r){const d=1.2+r()*.8,f=(105+r()*25)*p;syl(c,o,{d,w:'sawtooth',f:[[0,f*.85],[.25,f*1.15],[.8,f*1.05],[1,f*.8]],filt:[['lowpass',650*p,3],['peaking',900,2]],vib:[4,2],g:.5,a:.25});aNz(c,o,{d:.3,t:d-.25,f:500,g:.08})},
+ low(c,o,p,r){/* moose / musk ox: long nasal moan or grunts */if(r()<.5){const n=2+Math.floor(r()*3);for(let i=0;i<n;i++)syl(c,o,{t:i*.55,d:.35,w:'sawtooth',f:[[0,90*p],[1,70*p]],filt:['lowpass',420,2],g:.45,a:.1});return}
+  const d=1.4+r()*1.2;syl(c,o,{d,w:'sawtooth',f:[[0,140*p],[.3,190*p],[1,110*p]],filt:[['bandpass',500*p,2.5]],vib:[5,4],g:.5,a:.3})},
+ deer(c,o,p,r){const k=r();if(k<.4){/* snort / alarm blow */aNz(c,o,{d:.35,f:900,f2:500,q:.8,g:.35,a:.05});return}if(k<.7){/* bark */syl(c,o,{d:.2,w:'sawtooth',f:[[0,500*p],[1,350*p]],filt:['bandpass',900,1.5],g:.4,a:.04,h:.3});aNz(c,o,{d:.18,f:1500,g:.15});return}
+  /* bleat / bugle */const d=.6+r()*.8;syl(c,o,{d,w:'sine',f:[[0,700*p],[.3,1400*p],[.8,1300*p],[1,600*p]],vib:[6,20],g:.35,a:.2});syl(c,o,{d,w:'sawtooth',f:[[0,350*p],[1,300*p]],filt:['lowpass',800,1],g:.12})},
+ neigh(c,o,p,r){if(r()<.35){aNz(c,o,{d:.5,f:700,q:.6,g:.35,a:.05,brown:0});return}/* snort */const d=1.1+r()*.5,f=850*p;syl(c,o,{d,w:'sawtooth',f:[[0,f*.8],[.1,f*1.3],[1,f*.4]],vib:[16+r()*6,f*.08],filt:[['bandpass',1400*p,1.5]],g:.4,a:.06});syl(c,o,{d,w:'square',f:[[0,f*.4],[1,f*.2]],vib:[16,30],filt:['lowpass',800,1],g:.12})},
+ grunt(c,o,p,r){const n=2+Math.floor(r()*5);for(let i=0;i<n;i++){const t=i*(.18+r()*.12);syl(c,o,{t,d:.14+r()*.08,w:'sawtooth',f:[[0,110*p],[1,85*p]],filt:['lowpass',600*p,3],g:.45,a:.1,h:.3});aNz(c,o,{t,d:.12,f:500*p,g:.2,brown:1})}},
+ squeal(c,o,p,r){const d=.4+r()*.3;syl(c,o,{d,w:'sawtooth',f:[[0,900*p],[.4,1400*p],[1,800*p]],filt:['bandpass',1800*p,2],g:.35,vib:[30,60]})},
+ squeak(c,o,p,r){const n=1+Math.floor(r()*4);for(let i=0;i<n;i++)syl(c,o,{t:i*(.09+r()*.08),d:.05+r()*.05,w:'sine',f:[[0,(2600+r()*1600)*p],[1,(1800+r()*1200)*p]],g:.3,a:.1})},
+ hiss(c,o,p,r){const d=.7+r()*.7;aNz(c,o,{d,ft:'highpass',f:2500*p,q:.5,g:.35,a:.15,h:.7})},
+ cat(c,o,p,r){if(r()<.4){aNz(c,o,{d:.6,ft:'highpass',f:2000,g:.3,a:.05});return}const d=.6+r()*.5,f=180*p;syl(c,o,{d,w:'sawtooth',f:[[0,f],[.5,f*1.3],[1,f*.8]],trem:[22,.6],filt:['lowpass',900*p,2],g:.4,a:.15});aNz(c,o,{d,f:600,g:.15,brown:1})},
+ howler(c,o,p,r){const d=1.8+r()*1.2,f=140*p;syl(c,o,{d,w:'sawtooth',f:[[0,f],[.5,f*1.15],[1,f*.9]],trem:[3+r()*2,.6],filt:[['bandpass',500,1.2]],g:.5,a:.2});aNz(c,o,{d,f:450,g:.3,brown:1,a:.2})},
+ chitter(c,o,p,r){const n=3+Math.floor(r()*6);for(let i=0;i<n;i++)syl(c,o,{t:i*(.07+r()*.06),d:.06+r()*.05,w:'square',f:[[0,(1400+r()*900)*p],[1,(1100+r()*600)*p]],filt:['bandpass',2200,2],g:.22,a:.15})},
+ whistle(c,o,p,r){const n=2+Math.floor(r()*4);for(let i=0;i<n;i++)syl(c,o,{t:i*.13,d:.11,w:'sine',f:[[0,1800*p],[.5,2200*p],[1,1700*p]],g:.3,a:.1})},
+ seal(c,o,p,r){const n=1+Math.floor(r()*3);for(let i=0;i<n;i++)syl(c,o,{t:i*.4,d:.3,w:'sawtooth',f:[[0,300*p],[.5,380*p],[1,250*p]],filt:['bandpass',700,2],g:.4,a:.1})},
+ whale(c,o,p,r){const d=2.5+r()*2,f=(55+r()*30)*p;syl(c,o,{d,w:'sine',f:[[0,f],[.4,f*1.6],[1,f*.8]],vib:[2,3],g:.6,a:.3,h:.6});syl(c,o,{d,w:'triangle',f:[[0,f*2],[.4,f*3.1],[1,f*1.6]],g:.12,a:.35})},
+ orca(c,o,p,r){const d=.6+r()*.8;syl(c,o,{d,w:'sine',f:[[0,1200*p],[.3,2400*p],[.6,1600*p],[1,2800*p]],g:.35,a:.1});if(r()<.5)for(let i=0;i<6;i++)aNz(c,o,{t:d+i*.04,d:.02,f:4000,g:.2})},
+ song(c,o,p,r){const n=4+Math.floor(r()*8);let t=0;for(let i=0;i<n;i++){const f=(2200+r()*2600)*p,d=.05+r()*.09;syl(c,o,{t,d,w:'sine',f:[[0,f],[1,f*(.7+r()*.6)]],g:.22,a:.15,vib:r()<.3?[40,200]:null});t+=d+r()*.04}},
+ caw(c,o,p,r){const n=1+Math.floor(r()*3);for(let i=0;i<n;i++){const t=i*(.38+r()*.1);syl(c,o,{t,d:.26,w:'sawtooth',f:[[0,480*p],[.3,560*p],[1,380*p]],filt:[['bandpass',1200*p,1.5]],g:.4,a:.05,fm:[1.5,.4]});aNz(c,o,{t,d:.22,f:1600,g:.15})}},
+ raptor(c,o,p,r){const d=.6+r()*.5,f=2100*p;syl(c,o,{d,w:'sawtooth',f:[[0,f],[.15,f*1.08],[1,f*.62]],filt:[['bandpass',f,3]],g:.3,a:.04,vib:[30,f*.02]});if(r()<.5)syl(c,o,{t:d+.1,d:d*.7,w:'sawtooth',f:[[0,f*.95],[1,f*.6]],filt:['bandpass',f,3],g:.25,a:.04})},
+ condor(c,o,p,r){aNz(c,o,{d:.6+r()*.4,f:1500,q:.6,g:.3});if(r()<.5)syl(c,o,{d:.4,w:'sawtooth',f:[[0,250],[1,180]],filt:['lowpass',600,1],g:.2})},
+ hoot(c,o,p,r){const n=1+Math.floor(r()*3);for(let i=0;i<n;i++)syl(c,o,{t:i*(.55+r()*.15),d:.35+r()*.15,w:'sine',f:[[0,360*p],[.3,390*p],[1,330*p]],g:.45,a:.3,h:.5})},
+ quack(c,o,p,r){const n=2+Math.floor(r()*4);for(let i=0;i<n;i++)syl(c,o,{t:i*(.22-i*.015),d:.15,w:'sawtooth',f:[[0,330*p],[1,260*p]],filt:[['bandpass',1000*p,4],['lowpass',2000,1]],g:.4,a:.05,trem:[60,.3]})},
+ gull(c,o,p,r){const n=2+Math.floor(r()*5);for(let i=0;i<n;i++){const f=(1300-i*60)*p;syl(c,o,{t:i*.23,d:i===0?.45:.17,w:'sawtooth',f:[[0,f*.8],[.3,f],[1,f*.7]],filt:['bandpass',f*1.3,2],g:.3,a:.1})}},
+ squawk(c,o,p,r){const n=1+Math.floor(r()*3);for(let i=0;i<n;i++){const t=i*.32;syl(c,o,{t,d:.25,w:'square',f:[[0,900*p],[.5,1100*p],[1,700*p]],filt:['bandpass',1800*p,1.2],g:.35,a:.04,fm:[2.1,.8]});aNz(c,o,{t,d:.22,f:2600,g:.15})}},
+ croak(c,o,p,r){syl(c,o,{d:.4+r()*.3,w:'sawtooth',f:[[0,160*p],[1,120*p]],trem:[35,.8],filt:['bandpass',700,1.5],g:.45,a:.05})},
+ cluck(c,o,p,r){const n=2+Math.floor(r()*5);for(let i=0;i<n;i++)syl(c,o,{t:i*(.12+r()*.1),d:.08,w:'sawtooth',f:[[0,380*p],[1,280*p]],filt:['bandpass',900*p,2],g:.35,a:.1});if(r()<.25)syl(c,o,{t:n*.2,d:.45,w:'sawtooth',f:[[0,500*p],[.6,750*p],[1,520*p]],filt:['bandpass',1300*p,2],g:.3})},
+ drum(c,o,p,r){/* grouse drumming: low thumps speeding up */let t=0,gap=.5;for(let i=0;i<10;i++){syl(c,o,{t,d:.12,w:'sine',f:[[0,70],[1,55]],g:.45,a:.1});t+=gap;gap*=.78}},
+ click(c,o,p,r){const n=3+Math.floor(r()*5);for(let i=0;i<n;i++)aNz(c,o,{t:i*(.05+r()*.06),d:.02,ft:'highpass',f:3000,g:.25,a:.2})},
+ splash(c,o,p,r){aNz(c,o,{d:.4+r()*.3,f:1200*p,f2:500,q:.5,g:.35,a:.03})},
+ croc(c,o,p,r){syl(c,o,{d:1+r()*.6,w:'sawtooth',f:[[0,45*p],[1,40*p]],trem:[14,.8],filt:['lowpass',250,2],g:.55,a:.2});aNz(c,o,{d:.8,f:200,g:.25,brown:1})}};
+/* who sounds like what (voice, pitch) */
+const AVOX={grizzly:['roar',.9],oldgrizzly:['roar',.75],specbear:['roar',1.15],polar:['roar',.85],whitemaw:['roar',.7],bear:['roar',1],jaguar:['cat',.8],puma:['scream',1],ocelot:['cat',1.4],lynx:['cat',1.2],wolverine:['growl',1.4],
+ wolf:['howl',1],longtooth:['howl',.85],manedwolf:['bark',.7],fox:['bark',1],arcticfox:['bark',1.15],andeanfox:['bark',1.05],
+ sheep:['bleat',1],goat:['bleat',.85],guanaco:['whistle',.8],vicuna:['whistle',1.05],cow:['moo',1],hcattle:['moo',.9],muskox:['low',.8],moose:['low',1],
+ deer:['deer',1],marshdeer:['deer',.95],reindeer:['grunt',.9],horse:['neigh',1],boar:['grunt',1],peccary:['grunt',1.3],tapir:['whistle',1.3],capybara:['click',1],
+ hare:['squeak',1],viscacha:['squeak',.9],beaver:['grunt',1.8],coati:['chitter',1],howler:['howler',1],capuchin:['chitter',1.2],anteater:['grunt',1.4],
+ snake:['hiss',1],anaconda:['hiss',.8],rivercoil:['hiss',.7],caiman:['croc',1],seal:['seal',1],whale:['whale',1],orca:['orca',1],
+ eagle:['raptor',1],condor:['condor',1],owl:['hoot',1],macaw:['squawk',1],toucan:['squawk',1.2],jabiru:['croak',1],pheasant:['cluck',1.2],grouse:['drum',1],ptarmigan:['croak',1.6],blackcrown:['raptor',.85],
+ songbird:['song',1],raven:['caw',1],duck:['quack',1],heron:['croak',.9],gull:['gull',1],chicken:['cluck',1],rat:['squeak',1.2],crab:['click',1],scorpion:['click',1.3]};
+function voiceFor(k){if(AVOX[k])return AVOX[k];if(k.startsWith('f_'))return['splash',1];const A=ANIM[k];if(A&&A.base==='chicken')return['cluck',1];return['grunt',1]}
+const VDUR={roar:2.4,growl:1.6,scream:1.8,howl:3.4,bark:1.4,scream2:1,bleat:1.9,moo:2.2,low:2.8,deer:1.6,neigh:1.8,grunt:1.6,squeal:.8,squeak:.8,hiss:1.5,cat:1.3,howler:3.2,chitter:1.2,whistle:1,seal:1.4,whale:5,orca:2,song:1.8,caw:1.4,raptor:1.8,condor:1.2,hoot:2.2,quack:1.4,gull:1.8,squawk:1.2,croak:.9,cluck:1.6,drum:3,click:.8,splash:.9,croc:1.8};
+/* every take brought to the same loudness, so a quiet howl and a loud roar both carry */function aNorm(b){const a=b.getChannelData(0);let pk=0;for(const x of a)pk=Math.max(pk,Math.abs(x));if(pk>0){const k=.85/pk;for(let i=0;i<a.length;i++)a[i]*=k}return b}
+function aBuf(k,v,kind){const key=k+'|'+v+'|'+kind;const c=ASND.cache.get(key);if(c)return c==='p'?null:c;ASND.cache.set(key,'p');const[vo,pm]=voiceFor(k),sz=(ANIM[k]&&ANIM[k].sc)||1;
+ let p=pm*(kind==='hurt'?1.25:kind==='die'?.8:kind==='alarm'?1.1:1);const r=mkRng((k.length*977+v*131+(kind==='idle'?0:kind.length*7))|0);
+ const voice=kind==='hurt'&&!['splash','click','hiss','song'].includes(vo)?(['roar','growl','cat','croc','moo','low'].includes(vo)?'growl':['bark','howl','scream'].includes(vo)?'scream2':['grunt','neigh','deer','bleat'].includes(vo)?'squeal':vo):vo;
+ aRender(VDUR[voice]+(voice==='song'?1:.4),(c,o)=>VOX[voice](c,o,p*(.92+r()*.16),r)).then(b=>{aNorm(b);ASND.cache.set(key,b)}).catch(()=>ASND.cache.delete(key));return null}
+/* play: positioned left/right and faded with distance */
+function animalSound(m,kind){try{if(!SET.snd||!m||!ANIM[m.k]&&!m.fish)return;if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')return;const k=m.k,[vo]=voiceFor(k);
+ const R=vo==='whale'?260:vo==='howl'||vo==='roar'||vo==='howler'||vo==='raptor'?120:m.fish?25:70,dx=m.x-P.x,dz=m.z-P.z,dy=(m.y||0)-P.y,d=Math.hypot(dx,dy,dz);if(d>R)return;
+ if(ASND.busy>=5&&kind==='idle')return;const v=Math.floor(Math.random()*(kind==='idle'?5:2)),b=aBuf(k,v,kind==='idle'?'idle':kind);if(!b)return;
+ const s=AC.createBufferSource();s.buffer=b;s.playbackRate.value=Math.min(1.25,Math.max(.75,1/Math.pow(m.grow||1,.35)));const g=AC.createGain(),f=1-d/R;g.gain.value=Math.min(.9,(kind==='idle'?.55:.8)*f*f*(vo==='whale'?1.2:1));
+ const pn=AC.createStereoPanner?AC.createStereoPanner():null;const rel=Math.atan2(dx,dz)-Math.atan2(-Math.sin(P.yaw),-Math.cos(P.yaw));if(pn){pn.pan.value=Math.max(-1,Math.min(1,-Math.sin(rel)*.85));s.connect(g);g.connect(pn);pn.connect(AC.destination)}else{s.connect(g);g.connect(AC.destination)}
+ ASND.busy++;s.onended=()=>ASND.busy--;s.start()}catch(e){}}
+/* when they call: now and then while you're near; when they bolt; when they're hit */
+function soundTick(){const now=performance.now();if(!SET.snd)return;for(const m of MOBS){if(!m.alive||m.lie)continue;const A=ANIM[m.k];if(!A&&!m.fish)continue;const d=Math.abs(m.x-P.x)+Math.abs(m.z-P.z);if(d>300)continue;
+  if(m.fleeT&&m.fleeT>now&&m._sFl!==m.fleeT){m._sFl=m.fleeT;if(Math.random()<.6)animalSound(m,'alarm')}
+  if(m.flash&&m._sHit!==m.flash&&now-m.flash<300){m._sHit=m.flash;if(m.hp>0)animalSound(m,'hurt')}
+  if(m.fish)continue;/* fish only splash when they're hit or die */if(!m._sT){m._sT=now+3000+Math.random()*20000;continue}
+  if(now>m._sT){const[vo]=voiceFor(m.k);const base=vo==='song'?7:vo==='whale'?25:['howl','roar','raptor','hoot'].includes(vo)?40:['grunt','cluck','chitter','squeak','click'].includes(vo)?14:24;
+   m._sT=now+(base*(.6+Math.random()*.9))*1000;if(vo==='howl'&&DAY>.6&&Math.random()<.6)continue;/* wolves howl mostly at night */if(vo==='hoot'&&DAY>.5&&Math.random()<.7)continue;if(vo==='song'&&DAY<.3&&Math.random()<.8)continue;animalSound(m,'idle')}}}
+{const _k=killM;window.killM=killM=function(m){try{if(m&&(ANIM[m.k]||m.fish))animalSound(m,'die')}catch(e){}return _k(m)}}
+setInterval(()=>{try{soundTick()}catch(e){}},250);
+/* warm the cache a little: renders the nearby species' takes in the background so the first call isn't silent */
+setInterval(()=>{try{if(!SET.snd||typeof OfflineAudioContext==='undefined')return;let n=0;for(const m of MOBS){if(!m.alive||(!ANIM[m.k]&&!m.fish)||Math.abs(m.x-P.x)+Math.abs(m.z-P.z)>200)continue;for(let v=0;v<5&&n<3;v++)if(!ASND.cache.has(m.k+'|'+v+'|idle')){aBuf(m.k,v,'idle');n++}for(const kd of['hurt','die','alarm'])for(let v=0;v<2&&n<4;v++)if(!ASND.cache.has(m.k+'|'+v+'|'+kd)){aBuf(m.k,v,kd);n++}if(n>=3)break}}catch(e){}},700);
