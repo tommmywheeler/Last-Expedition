@@ -3,24 +3,29 @@
    with long stretches of silence in between. Approaching a blizzard brings "November snow"; a storm
    overhead brings "Eye of the Storm". M mutes/unmutes the music. Tracks: see CREDITS.md.
    ====================================================================== */
-const MUS={el:null,cur:null,next:performance.now()+25000,muted:false,vol:.22,fadeT:null,storm:0};
+const MUS={el:null,cur:null,next:performance.now()+25000,muted:false,vol:.4,fadeT:null,storm:0};
 try{MUS.muted=localStorage.getItem('eb_music_off')==='1'}catch(e){}
 const MUSIC_FOR=()=>{const c=col(Math.floor(P.x),Math.floor(P.z)),b=c.b;
  if(P.raft||b===BIO.OC)return['sea'];if(b===BIO.JU)return['rainforest'];if(b===BIO.SW)return['swamp'];if(b===BIO.DE||b===BIO.VO)return['desert'];if(b===BIO.SV)return['savanna'];
  if(b===BIO.SN||c.cold&&b!==BIO.TG)return['snow','snow_slow'];if(b===BIO.MO||b===BIO.HI)return['mountains'];if(b===BIO.TG)return['forest','snow_slow'];
  if(b===BIO.FO||b===BIO.AU||b===BIO.EN)return['forest'];return['plains']};
 function musVol(){return MUS.muted||!SET.snd?0:MUS.vol}
-function musPlay(id,loop){if(MUS.el){const old=MUS.el;musFade(old,0,4,()=>{old.pause()})}const a=new Audio('music/'+id+'.mp3');a.loop=!!loop;a.volume=0;MUS.el=a;MUS.cur=id;
- a.play().then(()=>musFade(a,musVol(),5)).catch(()=>{MUS.el=null;MUS.cur=null;MUS.next=performance.now()+8000});
- a.onended=()=>{if(MUS.el===a){MUS.el=null;MUS.cur=null;MUS.next=performance.now()+(120+Math.random()*180)*1000}}}
-function musFade(a,to,sec,done){const tok=(a._ft=(a._ft||0)+1),from=a.volume,t0=performance.now();const step=()=>{if(a._ft!==tok)return;const k=Math.min(1,(performance.now()-t0)/(sec*1000));a.volume=Math.max(0,Math.min(1,from+(to-from)*k));if(k<1)requestAnimationFrame(step);else if(done)done()};step()}
-function musStop(sec){if(!MUS.el)return;const a=MUS.el;MUS.el=null;MUS.cur=null;musFade(a,0,sec||6,()=>a.pause())}
+/* played through the same audio system as the animal sounds (more reliable than an <audio> tag inside the game's frame) */
+MUS.bufs=new Map();
+function musLoad(id){if(MUS.bufs.has(id))return MUS.bufs.get(id);const c=audCtx();if(!c)return Promise.reject();const pr=fetch('music/'+id+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Promise((ok,no)=>c.decodeAudioData(a,ok,no)));
+ MUS.bufs.set(id,pr);pr.catch(()=>MUS.bufs.delete(id));/* keep at most two tracks in memory */if(MUS.bufs.size>2)for(const k of MUS.bufs.keys()){if(k!==id&&k!==MUS.cur){MUS.bufs.delete(k);break}}return pr}
+function musPlay(id,loop){const c=audCtx();if(!c)return;if(c.state!=='running')c.resume();if(MUS.el)musStop(4);MUS.cur=id;const want=id;
+ musLoad(id).then(b=>{if(MUS.cur!==want)return;const s=c.createBufferSource();s.buffer=b;s.loop=!!loop;const g=c.createGain();g.gain.value=0;s.connect(g);g.connect(c.destination);s.start();
+  const el={s,g,get volume(){return g.gain.value}};MUS.el=el;g.gain.setTargetAtTime(musVol(),c.currentTime,1.6);
+  s.onended=()=>{if(MUS.el===el){MUS.el=null;MUS.cur=null;MUS.next=performance.now()+(120+Math.random()*180)*1000}}}).catch(()=>{if(MUS.cur===want){MUS.cur=null;MUS.next=performance.now()+8000}})}
+function musFade(el,to,sec,done){const c=AC;if(!c||!el)return;el.g.gain.cancelScheduledValues(c.currentTime);el.g.gain.setValueAtTime(el.g.gain.value,c.currentTime);el.g.gain.setTargetAtTime(to,c.currentTime,Math.max(.05,sec/3));if(done)setTimeout(done,sec*1000+200)}
+function musStop(sec){if(!MUS.el)return;const el=MUS.el;MUS.el=null;MUS.cur=null;musFade(el,0,sec||6,()=>{try{el.s.stop()}catch(e){}})}
 function musTick(){if(!SET.snd){musStop(2);return}const now=performance.now();
  /* weather first: a blizzard on its way, then the storm itself */let stormNow=false,coming=false;try{stormNow=(WX.cond==='storm'||WX.cond==='blizzard')&&(WX.sev||0)>.35;const nx=WX.per&&WX.per[1];coming=!stormNow&&nx&&(nx.c==='blizzard'||nx.c==='storm'&&col(Math.floor(P.x),Math.floor(P.z)).cold)&&WX.k>.55}catch(e){}
  if(stormNow){if(MUS.cur!=='storm')musPlay('storm',true);MUS.storm=1;return}
  if(MUS.storm){MUS.storm=0;musStop(10);MUS.next=now+60000;return}
  if(coming&&MUS.cur!=='storm_coming'&&!MUS.comingDone){musPlay('storm_coming');MUS.comingDone=1;return}if(!coming)MUS.comingDone=0;
- if(MUS.el)return;if(now<MUS.next)return;const L=MUSIC_FOR();musPlay(L[Math.floor(Math.random()*L.length)])}
+ if(MUS.el||MUS.cur)return;if(now<MUS.next)return;const L=MUSIC_FOR();musPlay(L[Math.floor(Math.random()*L.length)])}
 setInterval(()=>{try{musTick()}catch(e){}},1500);
 /* M: music on/off. The world map moves to N. */
 addEventListener('keydown',e=>{const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;const k=e.key.toLowerCase();
