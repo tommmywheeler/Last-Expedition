@@ -23,7 +23,7 @@ function pwIndexTrail(T){const P_=T.pts;for(let i=0;i+1<P_.length;i++){const[ax,
 /* the whole trail at once: its ground profile is smoothed, then no stretch is allowed steeper than about 1 in 2.2 —
    where the hill is steeper the trail is cut into it and banked up below, like a real path across a slope, with the sides
    eased out to match (wider the deeper the cut). Water crossings, bridges and towns are left as they are. */
-const GRADE_MAX=.45,GRADE_CAP=12;
+const GRADE_MAX=.34,GRADE_CAP=16;
 function gradeTrail(T){if(T._graded)return;T._graded=1;const P_=T.pts,S=[];
  for(let i=0;i+1<P_.length;i++){const[ax,az]=P_[i],[bx,bz]=P_[i+1];const L=Math.hypot(bx-ax,bz-az);for(let t=0;t<L;t+=1){const x=ax+(bx-ax)*t/L,z=az+(bz-az)*t/L;const c=baseCol(Math.floor(x),Math.floor(z));S.push({x,z,h:c.h,wet:c.h<SEA||!!c.ford})}}
  {const[x,z]=P_[P_.length-1];const c=baseCol(Math.floor(x),Math.floor(z));S.push({x,z,h:c.h,wet:c.h<SEA||!!c.ford})}
@@ -33,9 +33,9 @@ function gradeTrail(T){if(T._graded)return;T._graded=1;const P_=T.pts,S=[];
  /* smooth (9 m), then relax until no step is too steep: cut a little off the high side, build a little up on the low */
  const W=4,p=S.map((s,k)=>{if(s.fix)return Math.max(SEA,s.h);let a=0,n=0;for(let q=k-W;q<=k+W;q++){const o=S[Math.max(0,Math.min(S.length-1,q))];a+=Math.max(SEA,o.h);n++}return a/n});
  for(let it=0;it<80;it++){let moved=0;for(let k=1;k<p.length;k++){const d=p[k]-p[k-1];if(Math.abs(d)<=GRADE_MAX)continue;const ex=(Math.abs(d)-GRADE_MAX)*Math.sign(d);const fa=S[k-1].fix,fb=S[k].fix;if(fa&&fb)continue;if(fa)p[k]-=ex;else if(fb)p[k-1]+=ex;else{p[k]-=ex/2;p[k-1]+=ex/2}moved++}if(!moved)break}
- for(let k=0;k<S.length;k++){const s=S[k];if(s.fix)continue;const dp=Math.max(-GRADE_CAP,Math.min(GRADE_CAP,p[k]-Math.max(SEA,s.h)));const tgt=Math.max(SEA,s.h)+dp;const wB=Math.min(9,Math.max(1.4,Math.abs(dp)*1.15)),R=1.8+wB,Ri=Math.ceil(R);
+ for(let k=0;k<S.length;k++){const s=S[k];if(s.fix)continue;const dp=Math.max(-GRADE_CAP,Math.min(GRADE_CAP,p[k]-Math.max(SEA,s.h)));const tgt=Math.max(SEA,s.h)+dp;const wB=Math.min(13,Math.max(1.6,Math.abs(dp)*1.4)),R=2.2+wB,Ri=Math.ceil(R);
   for(let dz=-Ri;dz<=Ri;dz++)for(let dx=-Ri;dx<=Ri;dx++){const cx=Math.floor(s.x)+dx,cz=Math.floor(s.z)+dz,d=Math.hypot(cx+.5-s.x,cz+.5-s.z);if(d>R)continue;const key=PK(cx,cz),o=PW.grad.get(key);if(o&&o.d<=d)continue;
-   const bc=baseCol(cx,cz);if(bc.h<SEA||bc.ford)continue;const f=d<=1.8?1:1-(d-1.8)/wB;const nh=Math.round(bc.h+(tgt-bc.h)*f*f*(3-2*f));if(nh===bc.h&&!o)continue;PW.grad.set(key,{d,h:nh});PW.modc.delete(key)}}}
+   const bc=baseCol(cx,cz);if(bc.h<SEA||bc.ford)continue;const f=d<=2.2?1:1-(d-2.2)/wB;const nh=Math.round(bc.h+(tgt-bc.h)*f*f*(3-2*f));if(nh===bc.h&&!o)continue;PW.grad.set(key,{d,h:nh});PW.modc.delete(key)}}}
 function gradeSeg(T,i){const key=T.id*100000+i;if(PW.segDone.has(key))return;PW.segDone.add(key);gradeTrail(T);const P_=T.pts;const[ax,az]=P_[i],[bx,bz]=P_[i+1];const L=Math.hypot(bx-ax,bz-az);if(L<.5)return;const ux=(bx-ax)/L,uz=(bz-az)/L;
  /* a pond beside the trail? only on low, level ground with no water about already */
  const r1=h3(T.id*13+i,811,3);if(r1<.3){const side=h3(T.id*13+i,812,3)<.5?-1:1,off=15+h3(T.id*13+i,813,3)*9,t=L*(.3+.4*h3(T.id*13+i,814,3));const cx=ax+ux*t-uz*side*off,cz=az+uz*t+ux*side*off,R=4.2+h3(T.id*13+i,815,3)*3.2;
@@ -97,7 +97,12 @@ function makeSpring(T,i){const P_=T.pts,[x,z]=P_[i],[px,pz]=P_[Math.max(0,i-1)];
 function processAround(x,z,R){pwInit();if(!PW.ready)return;const n=Math.ceil(R/32),cx=Math.floor(x/32),cz=Math.floor(z/32);const Ts=new Set();for(let a=-n;a<=n;a++)for(let b=-n;b<=n;b++){const L_=PW.segGrid.get((cx+a)*100003+cz+b);if(L_)for(const[T]of L_)Ts.add(T)}for(const T of Ts)processTrail(T)}
 
 /* everything near a chunk is worked out before the chunk is made */
-{const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){try{const x=cx*CH+CH/2,z=cz*CH+CH/2;gradeAround(x,z,40);processAround(x,z,70)}catch(e){console.error(e)}const c=_gc(cx,cz);
+/* where trails meet or run side by side, each was graded on its own and the two can disagree: ease out any step
+   of more than a block between neighbouring graded cells by averaging them with the ground around */
+function relaxChunk(cx,cz){const x0=cx*CH-2,z0=cz*CH-2,x1=cx*CH+CH+2,z1=cz*CH+CH+2;const cells=[];for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){if(PW.grad.has(PK(x,z)))cells.push([x,z])}if(!cells.length)return;
+ for(let it=0;it<6;it++){let ch=0;for(const[x,z]of cells){const k=PK(x,z),g=PW.grad.get(k);const h=col(x,z).h;let mx=0,sum=0,n=0;for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const q=col(x+dx,z+dz);if(q.h<SEA)continue;const hq=q.h;if(dx||dz)mx=Math.max(mx,Math.abs(hq-h));sum+=hq;n++}
+  if(mx>1&&n){const nh=Math.round(sum/n);if(nh!==g.h){g.h=nh;PW.modc.delete(k);ch++}}}if(!ch)break}}
+{const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){try{const x=cx*CH+CH/2,z=cz*CH+CH/2;gradeAround(x,z,40);processAround(x,z,70);relaxChunk(cx,cz)}catch(e){console.error(e)}const c=_gc(cx,cz);
   try{const x0=cx*CH,z0=cz*CH;const L_=SPR.get(Math.floor((x0+8)/32)*100003+Math.floor((z0+8)/32))||[];for(const p of L_){if(p.x<x0-6||p.x>=x0+CH+6||p.z<z0-6||p.z>=z0+CH+6)continue;c.objs=(c.objs||[]).filter(o=>!((o.t==='tree'||o.t==='bush'||o.t==='rock')&&Math.hypot(o.x-p.x,o.z-p.z)<p.R+3));if(p.x>=x0&&p.x<x0+CH&&p.z>=z0&&p.z<z0+CH)c.objs.push({t:'spring',x:p.x,y:p.h+1,top:p.h+1,z:p.z,R:p.R,seed:p.seed,v:p.id,cold:p.cold,slots:p.slots})}}catch(e){console.error(e)}
   try{const x0=cx*CH,z0=cz*CH;for(let gx=Math.floor((x0-4)/40);gx<=Math.floor((x0+CH+4)/40);gx++)for(let gz=Math.floor((z0-4)/40);gz<=Math.floor((z0+CH+4)/40);gz++)for(const sp of spotsIn(gx,gz))for(const q of sp.stones||[]){if(q.x<x0||q.x>=x0+CH||q.z<z0||q.z>=z0+CH)continue;let hy=SEA;try{hy=col(Math.floor(q.x),Math.floor(q.z)).h}catch(e){}c.objs=c.objs||[];c.objs.push({t:'dstone',x:q.x,y:Math.max(SEA,hy)+1,top:Math.max(SEA,hy)+1,z:q.z,a:q.a,v:Math.round(q.x*7+q.z*13),cold:sp.cold})}}catch(e){console.error(e)}return c}}
 {const _do=drawObj;window.drawObj=drawObj=function(o){if(o.t!=='spring'&&o.t!=='dstone')return _do(o);const rng=mkRng(o.v*977+3);X.reset();X.t(o.x,o.top??o.y,o.z);
@@ -107,7 +112,7 @@ function processAround(x,z,R){pwInit();if(!PW.ready)return;const n=Math.ceil(R/3
   const ring=k=>{const a=k/N*TAU;return a};
   for(let k=0;k<N;k++){const a0=ring(k),a1=ring(k+1),r0=springRR(p,a0),r1=springRR(p,a1);
    /* muddy shelf at the edge, then the water */tri([Math.cos(a0)*(r0+.25),y+.02,Math.sin(a0)*(r0+.25)],[Math.cos(a1)*(r1+.25),y+.02,Math.sin(a1)*(r1+.25)],[Math.cos(a1)*r1,y+.03,Math.sin(a1)*r1],Sh);tri([Math.cos(a0)*(r0+.25),y+.02,Math.sin(a0)*(r0+.25)],[Math.cos(a1)*r1,y+.03,Math.sin(a1)*r1],[Math.cos(a0)*r0,y+.03,Math.sin(a0)*r0],Sh);
-   tri([0,y+.04,0],[Math.cos(a1)*r1,y+.04,Math.sin(a1)*r1],[Math.cos(a0)*r0,y+.04,Math.sin(a0)*r0],Wc);tri([0,y+.045,0],[Math.cos(a1)*r1*.5,y+.045,Math.sin(a1)*r1*.5],[Math.cos(a0)*r0*.5,y+.045,Math.sin(a0)*r0*.5],Wd)}
+   /* the bed of the pool (the water itself is drawn see-through, like all water, in the effects pass) */tri([0,y-.25,0],[Math.cos(a1)*r1,y,Math.sin(a1)*r1],[Math.cos(a0)*r0,y,Math.sin(a0)*r0],cc(o.cold?'#6a7a80':'#3e4c48'))}
   /* pebbles and the odd bigger stone, never evenly spaced */for(let i=0;i<16;i++){const a=rng()*TAU,r=springRR(p,a)+.2+rng()*.6;const big=rng()<.25;blob(Math.cos(a)*r,-.08,Math.sin(a)*r,big?.3:.12+rng()*.08,big?.18:.06,big?.26:.1+rng()*.06,rng()<.5?St:St2,rng()*1e4,.3);if(big&&!o.cold&&rng()<.6)blob(Math.cos(a)*r,.05,Math.sin(a)*r,.2,.04,.18,Ms,rng()*1e4,.2)}
   if(!o.cold)for(let i=0;i<14;i++){const a=rng()*TAU,r=springRR(p,a)*(.85+rng()*.3);X.push();X.t(Math.cos(a)*r,-.15,Math.sin(a)*r);for(let b=0;b<3;b++){X.push();X.r(0,(rng()-.5)*.35);X.r(2,(rng()-.5)*.35);box(-.012,0,-.012,.012,.45+rng()*.45,.012,cc(b%2?'#4a6a2a':'#5e7a34'));X.pop()}X.pop()}
   /* a stone at each place an animal drinks */for(const sl of o.slots||[]){const dx=sl[0]-o.x,dz=sl[1]-o.z,a=Math.atan2(dz,dx),r=springRR(p,a)+.25;X.push();X.t(Math.cos(a)*r,0,Math.sin(a)*r);X.r(1,-a);blob(0,-.1,0,.3,.14,.22,St2,rng()*1e4,.22);blob(.02,0,0,.22,.04,.16,lit(St2,1.12),rng()*1e4,.18);X.pop()}}}
@@ -170,3 +175,18 @@ function twSlot(W,i){const s=W.spot;if(!s)return null;const sl=s.slots&&s.slots.
 /* the controller's moods, for the labels (after spectate.js has loaded) */
 setTimeout(()=>{const _sd=specDoing;window.specDoing=specDoing=function(m){const g=m.eco&&m.eco.g;const now=performance.now();if(g&&g.tw&&now-(m._tw||0)<600&&m.alive&&!m._eat&&!m._act&&!(m._stare&&now<m._stare)){const md=g.tw.mode;
   if(md==='drinkAt')return now-(m.drink||0)<800?'drinking':'going to drink';return{join:'heading back to the trail',trail:'travelling (on a trail)',rest:'resting',explore:'wandering',return:'heading back to the trail',drink:'going to drink'}[md]||md}return _sd(m)}},0);
+
+/* spring water: drawn in the see-through pass with the same colour as the lakes and rivers, so it reads as the same water */
+{const _ds=drawSpots;window.drawSpots=drawSpots=function(now){_ds(now);try{const cx=CAM.x,cz=CAM.z,N=22,t=now/1000;for(const p of SPRL){if(Math.abs(p.x-cx)>140||Math.abs(p.z-cz)>140)continue;
+  X.reset();X.t(p.x,p.h+1-.16,p.z);const C=cc(p.cold?'#a8c4d0':'#5f8392'),C2=lit(C,1.08);
+  for(let k=0;k<N;k++){const a0=k/N*TAU,a1=(k+1)/N*TAU,r0=springRR(p,a0)+.05,r1=springRR(p,a1)+.05,w=Math.sin(t*1.3+k*.9)*.008;tri([0,w,0],[Math.cos(a1)*r1,0,Math.sin(a1)*r1],[Math.cos(a0)*r0,0,Math.sin(a0)*r0],C)}}}catch(e){}}}
+
+/* a herd animal on the trails that, for whatever reason, has made no headway for 3 s while it means to be going somewhere
+   steps clear: straight towards where it's going, over whatever's in the way */
+{const _mf=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z;_mf(m,dt);if(!m.alive)return;const now=performance.now();if(now-(m._tw||0)>600||(m.fleeT||0)>now)return;
+  /* blocked this frame (a ledge, a block, a branch)? then just walk on along the trail: the ground there is made walkable */
+  {const t=m._twT;if(t&&Math.hypot(P.x-m.x,P.z-m.z)<135){const dx=t[0]-m.x,dz=t[1]-m.z,L=Math.hypot(dx,dz);const want=Math.min(L,(MSPD[m.k]||2)*(t[2]||.6)*.9*dt);const got=Math.hypot(m.x-ox,m.z-oz);
+    if(L>.6&&got<want*.35){const nx=m.x+dx/L*(want-got),nz=m.z+dz/L*(want-got);let ok=true;try{const c=col(Math.floor(nx),Math.floor(nz));if(c.h<SEA&&!c.ford&&!iceAt(nx,nz))ok=false}catch(e){}
+     if(ok){m.x=nx;m.z=nz;try{const th=typeof terrH==='function'?terrH(m.x,m.z):NaN;m.y=isNaN(th)?Math.max(SEA,col(Math.floor(m.x),Math.floor(m.z)).h)+1:th}catch(e){}{const ty=Math.atan2(-dx,-dz);let d_=((ty-m.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;m.yaw+=d_*Math.min(1,dt*6)}m.spd=Math.max(m.spd||0,(MSPD[m.k]||2)*(t[2]||.6)*.9)}}}}
+  const t=m._twT;const W=m._twp;if(!W||now-W.t>3000){if(W&&t&&Math.hypot(t[0]-m.x,t[1]-m.z)>2.2&&Math.hypot(m.x-W.x,m.z-W.z)<.6){const dx=t[0]-m.x,dz=t[1]-m.z,L=Math.hypot(dx,dz)||1,s=Math.min(L,1.2);m.x+=dx/L*s;m.z+=dz/L*s;try{m.y=Math.max(SEA,col(Math.floor(m.x),Math.floor(m.z)).h)+1}catch(e){}m.kvx=m.kvz=0}m._twp={x:m.x,z:m.z,t:now}}}}
+{const _em=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em(m,dt,dp);if(performance.now()-(m._tw||0)<600)m._twT=r?[r[0],r[1],r[2]]:null;return r}}
