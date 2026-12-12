@@ -47,7 +47,7 @@ function physics(dt){if(P.dead)return;const fx=Math.floor;
  const R_=.3,Hh=1.8;const free=(x,y,z)=>boxFreeB(x-R_,y,z-R_,x+R_-1e-4,y+Hh-1e-4,z+R_-1e-4);
  const tf=(x,z)=>{const h=terrH(x,z);return isNaN(h)?-1e9:h};const MAXG=1.2;const grad=(x,z)=>{const a=tf(x+.35,z),b=tf(x-.35,z),c=tf(x,z+.35),d=tf(x,z-.35);if(a<-1e8||b<-1e8||c<-1e8||d<-1e8)return 0;return Math.hypot(a-b,c-d)/.7};
  /* terrain slope gate: walk up anything gentler than ~53 degrees, cliffs stop you unless you're above them */
- const slopeOK=(x0,z0,x1,z1,dd)=>{if(P.fly)return true;const h1=tf(x1,z1);if(h1<=P.y+.02)return grad(x1,z1)<=MAXG*1.6||h1<=tf(x0,z0)+.001||P.y-h1>.6;if(!P.ground&&!P.inWater)return h1<=P.y+.05&&grad(x1,z1)<=MAXG*1.6;return (h1-Math.max(P.y,tf(x0,z0)))<=MAXG*dd+.03};
+ const slopeOK=(x0,z0,x1,z1,dd)=>{if(P.fly)return true;const h1=tf(x1,z1);if(h1<=P.y+.02)return grad(x1,z1)<=MAXG*1.6||(typeof onGraded==='function'&&onGraded(x1,z1))||h1<=tf(x0,z0)+.001||P.y-h1>.6;if(!P.ground&&!P.inWater)return h1<=P.y+.05&&grad(x1,z1)<=MAXG*1.6;const mg=(typeof onGraded==='function'&&onGraded(x1,z1))?MAXG*2.2:MAXG;return (h1-Math.max(P.y,tf(x0,z0)))<=mg*dd+.03};
  const steps=Math.max(1,Math.ceil(dt/.012));for(let i=0;i<steps;i++){const d=dt/steps;
   for(const ax of[0,1]){const v=ax?P.vz:P.vx;if(!v)continue;const nx=ax?P.x:P.x+v*d,nz=ax?P.z+v*d:P.z;
    if(free(nx,P.y,nz)){if(slopeOK(P.x,P.z,nx,nz,Math.abs(v*d))){P.x=nx;P.z=nz}else{if(ax)P.vz*=.2;else P.vx*=.2}}
@@ -63,7 +63,7 @@ function physics(dt){if(P.dead)return;const fx=Math.floor;
    else{P.y=ny;P.ground=0}}
   else{if(P.vy<0){P.ground=1;P.y=Math.max(Math.ceil(ny-1e-3),fl)}P.vy=0}
   if(P.y<fl-.02&&fl-P.y<1.2){P.y=fl;if(P.vy<0)P.vy=0;P.ground=1}}
- if(P.ground&&!P.fly&&!P.inWater){const g=grad(P.x,P.z);P.steepG=g;if(g>MAXG*1.35){const gx=tf(P.x+.35,P.z)-tf(P.x-.35,P.z),gz=tf(P.x,P.z+.35)-tf(P.x,P.z-.35),L2=Math.hypot(gx,gz)||1;P.vx-=gx/L2*9*dt*(g-MAXG);P.vz-=gz/L2*9*dt*(g-MAXG);P.steep=1}else P.steep=0}
+ if(P.ground&&!P.fly&&!P.inWater){const g=grad(P.x,P.z);P.steepG=g;if(g>MAXG*1.35&&!(typeof onGraded==='function'&&onGraded(P.x,P.z))){const gx=tf(P.x+.35,P.z)-tf(P.x-.35,P.z),gz=tf(P.x,P.z+.35)-tf(P.x,P.z-.35),L2=Math.hypot(gx,gz)||1;P.vx-=gx/L2*9*dt*(g-MAXG);P.vz-=gz/L2*9*dt*(g-MAXG);P.steep=1}else P.steep=0}
  P.vis=P.vis==null||Math.abs(P.vis-P.y)>3?P.y:P.vis+(P.y-P.vis)*Math.min(1,dt*22);
  const hs_=Math.hypot(P.vx,P.vz);P.speed=hs_;P.running=running&&hs_>4.5;if(P.ground&&hs_>.5){P.walkPh+=dt*hs_*2.3;if(P.walkPh-LASTST>Math.PI){LASTST=P.walkPh;snd('step');if(P.running){const b=getB(fx(P.x),fx(P.y-.5),fx(P.z));part(P.x,P.y+.05,P.z,(rnd()-.5)*.03,.02,(rnd()-.5)*.03,blockColor(b||DIRT),25,.08)}}}
  if(feet===LAVA&&performance.now()-P.lastHurt>700)hurtP(ri(3,8),'burned');

@@ -29,7 +29,9 @@ function musTick(){if(!SET.snd){musStop(2);return}const now=performance.now();
 setInterval(()=>{try{musTick()}catch(e){}},1500);
 /* M: music on/off. The world map moves to N. */
 addEventListener('keydown',e=>{const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;const k=e.key.toLowerCase();
- if(k==='m'&&!e.repeat){e.stopImmediatePropagation();e.preventDefault();MUS.muted=!MUS.muted;try{localStorage.setItem('eb_music_off',MUS.muted?'1':'0')}catch(err){}if(MUS.el)musFade(MUS.el,musVol(),1.2);msg(MUS.muted?'Music off.':'Music on.','#555');if(!MUS.muted&&!MUS.el)MUS.next=performance.now()+3000}
+ if(k==='m'&&!e.repeat&&!e.shiftKey&&!INVOPEN){e.stopImmediatePropagation();e.preventDefault();window.__mapTP=false;MOD==='map'?closeModal():openMap()}
+ else if(k==='b'&&!e.repeat&&!INVOPEN){e.stopImmediatePropagation();e.preventDefault();if(MOD==='map'){closeModal();return}window.__mapTP=true;openMap()}
+ else if(k==='m'&&!e.repeat&&e.shiftKey){e.stopImmediatePropagation();e.preventDefault();MUS.muted=!MUS.muted;try{localStorage.setItem('eb_music_off',MUS.muted?'1':'0')}catch(err){}if(MUS.el)musFade(MUS.el,musVol(),1.2);msg(MUS.muted?'Music off.':'Music on.','#555');if(!MUS.muted&&!MUS.el)MUS.next=performance.now()+3000}
  else if(k==='n'&&!e.repeat&&!INVOPEN){e.stopImmediatePropagation();e.preventDefault();MOD==='map'?closeModal():openMap()}},true);
 /* footsteps: real steps for the player, by what's underfoot */
 const STEPSET={dirt:8,stone:8,snow:2,wood:2,water:2};let STEPLAST='';

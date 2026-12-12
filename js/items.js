@@ -258,6 +258,11 @@ const TDQ=[];function trailChunks(){window.__tdl=[];let built=0;for(const c of C
   MV.cv.addEventListener('wheel',e=>{e.preventDefault();const W=MV.cv.width,H=MV.cv.height,s=Math.min(W,H)/(BOX.x*2)*MV.z;const wx=MV.cx+(e.offsetX-W/2)/s,wz=MV.cz+(e.offsetY-H/2)/s;
    const nz=clamp(MV.z*Math.exp(-e.deltaY*.0018),1,24);const s2=Math.min(W,H)/(BOX.x*2)*nz;MV.cx=wx-(e.offsetX-W/2)/s2;MV.cz=wz-(e.offsetY-H/2)/s2;MV.z=nz;draw()},{passive:false});
   MV.cv.addEventListener('mousedown',e=>{MV.drag={x:e.clientX,y:e.clientY,cx:MV.cx,cz:MV.cz};e.preventDefault()});
+  /* the teleport map (B): a click (not a drag) takes you there */
+  if(window.__mapTP){const hint=document.createElement('div');hint.className='tphint';hint.textContent='Click anywhere on the map to teleport there · drag to move · scroll to zoom';hint.style.cssText='position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(0,0,0,.65);color:#ffe9a8;padding:6px 12px;border-radius:6px;font:14px system-ui,sans-serif;pointer-events:none;z-index:2';el.querySelector('.mapwin').appendChild(hint);MV.cv.style.cursor='crosshair';
+   MV.cv.addEventListener('mouseup',e=>{const d0=MV.tpDown;if(!d0||Math.hypot(e.clientX-d0[0],e.clientY-d0[1])>6)return;const W=MV.cv.width,H=MV.cv.height,s=Math.min(W,H)/(BOX.x*2)*MV.z;const r=MV.cv.getBoundingClientRect(),ox=(e.clientX-r.left)*W/r.width,oy=(e.clientY-r.top)*H/r.height;
+    const wx=clamp(Math.round(MV.cx+(ox-W/2)/s),-BOX.x+5,BOX.x-5),wz=clamp(Math.round(MV.cz+(oy-H/2)/s),-BOX.x+5,BOX.x-5);window.__mapTP=false;close();tpTo(wx,wz);msg(`Teleported to ${wx}, ${wz}.`,'#060')});
+   MV.cv.addEventListener('mousedown',e=>{MV.tpDown=[e.clientX,e.clientY]})}
   addEventListener('mousemove',e=>{if(!MV.drag||!MV.el)return;const s=Math.min(MV.cv.width,MV.cv.height)/(BOX.x*2)*MV.z;MV.cx=MV.drag.cx-(e.clientX-MV.drag.x)/s;MV.cz=MV.drag.cz-(e.clientY-MV.drag.y)/s;draw()});
   addEventListener('mouseup',()=>{MV.drag=null});
   MV.cv.addEventListener('dblclick',e=>{MV.z=clamp(MV.z*2,1,24);draw()});

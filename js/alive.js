@@ -34,20 +34,20 @@ const PROPK={rub:{who:['grizzly','blackbear','brownbear','specbear','sunbear','p
  berry:{who:['grizzly','blackbear','brownbear','specbear','sunbear'],bio:[B_.FO,B_.AU,B_.TG,B_.PL,B_.JU,B_.MR,B_.RV,B_.HI]},
  scent:{who:['wolf','fox','arcticfox','andeanfox','manedwolf','wolverine','lynx','puma','jaguar'],bio:null}};
 function props(){if(PROPS.list)return PROPS.list;if(!ATRAILS.length)return[];PROPS.list=[];const rng=mkRng(FIXSEED+4471);
- for(const T of ATRAILS){const P=T.pts;let acc=rng()*150;for(let i=0;i+1<P.length;i++){const[ax,az]=P[i],[bx,bz]=P[i+1],L=Math.hypot(bx-ax,bz-az);if(L<1)continue;acc+=L;if(acc<190)continue;acc=0;
+ for(const T of ATRAILS){if(T.dead)continue;const P=T.pts;let acc=rng()*150;for(let i=0;i+1<P.length;i++){const[ax,az]=P[i],[bx,bz]=P[i+1],L=Math.hypot(bx-ax,bz-az);if(L<1)continue;acc+=L;if(acc<190)continue;acc=0;
    const t=rng(),x=ax+(bx-ax)*t,z=az+(bz-az)*t,ux=(bx-ax)/L,uz=(bz-az)/L,sd=rng()<.5?-1:1,ox=x-uz*sd*3.2,oz=z+ux*sd*3.2;const c=col(Math.floor(ox),Math.floor(oz));if(c.h<=SEA||(typeof nearTown==='function'&&nearTown(ox,oz,30)))continue;
    let k=null;const r=rng();if(PROPK.rub.bio.includes(c.b)&&!c.cold&&r<.4)k='rub';else if(r<.72)k='lick';else k='scent';if(c.cold&&k==='rub')k='scent';
    const p={k,x:ox,z:oz,y:c.h+1,tx:x,tz:z,b:c.b,cold:c.cold,id:PROPS.list.length,cool:0};PROPS.list.push(p);const key=Math.floor(ox/PROPS.G)*100003+Math.floor(oz/PROPS.G);(PROPS.grid.get(key)||PROPS.grid.set(key,[]).get(key)).push(p)}}
  /* berry bushes: little thickets a few steps off the trails wherever bears live — blueberries in the taiga, raspberries and
     brambles in the woods and meadows, bright fruit in the jungle */const rb=mkRng(FIXSEED+9133);
- for(const T of ATRAILS){const P=T.pts;let acc=rb()*120;for(let i=0;i+1<P.length;i++){const[ax,az]=P[i],[bx,bz]=P[i+1],L=Math.hypot(bx-ax,bz-az);if(L<1)continue;acc+=L;if(acc<130)continue;acc=0;
+ for(const T of ATRAILS){if(T.dead)continue;const P=T.pts;let acc=rb()*120;for(let i=0;i+1<P.length;i++){const[ax,az]=P[i],[bx,bz]=P[i+1],L=Math.hypot(bx-ax,bz-az);if(L<1)continue;acc+=L;if(acc<130)continue;acc=0;
    const t=rb(),x=ax+(bx-ax)*t,z=az+(bz-az)*t,ux=(bx-ax)/L,uz=(bz-az)/L,sd=rb()<.5?-1:1,off=4+rb()*4,ox=x-uz*sd*off,oz=z+ux*sd*off;const c=col(Math.floor(ox),Math.floor(oz));
    if(c.h<=SEA||!PROPK.berry.bio.includes(c.b)||(c.cold&&c.b!==B_.TG)||(typeof nearTown==='function'&&nearTown(ox,oz,30))||rb()<.25)continue;
    const p={k:'berry',x:ox,z:oz,y:c.h+1,tx:x,tz:z,b:c.b,cold:c.cold,id:PROPS.list.length,cool:0};PROPS.list.push(p);const key=Math.floor(ox/PROPS.G)*100003+Math.floor(oz/PROPS.G);(PROPS.grid.get(key)||PROPS.grid.set(key,[]).get(key)).push(p)}}
  return PROPS.list}
 function propNear(x,z,R){props();const G=PROPS.G,cx=Math.floor(x/G),cz=Math.floor(z/G);let best=null,bd=R;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=PROPS.grid.get((cx+a)*100003+cz+b);if(!L)continue;for(const p of L){const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;best=p}}}return best}
 {const _gc=genChunk;window.genChunk=genChunk=function(cx,cz){const c=_gc(cx,cz);try{props();const x0=cx*CH,z0=cz*CH;for(const p of PROPS.list){if(p.x<x0||p.x>=x0+CH||p.z<z0||p.z>=z0+CH)continue;c.objs=c.objs||[];
-   if(p.k==='rub'){const k=p.b===B_.TG?'pine':'oak';c.objs.push({t:'tree',k,x:p.x,y:p.y,z:p.z,v:p.id*31+7,sc:1.05,rub:1});c.objs.push({t:'prop',k:'rubmark',x:p.x,y:p.y,z:p.z,a:Math.atan2(p.tx-p.x,p.tz-p.z),v:p.id,r:({pine:.225}[k]||.3)*1.05,cold:p.cold})}
+   if(p.k==='rub'){const k=p.b===B_.TG?'pine':'oak';c.objs.push({t:'tree',k,x:p.x,y:p.y,z:p.z,v:p.id*31+7,sc:.85,rub:1,a:Math.atan2(p.tx-p.x,p.tz-p.z),b:p.b,cold:p.cold})}
    else c.objs.push({t:'prop',k:p.k,x:p.x,y:p.y,z:p.z,a:p.id*1.7,v:p.id,cold:p.cold,b:p.b})}}catch(e){console.error(e)}return c}}
 {const _do=drawObj;window.drawObj=drawObj=function(o){if(o.t!=='prop')return _do(o);const rng=mkRng(o.v*313+5);X.reset();X.t(o.x,o.y,o.z);X.r(1,o.a||0);
   if(o.k==='rubmark'){/* a bear's rubbing tree: on the trail side the bark is worn clean off in a tall patch, polished smooth and pale, the
@@ -262,3 +262,30 @@ function unstick(m,ox,oz,dt,now){if(m.flyer||m.fish||!ANIM[m.k]||ANIM[m.k].aq)re
    if(m._stkN>=3){/* this goal isn't working: drop it */m._act=null;m._eat=null;if(g){g.wp=null;g.tr=null;if(m===g.mem.find(q=>q.alive)&&g.beh==='drink'&&g.dpath&&g.dpi<g.dpath.length-1){g.dpi++}}}
    if(m._stkN>=6){/* truly hemmed in: hop to the nearest clear ground */for(let r=1.2;r<6;r+=.8){let done=false;for(let k=0;k<10&&!done;k++){const a=Math.random()*Math.PI*2,x=m.x+Math.sin(a)*r,z=m.z+Math.cos(a)*r;if(freeAt(m,x,z,h0)||freeAt(m,x,z,h0+3)||freeAt(m,x,z,h0-3)){m.x=x;m.z=z;try{m.y=Math.max(SEA,col(Math.floor(x),Math.floor(z)).h)+1}catch(e){}done=true}}if(done)break}m._stkN=0}}
   m._sw={x:m.x,z:m.z,t:now}}}
+
+/* ---------- the bears' rubbing tree, drawn whole ----------
+   One old tree, its trunk built face by face so the rubbed patch is part of the bark itself: on the trail side, from knee
+   to shoulder height of a standing bear, the bark is worn away to smooth, pale, polished wood that darkens and frays at
+   its edges; above it, claw scores; at the foot, flared roots and trampled bare ground. The crown suits where it grows. */
+{const _do=drawObj;window.drawObj=drawObj=function(o){if(o.t!=='tree'||!o.rub)return _do(o);const rng=mkRng(o.v*13+5);X.reset();X.t(o.x,o.y,o.z);X.r(1,o.a||0);
+  const pine=o.k==='pine',N=14,H=pine?5.2:3.6+rng()*.6,R0=.44,R1=pine?.2:.3,lean=(rng()-.5)*.12;
+  const bark=[cc(pine?'#4a3626':'#4e3b2a'),cc(pine?'#3e2e20':'#433324'),cc(pine?'#56402c':'#5a4532')],pol=cc('#cdb38c'),pol2=cc('#b89a72'),fray=cc('#7a5c3e');
+  const rAt=y=>R0+(R1-R0)*Math.min(1,y/H)+(y<.5?(.5-y)*.35:0),off=y=>lean*y*y/H;
+  const lo=.32+rng()*.08,hi=1.75+rng()*.15,W=.95;/* the rubbed band: heights and how far round the trunk it goes */
+  const ys=[0,.2,.45,.75,1.05,1.35,1.65,1.95,2.3,2.7,3.1,3.6,4.2,4.8,5.2].filter(y=>y<=H);if(ys[ys.length-1]<H)ys.push(H);
+  for(let k=0;k+1<ys.length;k++){const y0=ys[k],y1=ys[k+1];for(let i=0;i<N;i++){const a0=i/N*TAU,a1=(i+1)/N*TAU,am=(a0+a1)/2;let d=Math.abs(((am+Math.PI*3)%(Math.PI*2))-Math.PI);/* 0 = facing the trail (+z) */
+    const wob=h=>.012*Math.sin(h*9+i*2.1);const p=(a,y)=>{const r=rAt(y)+wob(y)*(1-Math.min(1,Math.abs(y-(lo+hi)/2)));return[Math.sin(a)*r+off(y),y,Math.cos(a)*r]};
+    const ym=(y0+y1)/2,inBand=ym>lo&&ym<hi&&d<W,edge=inBand&&(d>W-.28||ym<lo+.18||ym>hi-.2);
+    const c=inBand?(edge?fray:(d<.35?pol:pol2)):bark[(i+k*3)%3];
+    /* the worn wood sits a touch below the bark around it */const sink=inBand&&!edge?.97:1;const q=(a,y)=>{const v=p(a,y);return[v[0]*(inBand&&!edge?sink:1)+(inBand&&!edge?off(y)*(1-sink):0),v[1],v[2]*sink]};
+    tri(q(a0,y0),q(a1,y0),q(a1,y1),c);tri(q(a0,y0),q(a1,y1),q(a0,y1),c)}}
+  /* flared roots */for(let i=0;i<6;i++){const a=i/6*TAU+rng()*.4;X.push();X.r(1,a);X.t(0,.12,R0*.8);X.r(0,.9);box(-.09,-.05,0,.09,.12,.55+rng()*.25,bark[i%3]);X.pop()}
+  /* frayed bark curling off the top edge of the patch, and hair caught in it */for(let i=0;i<5;i++){const a=(rng()-.5)*W*1.8,r=rAt(hi)+.03;X.push();X.r(1,a);X.t(0,hi+.02,r);X.r(0,.35+rng()*.3);box(-.03,-.3-rng()*.2,0,.03,0,.015,bark[1]);X.pop()}
+  for(let i=0;i<8;i++){const a=(rng()-.5)*W*1.7,y=lo+.2+rng()*(hi-lo-.4),r=rAt(y)*.98+.01;X.push();X.r(1,a);X.t(0,y,r);box(-.012,-.06,0,.012,.03,.02,cc(rng()<.5?'#3a2a1c':'#6a5034'));X.pop()}
+  /* claw scores above: four parallel grooves raked down */{const a0=(rng()-.5)*.5,y0=hi+.35+rng()*.25;for(let c=0;c<4;c++)for(let k=0;k<6;k++){const a=a0+c*.11+k*.025,y=y0-k*.075,r=rAt(y)+.004;X.push();X.r(1,a);X.t(0,y,r);box(-.014,0,-.012,.014,.085,.008,cc(c%2?'#2c2016':'#d8c4a0'));X.pop()}}
+  /* trampled ground at its foot */blob(0,.02,R0+.7,1,.04,.75,cc(o.cold?'#c8ccd0':'#6a5440'),rng()*1e4,.25);for(let i=0;i<7;i++){X.push();X.r(1,(rng()-.5)*1.6);X.t(0,.05,R0+.25+rng()*.9);X.r(1,rng()*3);box(-.05,0,-.02,.05,.022,.03,i%2?pol2:bark[0]);X.pop()}
+  /* the crown */const top=[off(H),H,0];
+  if(pine){for(let i=0;i<6;i++){const y=H-.4-i*.75,r=.5+i*.32;cyl(top[0],y,0,r,.05,1.1,9,cc(i%2?'#2f4a2c':'#36552f'))}cyl(top[0],H-.2,0,.35,.02,1.2,8,cc('#36552f'))}
+  else{const lf=o.b===B_.JU?[cc('#2e6a2a'),cc('#357a30')]:o.b===B_.AU?[cc('#8a6a2a'),cc('#9a5a2a')]:[cc('#3f6a30'),cc('#4a7a38')];
+   for(let i=0;i<5;i++){const a=i/5*TAU+rng(),L=.9+rng()*.7;tube([[top[0],H-.3,0],[top[0]+Math.sin(a)*L*.6,H+.3,Math.cos(a)*L*.6],[top[0]+Math.sin(a)*L,H+.55+rng()*.4,Math.cos(a)*L]],.09,bark[1],5,rng)}
+   for(let i=0;i<8;i++){const a=rng()*TAU,r=rng()*1.4;blob(top[0]+Math.sin(a)*r,H+.9+rng()*.9,Math.cos(a)*r,1.1+rng()*.5,.75+rng()*.3,1.1+rng()*.5,lf[i%2],rng()*1e4,.3)}}}}
