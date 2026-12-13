@@ -234,7 +234,7 @@ function goalRoute(m,gx,gz){if(!routeBudget())return null;const Gd=routeGrid(m);
   const R=m._gr;if(R){if(now>R.until||!r){m._gr=null}else{let q=R.pts[R.i];while(q&&Math.hypot(q[0]-m.x,q[1]-m.z)<1.8){R.i++;q=R.pts[R.i]}if(q)return[q[0],q[1],Math.max(.6,r[2]||1)];m._gr=null}}
   if(!r)return r;const far=Math.hypot(r[0]-m.x,r[1]-m.z)>2.5;const S=m._gs;
   if(!far){m._gs=null;return r}
-  if(!S||now-S.t>2000){if(S&&Math.hypot(m.x-S.x,m.z-S.z)<1){/* stuck: look further ahead than the next step */const gx=m.x+(r[0]-m.x)*6,gz=m.z+(r[1]-m.z)*6;const G2=goalRoute(m,gx,gz);if(G2){G2.until=now+8000;m._gr=G2;m._gs=null;return r}}m._gs={x:m.x,z:m.z,t:now}}
+  if(!S||now-S.t>2000){if(S&&Math.hypot(m.x-S.x,m.z-S.z)<1){m._grN=(now-(m._grT||0)<20000?(m._grN||0):0)+1;m._grT=now;if(m._grN>=2){/* this goal can't be reached: choose another instead of trying it again */const g_=m.eco&&m.eco.g;if(g_){g_.wp=null;g_.tr=null}m._act=null;m._eat=null;m._grN=0;m._gs=null;m._hc=null;return null}/* stuck: look further ahead than the next step */const gx=m.x+(r[0]-m.x)*6,gz=m.z+(r[1]-m.z)*6;const G2=goalRoute(m,gx,gz);if(G2){G2.until=now+8000;m._gr=G2;m._gs=null;return r}}m._gs={x:m.x,z:m.z,t:now}}
   return r}}
 /* footprints fade away: ordinary tracks after 4 minutes, your contract animal's after 20 */
 setInterval(()=>{if(typeof PRINTS==='undefined')return;const now=Date.now(),sk=typeof SLAY!=='undefined'&&SLAY&&SLAY.k;let n=0;for(let i=0;i<PRINTS.length;i++){const q=PRINTS[i];const age=now-(q[6]||0);if(age<(q[5]===sk?1200000:240000))PRINTS[n++]=q}if(n!==PRINTS.length){PRINTS.length=n;try{printsDirty=1}catch(e){}}},5000);
@@ -488,7 +488,7 @@ function _tnear(m){const r=(typeof mobSize==='function'?mobSize(m):1)*.5+1.2;win
    all the way round a lake when there's a perfectly good spot 40 m away across open ground. Now, if a spot within
    ~55 m can be walked to directly (checked on the walkable-ground map, so no swimming), and that's clearly shorter
    than the trail route, the animal walks straight there. */
-{const _dr=drinkRoute;window.drinkRoute=drinkRoute=function(x,z,R){const r=_dr.apply(this,arguments);
+{const _dr=drinkRoute;window.drinkRoute=drinkRoute=function(x,z,R){const r=trimBehind(_dr.apply(this,arguments),x,z);
   let near=[];try{near=drinkSpots().filter(s=>Math.hypot(s.x-x,s.z-z)<55).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z)).slice(0,4)}catch(e){}if(!near.length)return r;
   let tl=Infinity;if(r&&r.path&&r.path.length){tl=Math.hypot(r.path[0][0]-x,r.path[0][1]-z);for(let i=1;i<r.path.length;i++)tl+=Math.hypot(r.path[i][0]-r.path[i-1][0],r.path[i][1]-r.path[i-1][1]);if(r.s)tl+=Math.hypot(r.s.x-r.path[r.path.length-1][0],r.s.z-r.path[r.path.length-1][1])}
   const Gd=routeGrid({x,z},false),F=routeFlood(Gd,x,z,null),{N,ox,oz}=Gd;
@@ -502,3 +502,25 @@ function _tnear(m){const r=(typeof mobSize==='function'?mobSize(m):1)*.5+1.2;win
 function onFord(x,z){try{if(typeof CARVE==='undefined')return false;const k=Math.floor(x)*65536+Math.floor(z);return(CARVE.fordC&&CARVE.fordC.has(k))||(CARVE.ford&&CARVE.ford.has(k))}catch(e){return false}}
 {const _mf10=mobFrame;window.mobFrame=mobFrame=function(m,dt){_mf10(m,dt);if(!m.alive||m.flyer||m.fish||m.aq||!ANIM[m.k])return;if(!onFord(m.x,m.z))return;if(typeof iceAt==="function"&&iceAt(m.x,m.z))return;
   const y=SEA+.33;m.y=y;m.ry=y;m.vy=0;m.ground=1}}
+
+/* ======================================================================
+   NO DITHERING — the last word on where an animal heads. Once it sets off in a direction it commits to it: a new
+   target that would swing it round by more than ~100° is ignored for 2.5 s (1 s when fleeing or hunting, where a
+   real change of plan matters), and it keeps going where it was going. Small course changes pass straight through.
+   Close-quarters moves (fighting, biting, the last steps to a drinking slot, wading, deliberate side-steps round
+   trees, the stand-off) are left alone.
+   ====================================================================== */
+{const _em14=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em14(m,dt,dp);if(!r||!isWildLand(m))return r;const now=performance.now(),g=m.eco&&m.eco.g;
+  const dx=r[0]-m.x,dz=r[1]-m.z,d=Math.hypot(dx,dz);if(d<1.5||(r[2]===0))return r;
+  if((m._det&&now<m._det.until)||m.foe||m.tgt||inWater(m.x,m.z))return(m._hc=null,r);
+  const mode=g&&g.tw&&now-(m._tw||0)<600?g.tw.mode:'';if(mode==='standoff'||mode==='drinkAt')return(m._hc=null,r);
+  if(g&&g.state==='hunt'&&g.prey&&Math.hypot(g.prey.x-m.x,g.prey.z-m.z)<6)return(m._hc=null,r);
+  const a=Math.atan2(dx,dz),H=m._hc;const urgent=(m.fleeT||0)>now||(g&&(g.state==='hunt'||g.state==='flee'));
+  if(H){const diff=Math.abs(((a-H.a+Math.PI*3)%(Math.PI*2))-Math.PI);
+   if(diff>1.75&&now-H.t<(urgent?1000:2500)&&Math.hypot(H.tx-m.x,H.tz-m.z)>2)return[H.tx,H.tz,r[2]];
+   if(diff>.6){m._hc={a,t:now,tx:r[0],tz:r[1]}}else{H.a=a;H.tx=r[0];H.tz=r[1]}}
+  else m._hc={a,t:now,tx:r[0],tz:r[1]};
+  return r}}
+
+/* a route that starts by doubling back: drop the points behind the animal (it cuts across to the first one ahead) */
+function trimBehind(r,x,z){if(!r||!r.path)return r;const P_=r.path;let k=0;while(k+1<P_.length&&Math.hypot(P_[k+1][0]-x,P_[k+1][1]-z)<=Math.hypot(P_[k+1][0]-P_[k][0],P_[k+1][1]-P_[k][1])+1)k++;if(k)r.path=P_.slice(k);return r}
