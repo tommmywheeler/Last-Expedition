@@ -572,3 +572,24 @@ applyFlatAtlas();
   if(r&&!o.some(q=>/add log/i.test(q.a))){const left=Math.max(0,Math.ceil(r.t)),lt=left>=60?Math.round(left/60)+' min':left+'s';o.unshift({a:'Add Logs',t:`Fire (${lt} left)`,tc:'#ff9040',fn:()=>{const log=typeof pitLogs==='function'?pitLogs():['logs','mature_logs','hardwood_logs'].find(l=>invCount(l));if(!log)return msg('You need logs to add to the fire.');const cap=fireTicks(log)*3;if(r.t>=cap-20)return msg('The fire is burning as high as it can.');invRemove(log,1);r.t=Math.min(cap,r.t+fireTicks(log));r.t0=Math.max(r.t0||0,r.t);snd('fire');P.swing=performance.now();msg('You add a log to the fire.','#333');dirty()}})}}}catch(e){}return o}}
 /* a new shelter is set at the height of the ground under its bedding, so the bed is never buried on a slope */
 {const _sb=startBuild;window.startBuild=startBuild=function(g){try{const T=SHELT[g.tier],M=MATS[T.kind]||MATS[0];const mx=g.x+Math.sin(g.dir)*M[0],mz=g.z+Math.cos(g.dir)*M[0];const gy=terrH(mx,mz);if(!isNaN(gy)&&gy>g.y-.05)g.y=gy+.03}catch(e){}return _sb.apply(this,arguments)}}
+
+/* ======================================================================
+   CAMPFIRES — drawn live instead of as a flat picture: a ring of stones, three crossed logs charred at the ends, a bed of
+   glowing embers that pulses, and five flame tongues (orange outside, yellow inside, a pale tip) that flicker in height,
+   lean and sway out of step with each other. Sparks drift up now and then.
+   ====================================================================== */
+const FC_=h=>{const n=parseInt(h.slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]};
+const FIREC={log:FC_('#3a2414'),logE:FC_('#1c1410'),stone:FC_('#6f6a64'),stone2:FC_('#5a5650'),emb:FC_('#ff5a14'),emb2:FC_('#c8300c'),o:FC_('#ff7418'),y:FC_('#ffc93a'),t:FC_('#fff0a8')};
+let FIRE_LAST=0;
+{const _de=drawEntities;window.drawEntities=drawEntities=function(){const r=_de.apply(this,arguments);try{if(typeof CAM==='undefined')return r;const now=performance.now(),t=now/1000,dt=Math.min(.1,(now-(FIRE_LAST||now))/1000);FIRE_LAST=now;
+  const pcx=Math.floor(CAM.x/CH),pcz=Math.floor(CAM.z/CH);
+  for(let dz=-4;dz<=4;dz++)for(let dx=-4;dx<=4;dx++){const c=CHUNKS.get(ck(pcx+dx,pcz+dz));if(!c||!c.lights)continue;for(const L of c.lights){if(L[3]!==FIRE)continue;const fx=L[0],fy=L[1]-.5,fz=L[2];const d=Math.hypot(fx-CAM.x,fz-CAM.z);if(d>60)continue;if(getB(Math.floor(fx),Math.floor(fy),Math.floor(fz))!==FIRE)continue;
+   const sd=(Math.floor(fx)*73+Math.floor(fz)*37)%100/16;
+   X.reset();X.t(fx,fy,fz);
+   /* stones */for(let i=0;i<7;i++){const a=i/7*Math.PI*2+sd;X.push();X.t(Math.cos(a)*.46,0,Math.sin(a)*.46);X.r(1,a*1.7);box(-.09,0,-.07,.09,.1+(i%3)*.02,.07,i%2?FIREC.stone:FIREC.stone2);X.pop()}
+   /* logs */for(let i=0;i<3;i++){X.push();X.r(1,i*2.094+sd);X.t(0,.06+i*.035,0);box(-.36,-.05,-.055,.36,.05,.055,FIREC.log);box(-.4,-.05,-.055,-.32,.05,.055,FIREC.logE);box(.32,-.05,-.055,.4,.05,.055,FIREC.logE);X.pop()}
+   /* embers */{const k=.75+.25*Math.sin(t*3.1+sd)*Math.sin(t*1.7);const e=FIREC.emb.map((v,i)=>v*k+FIREC.emb2[i]*(1-k));box(-.2,.02,-.2,.2,.07,.2,e,1)}
+   /* flames */for(let i=0;i<5;i++){const a=i/5*Math.PI*2+sd,rr=i===0?0:.11;const fl=.8+.22*Math.sin(t*8.3+i*2.1+sd)+.1*Math.sin(t*17.3+i*1.3);const h=(i===0?.72:.5)*fl,w=(i===0?.13:.1)*(1.05-.1*fl);
+    X.push();X.t(Math.cos(a)*rr,.07,Math.sin(a)*rr);X.r(1,t*.6+i);X.r(0,.13*Math.sin(t*3.3+i*1.9));X.r(2,.1*Math.sin(t*2.7+i));
+    box(-w,0,-w,w,h*.5,w,FIREC.o,1);box(-w*.66,h*.35,-w*.66,w*.66,h*.82,w*.66,FIREC.y,1);box(-w*.3,h*.75,-w*.3,w*.3,h,w*.3,FIREC.t,1);X.pop()}
+   /* sparks */if(d<30&&typeof part==='function'&&Math.random()<dt*2.5)part(fx+(Math.random()-.5)*.3,fy+.5,fz+(Math.random()-.5)*.3,(Math.random()-.5)*.01,.018+Math.random()*.012,(Math.random()-.5)*.01,Math.random()<.5?'#ffb040':'#ff7020',60+Math.random()*50,.026,1,-.0002)}}}catch(e){}return r}}
