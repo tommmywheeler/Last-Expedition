@@ -52,7 +52,7 @@ function tier(x,y,z,r,h,n,col,rng,snow){const ax=(rng()-.5)*r*.18,az=(rng()-.5)*
  /* underside goes clearly DOWN to the trunk (it used to rise to nearly the same slope as the lowest band of needles, and the two flickered) */const und=[x,y-h*.08,z];
  const mids=[];for(let i=0;i<n;i++){const b0=rim[i],b1=rim[(i+1)%n],mid=[(b0[0]+b1[0])/2*.86+x*.14,y+h*.18,(b0[2]+b1[2])/2*.86+z*.14];mids.push(mid);/* each facet has a slight fold, so it isn't a perfect flat cone */tri(b0,apex,mid,col,0,((i*5)%3-1)*.07);tri(mid,apex,b1,col,0,((i*3)%3-1)*.07);tri(b0,mid,b1,lit(col,.9));tri(b1,und,b0,lit(col,.62))}
  if(snow){/* snow lies ON each folded facet (two pieces per facet, following the fold), lifted a little off the needles along the facet, covering the top half */
-  const S=.55,up=.09,snowC=[.92,.95,1];const lift=(p,q,rr)=>{/* push point p out along the facet's normal (approx: away from the trunk axis and up) */const dx=p[0]-x,dz=p[2]-z,l=Math.hypot(dx,dz)||1;return[p[0]+dx/l*up*.6,p[1]+up,p[2]+dz/l*up*.6]};
+  /* only the top tier gets snow now: a clean cap on the tip */const S=.6,up=.12,snowC=[.92,.95,1];const lift=(p,q,rr)=>{/* push point p out along the facet's normal (approx: away from the trunk axis and up) */const dx=p[0]-x,dz=p[2]-z,l=Math.hypot(dx,dz)||1;return[p[0]+dx/l*up*.6,p[1]+up,p[2]+dz/l*up*.6]};
   const ap=[apex[0],apex[1]+up,apex[2]];for(let i=0;i<n;i++){const b0=rim[i],b1=rim[(i+1)%n],m=mids[i];const at=(q)=>lift([apex[0]+(q[0]-apex[0])*S,apex[1]+(q[1]-apex[1])*S,apex[2]+(q[2]-apex[2])*S]);
    const p0=at(b0),pm=at(m),p1=at(b1);tri(p0,ap,pm,snowC);tri(pm,ap,p1,snowC)}}}
 /* square-section frustum between two points in the x-y plane */
@@ -305,7 +305,7 @@ function drawObj(o){const rng=mkRng(Math.round(o.x*131+o.z*977));X.reset();X.t(o
    for(let i=0;i<20;i++){const a=i/20*TAU+rng()*.25,r=1.2+rng()*.45,l=1.3+rng()*1.4;const p0=[top[0]+Math.cos(a)*r,top[1]+.35,top[2]+Math.sin(a)*r];const Q=[p0,[p0[0]+Math.cos(a)*.25,p0[1]-l*.45,p0[2]+Math.sin(a)*.25],[p0[0]+Math.cos(a)*.3,p0[1]-l,p0[2]+Math.sin(a)*.3]];tube(Q,[.07,.05,.02],C2(c[1+i%3]),3,rng,.1,false)}}
   else if(k==='maple'){/* upright trunk, rising boughs, a rounded crown in a few warm clumps */const T=trunk(2.5,.22,.13,tr,rng,5,.1,3);const top=T[T.length-1];for(let b=0;b<3;b++){const a=b/3*TAU+rng()*.6,Q=limbPts([top[0],top[1]-.4,top[2]],1.1+rng()*.3,a,.5,-.3,3,rng);tube(Q,taper(Q.length,.09,.04),tr,5,rng);const e=Q[Q.length-1];blob(e[0],e[1]+.35,e[2],.95,.85,.95,C2(c[1+b%3]),rng()*1e4,.3)}
    blob(top[0],top[1]+.75,top[2],1.3,1.1,1.3,C2(c[1]),rng()*1e4,.3);blob(top[0],top[1]+1.45,top[2],.8,.6,.8,C2(c[2]),rng()*1e4,.3)}
-  else if(k==='yew'){/* dark, dense, many-tiered; short stout trunk */const T=trunk(1.4,.27,.2,tr,rng,3,.06,4,6);const tp=T[T.length-1];const L=[[.9,1.95,2.1],[1.95,1.6,1.9],[2.9,1.25,1.7],[3.8,.85,1.45],[4.6,.5,1.1]];L.forEach(([y,r,h],i)=>tier(tp[0]*(y/4.6),y,tp[2]*(y/4.6),r*(.92+rng()*.16),h,8,C2(c[1+i%3]),rng,o.snow))}
+  else if(k==='yew'){/* dark, dense, many-tiered; short stout trunk */const T=trunk(1.4,.27,.2,tr,rng,3,.06,4,6);const tp=T[T.length-1];const L=[[.9,1.95,2.1],[1.95,1.6,1.9],[2.9,1.25,1.7],[3.8,.85,1.45],[4.6,.5,1.1]];L.forEach(([y,r,h],i)=>tier(tp[0]*(y/4.6),y,tp[2]*(y/4.6),r*(.92+rng()*.16),h,8,C2(c[1+i%3]),rng,o.snow&&i===L.length-1))}
   else if(k==='magic'){cyl(0,0,0,.18,.12,1.6,6,tr,.12);cyl(.19,1.55,0,.12,.09,1.6,6,tr,-.15);blob(0,3.4,0,1.2,1,1.2,C2(c[1]),rng()*1e4);blob(.6,3.8,.3,.7,.6,.7,C2(c[2]),rng()*1e4);blob(-.5,3.6,-.3,.7,.6,.7,C2(c[3]),rng()*1e4);for(let i=0;i<7;i++){const a=rng()*TAU,r=.9+rng()*.5;blob(Math.cos(a)*r,3+rng()*1.3,Math.sin(a)*r,.09,.16,.09,[.8,1,1],rng()*1e4,.2,1)}}
   else if(k==='jungle'){/* rainforest giant: wedge buttresses, a tall sinuous trunk, a few big limbs breaking out high up into broad flat-topped
      leaf masses at different heights; ferny epiphytes on the trunk and lianas hanging in loops */const big=rng()<.65,H=big?6.4+rng()*1.6:4.2+rng()*1.2;const trD=lit(tr,.82),trL=lit(tr,1.1);
@@ -336,7 +336,7 @@ function drawObj(o){const rng=mkRng(Math.round(o.x*131+o.z*977));X.reset();X.t(o
     blob(top[0]*.5,cy+.08,top[2]*.5,1.3,.18,1.25,C2(c[2]),rng()*1e4,.3)}}
   else if(k==='pine'){/* tall northern spruce: a slightly crooked trunk with ragged, drooping tiers that thin out towards the top. With a lookout built in it, the crown above the deck is cut away so you can see out */const PL=o.plat?5.15:99;const T=trunk(o.plat?PL+.35:6.5,.25,.08,tr,rng,7,.05,4,6);
    const L=[[1.3,1.75,1.5],[2.15,1.55,1.45],[2.95,1.35,1.35],[3.7,1.12,1.25],[4.4,.92,1.15],[5.05,.7,1.05],[5.65,.48,.95],[6.15,.28,.8]].filter(([y,r,h])=>y+h<=PL-.05);
-   L.forEach(([y,r,h],i)=>{const f=y/6.5,q=T[Math.min(T.length-1,Math.round(f*(T.length-2))+1)];tier(q[0],y+(rng()-.5)*.12,q[2],r*(.9+rng()*.2),h,8,C2(c[1+i%3]),rng,o.snow)})}
+   L.forEach(([y,r,h],i)=>{const f=y/6.5,q=T[Math.min(T.length-1,Math.round(f*(T.length-2))+1)];tier(q[0],y+(rng()-.5)*.12,q[2],r*(.9+rng()*.2),h,8,C2(c[1+i%3]),rng,o.snow&&i===L.length-1)})}
   else if(k==='dead'){/* bare, twisted snag */const T=trunk(2.6,.2,.07,tr,rng,5,.25,3,5);for(let i=0;i<4;i++){const q=T[2+Math.min(3,i)];const Q=limbPts(q,.9+rng()*.5,i*1.7+rng(),.9+rng()*.4,-.25+rng()*.4,3,rng,.3);tube(Q,taper(Q.length,.07,.02),tr,4,rng)}}
 
   return}
