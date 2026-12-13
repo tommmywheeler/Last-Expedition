@@ -24,7 +24,7 @@ function pwInit(){if(PW.ready)return;if(typeof loadVeins==='function')loadVeins(
    shipped in js/paths_bake.js. In play, the land beside a trail is just stamped from those numbers as it's made: no
    searching, no flood fills, no stutter. (If the world ever changes, the bake no longer matches and it's all worked out live.)
    ====================================================================== */
-const PB_VER='pb9';
+const PB_VER='pb11';
 function pbSig(){try{return(typeof planSig==='function'?planSig():'')+'|'+PB_VER+'|'+ATRAILS.length}catch(e){return null}}
 const b64e=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)};
 const b64d=str=>{const s=atob(str),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
@@ -37,7 +37,9 @@ window.pwBake=function(){pwInit();/* work out everything, everywhere */let guard
  finalPrune();
  for(let q=0;q<ATRAILS.length;q++)processTrail(ATRAILS[q]);
  throughBranches();
+ detourBodies();
  for(let q=0;q<ATRAILS.length;q++){const T=ATRAILS[q];if(!T._graded){for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}}
+ /* last: no main trail through a pond or spring (no new ponds from here on) */PW.noPonds=1;for(let k=0;k<3;k++){if(!detourBodies())break;for(let q=0;q<ATRAILS.length;q++){const T=ATRAILS[q];if(!T._graded){for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}}}PW.noPonds=0;
  const r2=v=>Math.round(v*100)/100,rp=a=>a.map(q=>[r2(q[0]),r2(q[1])]);const T0=PW.n0;
  const trails=ATRAILS.map((T,i)=>{const o={};if(T.dead)return{dead:1};if(i>=T0||T._pmod){o.pts=rp(T.pts);o.kind=T.kind;if(T.branch)o.branch=1;o.par=T._par??null}if(T._dq)o.dq=[rleEnc(T._dq),T._dq.length];return o});
  const spots=(DRINK.list||[]).map(s=>({x:r2(s.x),z:r2(s.z),wx:r2(s.wx),wz:r2(s.wz),nx:r2(s.nx||0),nz:r2(s.nz||0),slots:rp(s.slots||[]),cap:s.cap,T:s.T?s.T.id:-1,j:s.j,sp:s.spring?s.spring.id:-1}));
@@ -110,7 +112,7 @@ function rerouteTrail(T,S,runs,noPath){/* map sample runs back to point indices 
  for(const c of CHUNKS.values())c.tdecV=0;return true}
 function gradeSeg(T,i){const key=T.id*100000+i;if(PW.segDone.has(key))return;PW.segDone.add(key);if(PW.baked){stampSeg(T,i);return}gradeTrail(T);if(!T.pts[i+1])return;const P_=T.pts;const[ax,az]=P_[i],[bx,bz]=P_[i+1];const L=Math.hypot(bx-ax,bz-az);if(L<.5)return;const ux=(bx-ax)/L,uz=(bz-az)/L;
  /* a pond beside the trail? only on low, level ground with no water about already */
- const r1=PW.baked?1:h3(T.id*13+i,811,3);if(r1<.3){const side=h3(T.id*13+i,812,3)<.5?-1:1,off=15+h3(T.id*13+i,813,3)*9,t=L*(.3+.4*h3(T.id*13+i,814,3));const cx=ax+ux*t-uz*side*off,cz=az+uz*t+ux*side*off,R=4.2+h3(T.id*13+i,815,3)*3.2;
+ const r1=PW.baked||PW.noPonds?1:h3(T.id*13+i,811,3);if(r1<.3){const side=h3(T.id*13+i,812,3)<.5?-1:1,off=15+h3(T.id*13+i,813,3)*9,t=L*(.3+.4*h3(T.id*13+i,814,3));const cx=ax+ux*t-uz*side*off,cz=az+uz*t+ux*side*off,R=4.2+h3(T.id*13+i,815,3)*3.2;
   let ok=true,lo=1e9,hi=-1e9;for(let a=0;a<12&&ok;a++)for(const r of[0,R*.6,R+3,R+7]){const c=baseCol(Math.floor(cx+Math.cos(a*.5236)*r),Math.floor(cz+Math.sin(a*.5236)*r));if(c.h<SEA||c.ford||c.h>SEA+3){ok=false;break}lo=Math.min(lo,c.h);hi=Math.max(hi,c.h)}
   if(ok&&hi-lo<=2&&!(typeof nearTown==='function'&&nearTown(cx,cz,45))){for(let a=0;a<8&&ok;a++)for(const r of[16,28]){const c=baseCol(Math.floor(cx+Math.cos(a*.785)*r),Math.floor(cz+Math.sin(a*.785)*r));if(c.h<SEA){ok=false;break}}
    if(ok&&!PW.pondList.some(p=>Math.hypot(p.x-cx,p.z-cz)<60)){const p={x:cx,z:cz,R,seed:r1*100};PW.pondList.push(p);if(typeof pwRegen==='function')setTimeout(()=>pwRegen(cx-R-6,cz-R-6,cx+R+6,cz+R+6),0);for(let gx=Math.floor((cx-R-6)/32);gx<=Math.floor((cx+R+6)/32);gx++)for(let gz=Math.floor((cz-R-6)/32);gz<=Math.floor((cz+R+6)/32);gz++){const k=gx*100003+gz;let L_=PW.ponds.get(k);if(!L_)PW.ponds.set(k,L_=[]);L_.push(p)}PW.modc.clear()}}}}
@@ -345,3 +347,16 @@ function throughBranches(){let n=0;const H=(x,z)=>baseCol(Math.floor(x),Math.flo
   let L=0;for(let i=1;i<path.length;i++)L+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);if(L>best.d*2.5+40)continue;
   unindexTrail(T);T.pts=T.pts.concat(path.slice(1),[[best.x,best.z]]);T.branch=0;T._pmod=1;T._graded=0;T._dq=null;T.cum=null;T._rr=T._wr=9;indexTrailGrid(T);best.U.links=null;n++}
  for(const U of ATRAILS)U.links=null;console.log('through-branches',n);return n}
+
+/* A main trail must never run straight through a pond or a spring (they're raised water, not river, so they get no
+   stepping stones). Where one does, the trail is bent round the water's edge, a couple of metres back from it. */
+function detourBodies(){const bodies=[];for(const p of(PW.pondList||[]))bodies.push([p.x,p.z,p.R]);for(const p of(typeof SPRL!=='undefined'?SPRL:[]))bodies.push([p.x,p.z,p.R]);let n=0;
+ for(const T of ATRAILS){if(T.dead||T.branch||T.kind==='road'||T.kind==='route')continue;let changed=false;
+  for(let i=0;i+1<T.pts.length;i++){const[ax,az]=T.pts[i],[bx,bz]=T.pts[i+1];const ex=bx-ax,ez=bz-az,l2=ex*ex+ez*ez||1;
+   for(const[cx,cz,R]of bodies){let t=((cx-ax)*ex+(cz-az)*ez)/l2;t=t<0?0:t>1?1:t;const px=ax+ex*t,pz=az+ez*t,d=Math.hypot(px-cx,pz-cz),RR=R+2.5;if(d>=R+1.2)continue;
+    let nx=px-cx,nz=pz-cz,nl=Math.hypot(nx,nz);if(nl<.3){nx=-ez;nz=ex;nl=Math.hypot(nx,nz)}nx/=nl;nz/=nl;const L=Math.sqrt(l2),ux=ex/L,uz=ez/L;
+    /* three points round the outside of the water: before, beside, after */const add=[[cx+(nx*.8-ux*.6)*RR,cz+(nz*.8-uz*.6)*RR],[cx+nx*RR,cz+nz*RR],[cx+(nx*.8+ux*.6)*RR,cz+(nz*.8+uz*.6)*RR]];
+    unindexTrail(T);T.pts.splice(i+1,0,...add);T._pmod=1;changed=true;n++;
+    try{for(const s_ of(DRINK.list||[]))if(s_.T===T&&s_.j>i)s_.j+=3}catch(e){}indexTrailGrid(T);i+=3;break}if(T.pts.length>4000)break}
+  if(changed){T._graded=0;T._dq=null;T.cum=null;T._rr=T._wr=9;T.links=null;try{for(let i=0;i<T.pts.length+8;i++)PW.segDone.delete(T.id*100000+i)}catch(e){}}}
+ for(const U of ATRAILS)U.links=null;console.log('detour-bodies',n);return n}

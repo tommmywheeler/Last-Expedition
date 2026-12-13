@@ -495,3 +495,10 @@ function _tnear(m){const r=(typeof mobSize==='function'?mobSize(m):1)*.5+1.2;win
   for(const s of near){let bk=-1,bd=1e9;const ci=Math.round((s.x-ox)/RG),cj=Math.round((s.z-oz)/RG);for(let dj=-2;dj<=2;dj++)for(let di=-2;di<=2;di++){const i=ci+di,j=cj+dj;if(i<0||j<0||i>=N||j>=N)continue;const k=j*N+i;if(F.from[k]===-2)continue;const d=Math.hypot(ox+i*RG-s.x,oz+j*RG-s.z);if(d<bd){bd=d;bk=k}}
    if(bk<0||bd>4)continue;const L=F.dist[bk]+bd;if(L*1.4+25<tl){const pts=routePts(Gd,F,bk);return{...(r||{}),path:pts.length?pts:[[x,z]],s}}}
   return r}}
+
+/* STEADY ON THE STEPPING STONES — on an animal crossing the stones are solid blocks for you, but animals ignore those
+   blocks (so they don't snag on tree remains), which left them dropping onto the riverbed and popping back up stone
+   by stone. Now an animal on a crossing simply walks level along the tops of the stones. */
+function onFord(x,z){try{if(typeof CARVE==='undefined')return false;const k=Math.floor(x)*65536+Math.floor(z);return(CARVE.fordC&&CARVE.fordC.has(k))||(CARVE.ford&&CARVE.ford.has(k))}catch(e){return false}}
+{const _mf10=mobFrame;window.mobFrame=mobFrame=function(m,dt){_mf10(m,dt);if(!m.alive||m.flyer||m.fish||m.aq||!ANIM[m.k])return;if(!onFord(m.x,m.z))return;if(typeof iceAt==="function"&&iceAt(m.x,m.z))return;
+  const y=SEA+.33;m.y=y;m.ry=y;m.vy=0;m.ground=1}}
