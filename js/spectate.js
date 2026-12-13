@@ -108,8 +108,8 @@ function devProj(x,y,z,W,H){const V=VP;const w=V[3]*x+V[7]*y+V[11]*z+V[15];if(w<
  for(const it of DEVM.list){const d=Math.hypot(it.x-cx,it.z-cz);if(d>R)continue;const y=it.y!=null?it.y:devY(it.o,it.x,it.z);mark(it.k,it.x,y,it.z,it.lab,d)}
  for(const m of MOBS){if(!m.alive)continue;const d=Math.hypot(m.x-cx,m.z-cz);if(d>(m.fish?18:120))continue;let h=1.5;try{h=mobH(m)}catch(e){}const pr=devProj(m.x,(m.y||0)+h+.6,m.z,W,H);if(!pr)continue;
   const dg=specDoing(m),sk=m.cub?(m.grow||.5):(m.szK||m.grow||1),ln=typeof trophyLen==='function'?trophyLen(m.k,sk):null;
-  const t=specName(m)+(m.mama?' (mother)':m.cub?' (cub)':'')+'  '+sk.toFixed(2)+'×'+(ln?' '+ln.toFixed(2)+' m':'')+(m.d&&m.d.lvl?'  lv '+m.d.lvl:'')+'  > '+dg;
-  const b=tag(t,pr[0],pr[1],'#ffffff');
+  const t=specName(m)+(m.mama?' (mother)':m.cub?' (cub)':'')+(ln?'  '+ln.toFixed(2)+' m':'')+(m.d&&m.d.lvl?'  lv '+m.d.lvl:'')+'  ',act=dg,acol=m.tgt?'#ff6a6a':(m.fleeT||0)>now?'#ffd25a':DEVS.find(e=>dg.startsWith(e[0]))?.[1]||'#7dff9a';
+  /* name, length and level in white; what it's doing in its activity colour */const w1=x.measureText(t).width,w2=x.measureText(act).width,b=tag(t+act,pr[0],pr[1],'#ffffff');x.fillStyle=acol;x.fillText(act,b.lx+w1,b.ly+b.h/2+.5);
   if(m.thirst!=null&&d<60){const w=Math.min(60,(b.w-6)/2),yy=b.ly+b.h+2;for(const[v,cl,o]of[[m.thirst,'#3aa0ff',b.lx+2],[m.hunger,'#e0a040',b.lx+b.w-2-w]]){x.fillStyle='rgba(0,0,0,.7)';x.fillRect(o,yy,w,3);x.fillStyle=v<35?'#ff5050':cl;x.fillRect(o,yy,w*v/100,3)}}}
  /* faint scanlines and a corner tag */x.globalAlpha=.035;x.fillStyle='#7dff9a';for(let y=0;y<H;y+=3)x.fillRect(0,y,W,1);x.globalAlpha=1;
  const blink=Math.floor(now/500)%2?'_':' ';x.lineWidth=3;x.strokeStyle='rgba(0,0,0,.85)';x.strokeText('> dev mode [H]'+blink,12,38.5);x.fillStyle='#7dff9a';x.fillText('> dev mode [H]'+blink,12,38.5)})();
