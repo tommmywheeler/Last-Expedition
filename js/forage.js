@@ -552,11 +552,18 @@ window.FLEE_SIMPLE=true;
 
 /* FLAT COLOURS (test look): turns off the fine speckle the colour shader adds to every surface — ground, snow, trees,
    rocks, animals — leaving plain flat-shaded colours. /flat flips it instantly; Settings has the same switch. */
-window.FLATK=(()=>{try{return localStorage.getItem('eb_flat')==='1'?0:1}catch(e){return 1}})();
+/* flat is now the default look; '0' in storage means the player switched the texture back on */window.FLATK=(()=>{try{return localStorage.getItem('eb_flat')==='0'?1:0}catch(e){return 0}})();
+/* block textures (snow blocks, leaves, logs, stone, planks…) get the same treatment: every 16-px tile of the texture sheet is
+   filled with its own average colour (cut-out shapes such as leaves keep their outline) */
+const FLATATL=(()=>{try{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.drawImage(ATL,0,0);const d=x.getImageData(0,0,256,256),D=d.data;
+  for(let ty=0;ty<16;ty++)for(let tx=0;tx<16;tx++){let r=0,g=0,b=0,n=0;for(let y=0;y<16;y++)for(let xx=0;xx<16;xx++){const i=((ty*16+y)*256+tx*16+xx)*4;if(D[i+3]<128)continue;r+=D[i];g+=D[i+1];b+=D[i+2];n++}if(!n)continue;r/=n;g/=n;b/=n;
+   for(let y=0;y<16;y++)for(let xx=0;xx<16;xx++){const i=((ty*16+y)*256+tx*16+xx)*4;if(D[i+3]<128)continue;D[i]=r;D[i+1]=g;D[i+2]=b}}x.putImageData(d,0,0);return c}catch(e){return null}})();
+function applyFlatAtlas(){try{if(!FLATATL||typeof ATEX==='undefined')return;gl.bindTexture(gl.TEXTURE_2D,ATEX);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,FLATK?ATL:FLATATL)}catch(e){}}
+applyFlatAtlas();
 {const _sc=setCommon;window.setCommon=setCommon=function(p,l){_sc(p,l);if(p&&p.u&&p.u.uTexK)gl.uniform1f(p.u.uTexK,window.FLATK)}}
-{const _rc=runCommand;window.runCommand=runCommand=function(t){if((t||'').trim().toLowerCase()==='/flat'){FLATK=FLATK?0:1;try{localStorage.setItem('eb_flat',FLATK?'0':'1')}catch(e){}try{msg(FLATK?'Textured colours (the speckle is back).':'Flat colours — no speckle texture. Type /flat again to switch back.','#333')}catch(e){}return}return _rc.apply(this,arguments)}}
+{const _rc=runCommand;window.runCommand=runCommand=function(t){if((t||'').trim().toLowerCase()==='/flat'){FLATK=FLATK?0:1;applyFlatAtlas();try{localStorage.setItem('eb_flat',FLATK?'0':'1')}catch(e){}try{msg(FLATK?'Textured colours (the speckle is back).':'Flat colours — no speckle texture. Type /flat again to switch back.','#333')}catch(e){}return}return _rc.apply(this,arguments)}}
 {const _pt=pauseTab;window.pauseTab=pauseTab=function(t){_pt(t);if(t!=='settings')return;try{const host=document.querySelector('#pausew .pbody');if(!host||host.querySelector('#flatRow'))return;const d=document.createElement('div');d.id='flatRow';d.style.cssText='margin:10px 0;display:flex;gap:10px;align-items:center;cursor:pointer';
-  d.innerHTML=`<input type="checkbox" ${FLATK?'':'checked'} style="width:18px;height:18px;cursor:pointer"><span>Flat colours (no speckle texture) — try it with /flat</span>`;const cb=d.querySelector('input');d.onclick=e=>{if(e.target!==cb)cb.checked=!cb.checked;FLATK=cb.checked?0:1;try{localStorage.setItem('eb_flat',cb.checked?'1':'0')}catch(x){}};
+  d.innerHTML=`<input type="checkbox" ${FLATK?'':'checked'} style="width:18px;height:18px;cursor:pointer"><span>Flat colours (no speckle texture) — try it with /flat</span>`;const cb=d.querySelector('input');d.onclick=e=>{if(e.target!==cb)cb.checked=!cb.checked;FLATK=cb.checked?0:1;applyFlatAtlas();try{localStorage.setItem('eb_flat',cb.checked?'1':'0')}catch(x){}};
   const ref=host.querySelector('#aaRow')||host.querySelector('h3.ph');if(ref)host.insertBefore(d,ref);else host.appendChild(d)}catch(e){}}}
 
 /* FIRES: hovering the flames themselves now offers "Add logs" (it used to only offer Cook there — Add logs was on the
