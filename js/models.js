@@ -186,6 +186,17 @@ function lpLegQ(m,x,z,h,sx,sz2,d,K,R,cols,ki,ai,sd){X.push();X.t(x,h,z);legR(m,s
 function lpEye6(s,x,y,z,yaw,sc,col){X.push();X.t(s*x,y,z);X.r(1,s*yaw);X.s(sc,sc,sc);const Q=(w,h,c,dz,ox=0,oy=0)=>{X.push();X.t(ox,oy,0);eyeH(w*1.414,c,dz,4,h*1.414,Math.PI/4);X.pop()};Q(.36,.33,col||[.06,.045,.04],.03);Q(.1,.1,[.86,.84,.8],.05,-s*.13,.12);X.pop()}
 /* a pointed ear: base ring → tip */
 function lpEar(base,rx,rz,tip,col,n=4){lpLoft([lpRY(base,rx,rz,n,.785),lpRY([base[0]+(tip[0]-base[0])*.55,base[1]+(tip[1]-base[1])*.55,base[2]+(tip[2]-base[2])*.55],rx*.7,rz*.75,n,.785)],col,true,tip)}
+/* the bear's face, as a recipe every animal follows: a big rounded skull; a short blunt muzzle in a contrasting colour;
+   a dark nose block on the end; square eyes on the front of the face where muzzle meets skull; two-tone ears */
+function lpFace(o){const s0=o.sc||1;if(window._HPon){const m=XF,pz=-(o.len||4.2)*.6*s0;window._HP=[m[9]+m[6]*pz,m[10]+m[7]*pz,m[11]+m[8]*pz]}X.push();X.s(s0,s0,s0);const w=o.w,h=o.h,L=o.len||4.2,mw=o.mw||w*.55,mh=o.mh||h*.5,ml=o.ml||2.2,my=o.my??-h*.25,sd=o.sd||400;
+ lpLoft([lpJ([0,0,1],w*.85,h*.95,9,sd),lpJ([0,h*.15,-L*.25],w,h,9,sd+1),lpJ([0,h*.2,-L*.65],w*1.02,h*.97,9,sd+2),lpJ([0,h*.1,-L],w*.82,h*.8,9,sd+3)],o.col,false,[0,h*.08,-L-.45],o.bel);
+ const z0=-L+.3;lpLoft([lpJ([0,my,z0],mw,mh,8,sd+4),lpJ([0,my-mh*.15,z0-ml*.7],mw*.86,mh*.85,8,sd+5),lpJ([0,my-mh*.25,z0-ml],mw*.66,mh*.66,8,sd+6)],o.mz,false,[0,my-mh*.2,z0-ml-.3],o.mzb||o.mz);
+ const nz=z0-ml-.05,ny=my+mh*.2;lpLoft([lpJ([0,ny,nz+.3],mw*.5,mh*.32,6,sd+7),lpJ([0,ny-.05,nz-.25],mw*.4,mh*.26,6,sd+8)],o.nose||[.05,.04,.04],false,true);
+ for(const s of[-1,1]){lpEye6(s,w*.6,h*.45,-L+.05+(o.eyeZ||0),.45,o.eyeS||.95);if(o.ear)o.ear(s,w,h,L)}
+ X.pop()}
+/* ear helpers: round (bears, beavers) and pointed (dogs, pigs, deer); each with a darker inside */
+const earRound=(c1,c2,r=1.1)=>(s,w,h)=>{X.push();X.t(s*w*.72,h*1.02,-.9);X.r(2,s*-.35);lpLoft([lpJ([0,0,0],r,r,7,500),lpJ([0,0,-.45*r],r*.95,r*.95,7,501)],c1,true,true);lpLoft([lpJ([0,-.08,-.5*r],r*.55,r*.55,7,502),lpJ([0,-.08,-.55*r],r*.53,r*.53,7,503)],c2,true,true);X.pop()};
+const earPoint=(c1,c2,tall=2,wd=.8,lean=.25)=>(s,w,h)=>{const b=[s*w*.55,h*.75,-1.2],t=[s*(w*.55+lean*tall),h*.75+tall,-1.05];lpEar(b,wd,wd*.5,t,c1);lpEar([b[0],b[1]+.15,b[2]-.18],wd*.55,wd*.22,[t[0]-s*.05,t[1]-.35,t[2]-.12],c2)};
 /* animals that only borrow a body (capybara on the boar, monkeys on the bear…) keep the old shape until they get their own */
 const NEWB_SKIP=new Set(['capybara','tapir','anteater','howler','capuchin','coati','manedwolf','andeanfox']);
 function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_=(m.sd??(m.sd=Math.random()*997));
@@ -213,6 +224,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   lpLoft(BR.map(([z,y,rx,ry],i)=>J([0,y-1.2,z],rx*1.12,ry,9,i+20)),c1,false,[0,PB?13.6:12.4,9.3],c2);
   /* head: broad and rounded, with a pale muzzle, dark nose, round ears and real eyes */
   X.push();X.t(0,PB?13:12.4,PB?-9.6:-8.8);X.s(1.1,1.1,1.1);X.r(0,(PB?-.02:-.14)-grazing*.55);if(PB)lpLoft([J([0,0,1],2.8,3.1,9,40),J([0,.2,-1.4],2.6,2.8,9,41),J([0,0,-2.8],2.5,2.6,9,42)],c1,false,false,c2),X.t(0,-.1,-2.6),X.s(.85,.85,.85);
+  if(window._HPon){const m=XF;window._HP=[m[9]-m[6]*3,m[10]-m[7]*3,m[11]-m[8]*3]}
   lpLoft([J([0,0,1],2.9,3.1,9,30),J([0,.5,-1],3.4,3.3,9,31),J([0,.7,-2.8],3.5,3.2,9,32),J([0,.4,-4.2],2.8,2.6,9,33)],c1,false,[0,.3,-4.7],c2);
   lpLoft([J([0,-.6,-3.6],1.95,1.65,8,34),J([0,-.85,-5.4],1.65,1.35,8,35),J([0,-1.05,-6.5],1.2,1,8,36)],mz,false,[0,-1,-6.9]);/* muzzle */
   lpLoft([J([0,-.25,-6.1],.85,.5,6,37),J([0,-.35,-6.85],.62,.4,6,38)],Bk,false,true);/* nose */
@@ -241,10 +253,8 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   lpLoft([lpJ([0,14.9,-6.6],1.4,.5,6,80),lpJ([0,15.6,-4.4],2.3,.9,6,81),lpJ([0,15,-2],1.3,.4,6,82)],C2,true,true);/* ruff */
   X.push();X.t(0,12.6,6.6);X.r(0,(FX?.45:.7)+Math.sin(now/280+sd_)*(mv?.12:.04));const tk=FX?1.25:1;lpLoft([lpJ([0,0,0],.8,.8,6,83),lpJ([0,-.5,2*tk],1.4*tk,1.4*tk,6,84),lpJ([0,-1.2,4.2*tk],1.5*tk,1.4*tk,6,85),lpJ([0,-1.6,5.8*tk],1*tk,1*tk,6,86)],[C,C2,Lt],false,[0,-1.7,6.6*tk]);X.pop();
   X.push();X.t(0,12.8,-7.2);X.r(0,-.12-grazing*1);
-  lpLoft([lpJ([0,0,1],1.8,2.3,8,90),lpJ([0,.9,-1.4],1.7,2,8,91),lpJ([0,1.4,-3],2.2,1.9,8,92),lpJ([0,1.1,-4.4],1.8,1.5,8,93)],[C2,C,C],false,[0,1,-4.8],Lt);/* neck, skull */
-  lpLoft([lpJ([0,.55,-4.1],1.05,.95,8,94),lpJ([0,.4,-5.9],.8,.7,8,95),lpJ([0,.35,-6.6],.62,.55,8,96)],C,false,[0,.4,-6.9],Lt);/* muzzle */
-  lpLoft([lpJ([0,.85,-6.55],.42,.3,6,97),lpJ([0,.8,-7.05],.32,.24,6,98)],Bk,false,true);/* nose */
-  for(const s of[-1,1]){lpEye6(s,1.42,1.75,-4.3,.45,.62);lpEar([s*1.15,2.9,-2.6],FX?.95:.75,FX?.45:.4,[s*(FX?1.55:1.4),FX?5.4:4.8,-2.4],C2);if(FX)lpEar([s*1.3,4.4,-2.5],.4,.2,[s*1.55,5.5,-2.42],Sk)}
+  lpLoft([lpJ([0,-.4,1.2],1.8,2.3,8,90),lpJ([0,.3,-.6],1.9,2.2,8,91)],C2,false,false);/* neck */
+  X.t(0,.5,-.6);lpFace({w:FX?2.3:2.4,h:FX?1.9:2.1,len:FX?3.4:3.8,col:C,bel:Lt,mz:FX?C:Lt,mzb:Lt,mw:FX?1.05:1.2,mh:FX?.85:.95,ml:FX?2:2.2,my:-.45,sd:90,eyeS:.75,ear:earPoint(C2,FX?Sk:F('#4a4a50'),FX?2.6:2.1,FX?.95:.8,.18)});
   X.pop();return 1}
  if(k==='deer'&&!(K0==='guanaco'||K0==='vicuna')){const C=F('#9a5a30'),C2=F('#7a4222'),Lg=F('#e8e0d0'),Pl=F('#f0e8dc'),An=F('#c8b090'),Hf=[.08,.07,.06],RD=K0==='reindeer',A_=ANIM[K0]||{};X.s(.8,.8,.8);const h=10.5;
   for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-1.9,-4.6,0],[1,-1,-1,1.9,-4.6,0],[-1,1,-1,-1.9,4.8,1],[1,1,1,1.9,4.8,1]])
@@ -255,9 +265,8 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   X.push();X.t(0,15.6,-6.4);X.r(0,-grazing*1.5);
   lpLoft([lpJ([0,-.6,1],1.6,2.2,8,130),lpJ([0,1.6,-1.4],1.3,1.7,8,131),lpJ([0,3.4,-2.6],1.15,1.4,8,132)],[C,C],false,false,Pl);/* neck */
   X.t(0,3.6,-2.8);X.r(0,grazing*.7);
-  lpLoft([lpJ([0,0,.6],1.4,1.5,8,133),lpJ([0,.1,-1],1.7,1.6,8,134),lpJ([0,-.2,-2.4],1.35,1.2,8,135)],C,false,false,Pl);
-  lpLoft([lpJ([0,-.55,-2.3],.95,.85,8,136),lpJ([0,-.85,-4],.68,.6,8,137)],C2,false,[0,-.9,-4.35],Pl);lpLoft([lpJ([0,-.55,-4.05],.4,.28,6,138),lpJ([0,-.6,-4.4],.3,.2,6,139)],Hf,false,true);
-  for(const s of[-1,1]){lpEye6(s,1.38,.55,-2,.75,.55);lpLoft([lpJ([s*1.2,.9,-.2],.5,.25,6,140),lpJ([s*2.3,1.7,.1],.6,.3,6,141)],C2,true,[s*3,2.2,.2]);
+  lpFace({w:1.6,h:1.55,len:2.8,col:C,bel:Pl,mz:RD?Pl:C2,mzb:Pl,mw:.9,mh:.85,ml:1.7,my:-.4,sd:133,eyeS:.62,nose:[.08,.07,.06],ear:(s,w,h)=>{lpLoft([lpJ([s*1.2,.9,-.2],.55,.28,6,140),lpJ([s*2.3,1.7,.1],.62,.32,6,141)],C2,true,[s*3,2.2,.2]);lpLoft([lpJ([s*1.35,.95,-.5],.35,.1,6,142),lpJ([s*2.25,1.65,-.25],.38,.1,6,143)],Pl,true,[s*2.85,2.1,-.15])}});
+  for(const s of[-1,1]){
    if(A_.antler){X.push();X.t(s*.9,1.5,-.6);if(RD){X.r(2,s*-.25);X.r(0,.5);box(-.3,0,-.3,.3,6,.3,An);for(const[y,l]of[[1.6,2.6],[3.6,2.2],[5.4,1.6]]){X.push();X.t(0,y,0);X.r(0,-.9);box(-.25,0,-.25,.25,l,.25,An);X.pop()}X.t(0,6,0);X.r(0,-.6);box(-.3,0,-.3,.3,2.6,.3,An);X.pop();X.push();X.t(s*.5,1.4,-1.4);X.r(0,-1.2);box(-.2,0,-.8,.2,2.4,.8,An);X.pop()}
     else{X.r(2,s*-.45);X.r(0,.25);box(-.25,0,-.25,.25,4.6,.25,An);for(const[y,l,a]of[[1.4,1.8,-.9],[3,2,-.5],[4.4,1.6,.2]]){X.push();X.t(0,y,0);X.r(0,a);box(-.2,0,-.2,.2,l,.2,An);X.pop()}X.pop()}}}
   X.pop();return 1}
@@ -269,10 +278,10 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   X.push();X.t(0,19,-8);X.r(0,.25-grazing*1.4);
   lpLoft([lpJ([0,0,1.4],2.3,2.9,8,173),lpJ([0,.2,-2],2,2.4,8,174),lpJ([0,.3,-4.2],2.1,2.3,8,175)],C,false,false,C2);/* neck */
   X.t(0,.3,-4.2);X.r(0,-.8+grazing*.7);
-  lpLoft([lpJ([0,0,.4],2.1,2.2,8,176),lpJ([0,.3,-1.6],2.2,2,8,177),lpJ([0,-.6,-4],1.7,1.7,8,178),lpJ([0,-1.4,-6.8],1.6,1.6,8,179),lpJ([0,-1.8,-7.8],1.35,1.3,8,180)],[C,C,C,C2],false,true,C2);/* long, drooping nose */
-  lpLoft([lpJ([0,-3.2,-2.4],.6,.5,5,181),lpJ([0,-5.6,-2.8],.5,.4,5,182)],C2,true,true);/* bell */
-  for(const s of[-1,1]){lpEye6(s,1.95,.75,-2.2,.7,.7);lpLoft([lpJ([s*1.8,1.6,-.4],.6,.3,6,183),lpJ([s*3,2.6,-.2],.6,.3,6,184)],C2,true,[s*3.6,3,0]);
-   X.push();X.t(s*1.6,1.8,-.8);X.r(2,s*-1.3);X.r(0,.15);box(-.4,0,-.4,.4,2.8,.4,An2);X.t(0,2.6,0);X.r(1,s*.3);box(-.35,0,-3.6,.35,4.4,2.8,An);for(let i=0;i<5;i++)box(-.3,4.2,-3.4+i*1.4,.3,5.4-(i%2)*.6,-2.8+i*1.4,An2);X.pop()}
+  lpFace({w:2.2,h:2.1,len:3,col:C,mz:C2,mw:1.6,mh:1.6,ml:3.6,my:-.9,sd:176,eyeS:.75,ear:(s,w,h)=>lpLoft([lpJ([s*1.8,1.6,-.4],.65,.32,6,183),lpJ([s*3,2.6,-.2],.62,.3,6,184)],C2,true,[s*3.6,3,0])});
+  lpLoft([lpJ([0,-2.6,-2.2],.6,.5,5,181),lpJ([0,-5,-2.6],.5,.4,5,182)],C2,true,true);/* bell */
+  for(const s of[-1,1]){
+   X.push();X.t(s*1.6,1.8,-.6);X.r(2,s*-1.05);X.r(0,.2);box(-.35,0,-.35,.35,2.4,.35,An2);X.t(0,2.2,0);X.r(1,s*.25);box(-.28,0,-2.2,.28,2.8,1.8,An);for(let i=0;i<4;i++)box(-.22,2.6,-2+i*1.1,.22,3.6-(i%2)*.4,-1.55+i*1.1,An2);X.pop()}
   X.pop();return 1}
  if(k==='boar'&&K0!=='beaver'){const c1=F('#4a3628'),c2=F('#3a2a1e'),R=F('#2a1a10'),Dk=F('#5a3a2e'),Hf=[.06,.05,.04];X.s(.85,.85,.85);const h=7.4;
   for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-2.4,-4.6,0],[1,-1,-1,2.4,-4.6,0],[-1,1,-1,-2.3,5,1],[1,1,1,2.3,5,1]])
@@ -280,11 +289,9 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   lpBody([[-7.4,12,2.6,3.4],[-4.4,12.6,3.7,4.6],[-.6,12,3.5,3.9],[3.4,11.2,3.3,3.4],[6,11,2.6,2.8],[7.4,11.1,1.3,1.5]],c1,[0,11.1,8],c2);
   for(let i=0;i<7;i++){const z=-7+i*2,y=i<3?17.6:17.2-(i-3)*.7;box(-.55,y-1.6,z,.55,y,z+1.8,R)}/* bristly ridge */
   X.push();X.t(0,12.6,7.6);X.r(0,-.6+(mv?Math.sin(now/120)*.3:Math.sin(now/700)*.15));box(-.3,-4.5,0,.3,0,.6,c2);box(-.6,-5.6,-.2,.6,-4.5,.8,R);X.pop();/* tail */
-  X.push();X.t(0,12.4,-7.6);X.r(0,-.35-grazing*.6);
-  lpLoft([lpJ([0,0,1],2.8,3.2,8,220),lpJ([0,-.1,-1.8],2.7,2.9,8,221),lpJ([0,-.6,-4],1.9,2,8,222),lpJ([0,-.9,-6.6],1.35,1.25,8,223),lpJ([0,-.95,-7.2],1.3,1.2,8,224)],[c1,c1,c1,c1],false,true);
-  tz(0,-.95,-7.15,1.25,1.15, -.95,-7.3,1.2,1.1,Dk);/* snout disc */box(-.8,-1.4,-7.35,-.3,-.7,-7.28,Hf);box(.3,-1.4,-7.35,.8,-.7,-7.28,Hf);
-  for(const s of[-1,1]){X.push();X.t(s*1.5,-1.6,-5.6);X.r(2,s*.25);box(-.28,0,-.28,.28,2,.28,cc('#f0ead8'));X.t(0,2,0);X.r(0,.6);box(-.25,0,-.25,.25,1,.25,cc('#f0ead8'));X.pop();
-   lpEye6(s,1.95,.9,-3.6,.6,.55);lpEar([s*1.9,2.6,-1.2],.75,.4,[s*2.6,4.6,-.6],c2)}
+  X.push();X.t(0,12.2,-7.4);X.r(0,-.2-grazing*.6);
+  lpFace({w:2.8,h:2.8,len:3.6,col:c1,bel:c2,mz:c2,mw:1.5,mh:1.35,ml:2.4,my:-.9,sd:220,eyeS:.75,nose:Dk,ear:earPoint(c2,R,2,.85,.35)});
+  for(const s of[-1,1]){X.push();X.t(s*1.15,-1.75,-5.4);X.r(2,s*.35);X.r(0,.35);box(-.14,0,-.14,.14,1.1,.14,cc('#f0ead8'));X.t(0,1.1,0);X.r(0,.7);box(-.12,0,-.12,.12,.6,.12,cc('#f0ead8'));X.pop()}/* tusks */
   X.pop();return 1}
  if(k==='cow'&&K0==='muskox'){const C=F('#3a2a1e'),C2=F('#2a1e16'),Sd=F('#8a6e4e'),St=F('#c8b89a'),Hn=F('#d8ccb0'),Hf=[.06,.05,.04];const h=8;
   for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-3.4,-5.4,0],[1,-1,-1,3.4,-5.4,0],[-1,1,-1,-3.4,5.6,1],[1,1,1,3.4,5.6,1]])
@@ -294,11 +301,10 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   for(let i=0;i<4;i++){const x=-3+i*2;lpLoft([lpJ([x,12.2,-8.6],1.3,.7,5,290+i),lpJ([x,7.4,-8.8],1,.45,5,295+i)],C2,false,[x,6.6,-8.9])}/* long shaggy fringe hanging from the flanks and chest */
   lpLoft([lpJ([0,21,-4.4],3.4,1.2,8,266),lpJ([0,21.6,-1.6],3.6,1.2,8,267),lpJ([0,21,1.6],2.6,.8,8,268)],Sd,true,true);/* pale saddle over the hump */
   X.push();X.t(0,14.4,-9.4);X.r(0,-.4-grazing*.5);
-  lpLoft([lpJ([0,0,1],3,3.4,8,270),lpJ([0,.2,-2.2],3,3.2,8,271),lpJ([0,-.6,-4.6],2.4,2.6,8,272),lpJ([0,-1,-6.6],2,2,8,273)],[C,C,C],false,[0,-1,-7.1],C2);
-  lpLoft([lpJ([0,-3.2,-4],1.6,.8,6,274),lpJ([0,-6,-4.4],1.2,.6,6,275)],C2,true,true);/* beard */
-  lpLoft([lpJ([0,-1,-6.6],.9,.55,6,276),lpJ([0,-1,-7.1],.7,.42,6,277)],F('#4a3a30'),false,true);
-  tz(0,2.8,-2.2,3.6,.9, 2.8,-4.2,3.4,.8,Hn);/* horn boss */
-  for(const s of[-1,1]){lpEye6(s,2.2,.4,-4.4,.6,.6);X.push();X.t(s*3.4,2.6,-3.2);box(s>0?0:-1.8,-1,-.9,s>0?1.8:0,.6,.9,Hn);X.t(s*1.8,-.4,0);X.r(2,s*.9);box(s>0?0:-.8,-3.6,-.7,s>0?.8:0,0,.7,Hn);X.t(0,-3.6,0);X.r(2,s*-1.6);box(s>0?0:-.6,-2.2,-.55,s>0?.6:0,0,.55,Hn);X.pop()}
+  lpFace({w:2.9,h:2.9,len:3.6,col:C,bel:C2,mz:F('#4a3a30'),mw:1.7,mh:1.4,ml:2,my:-1,sd:270,eyeS:.75});
+  lpLoft([lpJ([0,-3.4,-3.6],1.6,.8,6,274),lpJ([0,-6.2,-4],1.2,.6,6,275)],C2,true,true);/* beard */
+  tz(0,3,-1.6,3.2,.7, 3,-3.4,3,.6,Hn);/* horn boss */
+  for(const s of[-1,1]){X.push();X.t(s*3.2,2.8,-2.6);box(s>0?0:-1.2,-.7,-.6,s>0?1.2:0,.4,.6,Hn);X.t(s*1.2,-.2,0);X.r(2,s*.9);box(s>0?0:-.55,-2.6,-.5,s>0?.55:0,0,.5,Hn);X.t(0,-2.6,0);X.r(2,s*-1.6);box(s>0?0:-.4,-1.6,-.38,s>0?.4:0,0,.38,Hn);X.pop()}
   X.pop();return 1}
  if(k==='wolf'&&K0==='wolverine'){const C=F('#7a7a80'),C2=F('#8a8a90'),Sb=F('#d8d8dc'),Dk=F('#1e1612'),Bk=[.05,.04,.04];const h=4.8;
   for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-2.6,-4.2,0],[1,-1,-1,2.6,-4.2,0],[-1,1,-1,-2.7,4.4,1],[1,1,1,2.7,4.4,1]])
@@ -308,10 +314,8 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   lpLoft([lpJ([0,11.4,-4],2.6,.8,6,322),lpJ([0,11.8,0],3.1,1,6,323),lpJ([0,11.4,4],2.6,.8,6,324)],C2,true,true);
   X.push();X.t(0,9.4,7.2);X.r(0,.35+(mv?Math.sin(now/140)*.15:0));lpLoft([lpJ([0,0,0],1.1,1.1,6,325),lpJ([0,-.2,2.4],1.6,1.6,6,326),lpJ([0,-.4,4.4],1.2,1.2,6,327)],[C2,Dk],false,[0,-.5,5.2]);X.pop();
   X.push();X.t(0,8.8,-6.6);X.r(0,-.1-grazing*.6);
-  lpLoft([lpJ([0,0,1],2.2,2.3,8,330),lpJ([0,.3,-1.4],2.7,2.5,8,331),lpJ([0,.1,-3.2],2.3,2.1,8,332)],[C,C],false,false,Dk);
-  lpLoft([lpJ([0,-.4,-3],1.5,1.3,8,333),lpJ([0,-.6,-4.6],1,.9,8,334)],Dk,false,[0,-.6,-5]);lpLoft([lpJ([0,-.1,-4.6],.45,.3,6,335),lpJ([0,-.15,-5.05],.35,.24,6,336)],Bk,false,true);
-  tz(0,.7,-2.6,2.4,1, .6,-3.35,2.1,.8,F('#2a2018'));/* dark mask */
-  for(const s of[-1,1]){lpEye6(s,1.5,.85,-3.45,.4,.55);lpLoft([lpJ([s*1.8,2,-1.2],.75,.4,6,337),lpJ([s*2,2.9,-1.1],.6,.3,6,338)],C,true,true)}
+  lpFace({w:2.5,h:2.2,len:3,col:C,bel:Dk,mz:Dk,mw:1.3,mh:1.1,ml:1.5,my:-.5,sd:330,eyeS:.7,ear:earRound(C,Dk,.75)});
+  tz(0,.9,-2.2,2.5,1, .8,-3.05,2.2,.8,F('#2a2018'));/* dark mask */
   X.pop();return 1}
  if(k==='boar'&&K0==='beaver'){const c1=F('#4a3628'),c2=F('#3a2a1e'),T=F('#2a2018'),Bk=[.05,.04,.04];X.s(.85,.85,.85);const h=3;
   for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-3,-3.4,0],[1,-1,-1,3,-3.4,0],[-1,1,-1,-3.2,3.8,1],[1,1,1,3.2,3.8,1]])
@@ -319,10 +323,8 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   lpBody([[-5.6,6,2.4,2.4],[-4,6.2,4.2,3.8],[-.4,6.4,4.8,4.2],[3.2,6.2,4.6,3.9],[5.4,5.8,3.4,2.9],[6.4,5.6,1.6,1.4]],c1,[0,5.6,6.8],c2);
   X.push();X.t(0,3.6,5.6);X.r(0,-.12+(mv?Math.sin(now/160)*.12:0));box(-2.8,-.6,0,2.8,.7,8.5,T);box(-2.1,-.65,8.5,2.1,.65,9.4,T);for(let i=0;i<3;i++)box(-2.85,.7,1.5+i*2.4,2.85,.78,2.4+i*2.4,F('#1e1812'));X.pop();/* flat scaly tail */
   X.push();X.t(0,7,-5.6);X.r(0,-grazing*.4);
-  lpLoft([lpJ([0,0,1],2.4,2.3,8,370),lpJ([0,.3,-1.4],2.8,2.5,8,371),lpJ([0,0,-3.2],2.1,1.9,8,372)],c1,false,false,c2);
-  lpLoft([lpJ([0,-.5,-3],1.5,1.3,8,373),lpJ([0,-.6,-4.4],1.1,.95,8,374)],c2,false,[0,-.6,-4.8]);lpLoft([lpJ([0,0,-4.4],.45,.3,6,375),lpJ([0,-.05,-4.85],.35,.24,6,376)],Bk,false,true);
-  box(-.8,-2.3,-4.3,.8,-1.1,-3.9,F('#e07a1e'));/* orange teeth */
-  for(const s of[-1,1]){lpEye6(s,1.7,.7,-3.1,.45,.5);lpLoft([lpJ([s*2,1.9,-.8],.6,.45,6,377),lpJ([s*2.1,2.5,-.8],.45,.3,6,378)],c2,true,true)}
+  lpFace({w:2.6,h:2.3,len:3,col:c1,bel:c2,mz:c2,mw:1.4,mh:1.2,ml:1.4,my:-.5,sd:370,eyeS:.65,ear:earRound(c2,T,.6)});
+  box(-.75,-2.2,-4.55,.75,-1.1,-4.2,F('#e07a1e'));/* orange teeth */
   X.pop();return 1}
  return 0}
 function animal(m,now,flash){const k=PXU*(m.grow||1),F=c=>flash?[1,.35,.3]:cc(PAL&&PAL[c]||c),ph=m.ph,mv=m.spd?1:0,ls=Math.sin(ph)*.7*mv;X.reset();X.t(m.x,m.y,m.z);X.r(1,m.yaw);if(m.lie){X.t(0,.05,0);X.r(2,1.5);X.t(0,-.35*(m.k==='moose'?1.6:1),0)}
