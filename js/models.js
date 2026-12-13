@@ -197,6 +197,7 @@ function lpFace(o){const s0=o.sc||1;if(window._HPon){const m=XF,pz=-(o.len||4.2)
 /* ear helpers: round (bears, beavers) and pointed (dogs, pigs, deer); each with a darker inside */
 const earRound=(c1,c2,r=1.1)=>(s,w,h)=>{X.push();X.t(s*w*.72,h*1.02,-.9);X.r(2,s*-.35);lpLoft([lpJ([0,0,0],r,r,7,500),lpJ([0,0,-.45*r],r*.95,r*.95,7,501)],c1,true,true);lpLoft([lpJ([0,-.08,-.5*r],r*.55,r*.55,7,502),lpJ([0,-.08,-.55*r],r*.53,r*.53,7,503)],c2,true,true);X.pop()};
 const earPoint=(c1,c2,tall=2,wd=.8,lean=.25)=>(s,w,h)=>{const b=[s*w*.55,h*.75,-1.2],t=[s*(w*.55+lean*tall),h*.75+tall,-1.05];lpEar(b,wd,wd*.5,t,c1);lpEar([b[0],b[1]+.15,b[2]-.18],wd*.55,wd*.22,[t[0]-s*.05,t[1]-.35,t[2]-.12],c2)};
+function lpEyeRing(s,x,y,z,yaw,sc,col){X.push();X.t(s*x,y,z);X.r(1,s*yaw);X.s(sc,sc,sc);eyeH(.58*1.414,col,.015,4,.52*1.414,Math.PI/4);X.pop()}
 /* animals that only borrow a body (capybara on the boar, monkeys on the bear…) keep the old shape until they get their own */
 const NEWB_SKIP=new Set(['capybara','tapir','anteater','howler','capuchin','coati','manedwolf','andeanfox']);
 function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_=(m.sd??(m.sd=Math.random()*997));
@@ -260,7 +261,10 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
    tz(0,-.75,-2.5,1.7,.55, -.75,-2.8,1.62,.5,Lt);/* white cheeks across the lower face */
    tz(0,-.25,-2.7,1.1,.75, -.35,-4.9,.75,.52,C,Lt);tz(0,-1.05,-2.75,.92,.3, -.9,-4.7,.6,.2,Lt);/* boxy snout, white jaw */
    tz(0,.06,-4.75,.5,.3, .02,-5.2,.42,.26,Bk);/* nose */
-   for(const s of[-1,1]){lpEye6(s,1.12,.95,-2.84,.05,.95,FX?[.12,.07,.02]:[.08,.06,.03]);
+   tz(0,1.8,-2.4,2.05,.32, 1.72,-2.98,1.95,.26,C2);/* brow */
+   lpLoft([lpRB([0,-.5,1.4],2.3,2.4,.8),lpRB([0,-.2,0],2.6,2.5,.9)],C2,false,false);/* fur collar where head meets neck */
+   for(const s of[-1,1]){lpLoft([lpJ([s*1.9,-.55,-.4],.55,.8,5,910+s),lpJ([s*2.55,-.95,.7],.35,.5,5,912+s)],FX?Lt:C2,true,[s*3.05,-1.25,1.5]);/* cheek tufts */
+    lpEye6(s,1.12,.95,-2.84,.05,.95,FX?[.12,.07,.02]:[.08,.06,.03]);
     lpEar([s*1.3,2.3,-1.2],1,.5,[s*1.75,FX?5:4.4,-.95],C2);lpEar([s*1.34,2.5,-1.42],.55,.16,[s*1.7,FX?4.4:3.9,-1.15],FX?Sk:F('#4a4a50'))}}
 
   X.pop();return 1}
@@ -277,7 +281,9 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   X.r(0,-.4);lpLoft([lpRB([0,-.1,.8],1.35,1.5,.5),lpRB([0,.3,-.7],1.65,1.6,.55),lpRB([0,.2,-2.2],1.5,1.45,.5)],C,false,true,Pl);/* bevelled box head, broad flat face */
   tz(0,-.45,-2.05,.98,.85, -.7,-4.5,.72,.6,C,Pl);tz(0,-.7,-4.45,.72,.6, -.75,-5.05,.62,.52,RD?Pl:C2,Pl);/* boxy snout, darker tip */
   tz(0,-.32,-4.9,.44,.26, -.36,-5.25,.38,.22,Hf);/* nose */
-  for(const s of[-1,1]){lpEye6(s,.98,.62,-2.24,.12,.92);lpLoft([lpJ([s*1.2,.9,-.2],.55,.28,6,140),lpJ([s*2.3,1.7,.1],.62,.32,6,141)],C2,true,[s*3,2.2,.2]);lpLoft([lpJ([s*1.35,.95,-.5],.35,.1,6,142),lpJ([s*2.25,1.65,-.25],.38,.1,6,143)],Pl,true,[s*2.85,2.1,-.15])}
+  tz(0,-.68,-4.2,.76,.63, -.7,-4.42,.74,.62,Pl);/* pale band behind the nose */tz(0,-1.25,-3.2,.6,.25, -1.25,-4.6,.5,.2,Pl);/* white chin */
+  tz(0,-1.4,.2,.9,.7, -1,-1.2,.8,.6,Pl);/* white throat patch */
+  for(const s of[-1,1]){lpEyeRing(s,.98,.62,-2.23,.12,.92,Pl);lpEye6(s,.98,.62,-2.26,.12,.92);lpLoft([lpJ([s*1.2,.9,-.2],.55,.28,6,140),lpJ([s*2.3,1.7,.1],.62,.32,6,141)],C2,true,[s*3,2.2,.2]);lpLoft([lpJ([s*1.35,.95,-.5],.35,.1,6,142),lpJ([s*2.25,1.65,-.25],.38,.1,6,143)],Pl,true,[s*2.85,2.1,-.15])}
 
   for(const s of[-1,1]){
    if(A_.antler){X.push();X.t(s*.9,1.5,-.6);if(RD){X.r(2,s*-.25);X.r(0,.5);box(-.3,0,-.3,.3,6,.3,An);for(const[y,l]of[[1.6,2.6],[3.6,2.2],[5.4,1.6]]){X.push();X.t(0,y,0);X.r(0,-.9);box(-.25,0,-.25,.25,l,.25,An);X.pop()}X.t(0,6,0);X.r(0,-.6);box(-.3,0,-.3,.3,2.6,.3,An);X.pop()}
