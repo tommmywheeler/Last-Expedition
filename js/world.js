@@ -56,6 +56,7 @@ function mainCol(x,z,d){let h=TH+(fbm(x,z,45,S_+600,3)-.5)*6,b=BIO.PL,zone=null;
  return{h,b,zone}}
 /* ===== The Far Reach: seven broad zones by latitude (north = -Z). Data-driven so the bands are easy to retune. ===== */
 const ZK=.5;/* zone layout scale: the seven zones fit inside z ±5000 */
+const MARKET=[[55,'furs'],[35,'veg'],[125,'bread'],[145,'cloth'],[305,'meat'],[325,'fish']];
 const ZONES=[{id:1,n:'Far North',c:-8800*ZK,T:-21},{id:2,n:'Northern Wilds',c:-6200*ZK,T:-8},{id:3,n:'Northern Marches',c:-3600*ZK,T:3},{id:4,n:'Heartlands',c:0,T:12},{id:5,n:'Southern Lowlands',c:3600*ZK,T:20},{id:6,n:'Wild South',c:6200*ZK,T:25},{id:7,n:'Far South & Islands',c:8800,T:28}];
 const ZEDGE=[-7500,-4900,-2300,2300,4900,7500].map(v=>v*ZK);/* zone boundaries along Z, blurred by noise so biomes blend */
 const WORLD={halfW:2100,north:-3700,south:3500};/* natural edges: ocean beyond these */
@@ -271,7 +272,7 @@ function dirtyC(cx,cz){const c=CHUNKS.get(ck(cx,cz));if(c)c.dirty=1}
 function topY(x,z){for(let y=HY-1;y>0;y--){const b=getB(x,y,z);if(isSolid(b)||b===WATER)return y}return 0}
 /* writer used during generation */
 function genChunk(cx,cz){const d=new Uint8Array(CH*CH*HY),x0=cx*CH,z0=cz*CH,top=new Uint8Array(CH*CH),tb=new Uint8Array(CH*CH),ents=[],objs=[];for(const[ex,ez]of[[0,0],[CH,0],[0,CH],[CH,CH]])ensureAT(x0+ex,z0+ez);
- const O=o=>{const lx=Math.floor(o.x)-x0,lz=Math.floor(o.z)-z0;if(lx<0||lz<0||lx>=CH||lz>=CH)return;objs.push(o);const BH={tree:2,rock:1,stump:1,furnace:2,anvil:1,range:1,altar:1,booth:2,stall:2,lamp:2,tent:2,well:1,hay:1,cart:1,fence:1};if(BH[o.t]){const n=BH[o.t];for(let k=0;k<n;k++){const i=idx(lx,o.y+k,lz);if(o.y+k<HY&&(d[i]===A||BD[d[i]].cross||d[i]===SNOW))d[i]=BARRIER}}};
+ const O=o=>{const lx=Math.floor(o.x)-x0,lz=Math.floor(o.z)-z0;if(lx<0||lz<0||lx>=CH||lz>=CH)return;objs.push(o);const BH={tree:2,rock:1,stump:1,furnace:2,anvil:1,range:1,altar:1,booth:2,stall:2,lamp:2,tent:2,well:1,hay:1,cart:1,fence:1,mstall:2,barrel:1,crate:1,banner:1};if(BH[o.t]){const n=BH[o.t];for(let k=0;k<n;k++){const i=idx(lx,o.y+k,lz);if(o.y+k<HY&&(d[i]===A||BD[d[i]].cross||d[i]===SNOW))d[i]=BARRIER}}};
  const W_=(x,y,z,id,onlyAir)=>{const lx=x-x0,lz=z-z0;if(lx<0||lz<0||lx>=CH||lz>=CH||y<1||y>=HY)return;const i=idx(lx,y,lz);if(onlyAir&&d[i]!==A&&!BD[d[i]].cross&&d[i]!==SNOW)return;d[i]=id};
  const Rr=(a,b,c)=>h3(a,b,c);
  for(let lz=0;lz<CH;lz++)for(let lx=0;lx<CH;lx++){const x=x0+lx,z=z0+lz,c=col(x,z);let h=clamp(c.h,3,HY-8);const strm=c.str&&c.h>SEA?c.str:0;const b=c.b,bridge=c.h<SEA&&(b===BIO.RV||c.flow)&&onTrail(x,z,1),road=(c.h>=SEA-1&&onRoad(x,z))||bridge;
@@ -399,7 +400,12 @@ const BUILDERS={
   house(-42,32,-36,38,'log',[[-39,32]],null,{rc:'#5a6a3a',roof:'thatch'});house(-12,40,-5,46,'tudor',[[-9,40]],null,{rc:'#7a3a2a',h:5});house(5,40,12,46,'brick',[[8,40]],null,{rc:'#2e3a4a',roof:'hip'});
   house(-12,-48,-5,-42,'plaster',[[-9,-42]],null,{rc:'#8e7a50',wc:'#cbbd9a',roof:'thatch'});house(5,-48,12,-42,'stone',[[8,-42]],null,{rc:'#4a5058'});house(40,-14,47,-8,'tudor',[[43,-8]],null,{rc:'#6e4430',h:5});house(40,8,47,13,'timber',[[43,8]],null,{rc:'#6a3a2a',roof:'thatch'});
   house(-26,44,-19,50,'brick',[[-23,44]],null,{rc:'#5a3a2a'});house(20,-50,27,-44,'log',[[23,-44]],null,{rc:'#4a3a2a',roof:'thatch'});
-  O({t:'stall',k:'bakery',x:-5.5,y:Y+1,z:6.5});O({t:'stall',k:'fish',x:6.5,y:Y+1,z:6.5});O({t:'stall',k:'gem',x:6.5,y:Y+1,z:-5.5});
+  /* the market: stalls ringed round the fountain, facing in, with their traders behind; more along the south street */
+  for(const[a,k]of MARKET){const r_=a*Math.PI/180;O({t:'mstall',k,x:Math.cos(r_)*7.6,y:Y+1,z:Math.sin(r_)*7.6,r:Math.atan2(Math.cos(r_),Math.sin(r_))})}
+  O({t:'mstall',k:'pots',x:5.5,y:Y+1,z:20,r:Math.PI/2});O({t:'mstall',k:'candles',x:-4.5,y:Y+1,z:20,r:-Math.PI/2});
+  for(const[t,x,z,c]of[['barrel',3.6,4.4],['barrel',4.2,3.8],['crate',-4.2,4.3],['crate',-4.8,3.7],['barrel',7.6,-2.4],['crate',-7.6,2.6],['barrel',-3.6,-4],['crate',3.4,-4.6],['barrel',6.4,19],['crate',6.8,21.1],['barrel',-5.8,21.2],
+   ['crate',-6.2,18.9],['cart',-6.5,13.5],['cart',7,-13.5],['barrel',-3.2,-6.3],['crate',-7.2,-3.8],['banner',3.4,-10.4,'#8a2a22'],['banner',-3.4,-10.4,'#2a4a7a'],['banner',10.4,3.4,'#2a6a3a'],['banner',10.4,-3.4,'#8a6a1a'],['banner',-3.4,10.4,'#2a4a7a'],['banner',3.4,10.4,'#8a2a22'],
+   ['banner',-10.4,3.4,'#8a6a1a'],['banner',-10.4,-3.4,'#2a6a3a'],['hay',4.5,-55.5],['hay',5.6,-56.2],['hay',55.5,4.5],['hay',4.5,55.5],['hay',-55.5,-11.5]])O({t,x:x+(t==='cart'?.5:0),y:Y+1,z:z+(t==='cart'?.5:0),c})
   for(const[x,z]of[[-9,-3],[9,-3],[-9,3],[9,3],[-3,-22],[3,22],[-22,3],[22,-4],[3,-34],[-3,34],[34,-3],[-24,-3],[-3,-52],[3,52],[52,-3],[-3,-56],[3,-56],[-3,56],[3,56],[56,-3],[56,3],[-56,-13],[-56,-19],[18,3],[-18,-3]])O({t:'lamp',x:x+.5,y:Y+1,z:z+.5});
   O({t:'sign',x:33.5,y:Y+1,z:20.5,text:'Agility Course',icon:'boot',post:1,nx:0,nz:-1});O({t:'sign',x:-3.5,y:Y+1,z:64.5,text:'Mirror Lake & Farm',icon:'fish',post:1,nx:0,nz:1});O({t:'sign',x:-63.5,y:Y+1,z:-19.5,text:'Elder Woods',icon:'tree',post:1,nx:-1,nz:0});O({t:'sign',x:64.5,y:Y+1,z:-3.5,text:'Quarry & Graveyard',icon:'pick',post:1,nx:1,nz:0});O({t:'sign',x:3.5,y:Y+1,z:-64.5,text:'Goblin Village',icon:'goblin',post:1,nx:0,nz:-1});
   for(const[x,z,k]of[[-38,-22,'oak'],[-40,18,'tree'],[38,-22,'tree'],[20,30,'oak'],[-22,-38,'tree'],[52,40,'oak'],[-30,28,'tree'],[28,-40,'oak'],[-52,40,'oak'],[52,-40,'tree'],[-50,-48,'oak'],[48,52,'tree'],[-20,54,'oak'],[18,54,'tree']])O({t:'tree',k,x:x+.5,y:Y+1,z:z+.5,v:1,sc:1,main:1,logs:TLOGS[k][1]});
