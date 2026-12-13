@@ -52,7 +52,7 @@ function tier(x,y,z,r,h,n,col,rng,snow){const ax=(rng()-.5)*r*.18,az=(rng()-.5)*
  /* underside goes clearly DOWN to the trunk (it used to rise to nearly the same slope as the lowest band of needles, and the two flickered) */const und=[x,y-h*.08,z];
  const mids=[];for(let i=0;i<n;i++){const b0=rim[i],b1=rim[(i+1)%n],mid=[(b0[0]+b1[0])/2*.86+x*.14,y+h*.18,(b0[2]+b1[2])/2*.86+z*.14];mids.push(mid);/* each facet has a slight fold, so it isn't a perfect flat cone */tri(b0,apex,mid,col,0,((i*5)%3-1)*.07);tri(mid,apex,b1,col,0,((i*3)%3-1)*.07);tri(b0,mid,b1,lit(col,.9));tri(b1,und,b0,lit(col,.62))}
  if(snow){/* snow lies ON each folded facet (two pieces per facet, following the fold), lifted a little off the needles along the facet, covering the top half */
-  /* only the top tier gets snow now: a clean cap on the tip */const S=.6,up=.12,snowC=[.92,.95,1];const lift=(p,q,rr)=>{/* push point p out along the facet's normal (approx: away from the trunk axis and up) */const dx=p[0]-x,dz=p[2]-z,l=Math.hypot(dx,dz)||1;return[p[0]+dx/l*up*.6,p[1]+up,p[2]+dz/l*up*.6]};
+  /* only the top tier gets snow now: a clean cap on the tip */const S=.6,up=.2,snowC=[.92,.95,1];const lift=(p,q,rr)=>{/* push point p out along the facet's normal (approx: away from the trunk axis and up) */const dx=p[0]-x,dz=p[2]-z,l=Math.hypot(dx,dz)||1;return[p[0]+dx/l*up*.6,p[1]+up,p[2]+dz/l*up*.6]};
   const ap=[apex[0],apex[1]+up,apex[2]];for(let i=0;i<n;i++){const b0=rim[i],b1=rim[(i+1)%n],m=mids[i];const at=(q)=>lift([apex[0]+(q[0]-apex[0])*S,apex[1]+(q[1]-apex[1])*S,apex[2]+(q[2]-apex[2])*S]);
    const p0=at(b0),pm=at(m),p1=at(b1);tri(p0,ap,pm,snowC);tri(pm,ap,p1,snowC)}}}
 /* square-section frustum between two points in the x-y plane */

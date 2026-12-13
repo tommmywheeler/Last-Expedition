@@ -317,8 +317,8 @@ function bakeObjs(c){if(c.omesh){gl.deleteBuffer(c.omesh.b);gl.deleteVertexArray
    leaf tufts, twigs, flowers, bark notches). Drawn instead of the full set beyond ~110 m, where the detail is a pixel or two. */
 const LOD_A=.09;function bakeLo(c,buf,n){if(c.omeshLo){gl.deleteBuffer(c.omeshLo.b);gl.deleteVertexArray(c.omeshLo.v)}c.omeshLo=null;const out=new Float32Array(n*9);let m=0;
  for(let t=0;t<n;t+=3){const o=t*9,ax=buf[o],ay=buf[o+1],az=buf[o+2],bx=buf[o+9]-ax,by=buf[o+10]-ay,bz=buf[o+11]-az,cx_=buf[o+18]-ax,cy_=buf[o+19]-ay,cz_=buf[o+20]-az;
-  /* snow (near-white): always kept, and lifted 25 cm off the needles so it can't flicker against them at a distance */const r0=buf[o+3],g0=buf[o+4],b0=buf[o+5],snow=Math.min(r0,g0,b0)>.68&&Math.max(r0,g0,b0)-Math.min(r0,g0,b0)<.16;
-  const nx=by*cz_-bz*cy_,ny=bz*cx_-bx*cz_,nz=bx*cy_-by*cx_;if(!snow&&Math.sqrt(nx*nx+ny*ny+nz*nz)*.5<LOD_A)continue;out.set(buf.subarray(o,o+27),m*9);if(snow){out[m*9+1]+=.25;out[m*9+10]+=.25;out[m*9+19]+=.25}m+=3}
+  /* snow (near-white): always kept, unchanged (same height as the close-up version so it doesn't jump when switching) */const r0=buf[o+3],g0=buf[o+4],b0=buf[o+5],snow=Math.min(r0,g0,b0)>.68&&Math.max(r0,g0,b0)-Math.min(r0,g0,b0)<.16;
+  const nx=by*cz_-bz*cy_,ny=bz*cx_-bx*cz_,nz=bx*cy_-by*cx_;if(!snow&&Math.sqrt(nx*nx+ny*ny+nz*nz)*.5<LOD_A)continue;out.set(buf.subarray(o,o+27),m*9);m+=3}
  c.omeshLo=m?uploadBake(out,m):null}
 /* ===================== Item sprites ===================== */
 const PSP=prog(`#version 300 es
