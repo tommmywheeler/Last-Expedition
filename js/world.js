@@ -39,7 +39,7 @@ const BIO={OC:0,BE:1,PL:2,FO:3,AU:4,SW:5,DE:6,SN:7,HI:8,MO:9,VO:10,EN:11,RV:12,T
 const BIONAME=['Ocean','Beach','Plains','Forest','Autumn Woods','Swamp','Desert','Snowfields','Highlands','Mountains','Ashen Wastes','Enchanted Grove','River','Taiga','Moorland','Savanna','Rainforest'];
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 let FORCEVOL=null;
-const CI=new Map();const THR={};
+/* (CI is the ground-column cache; clearing it clears its older generation too) */const ciNew=()=>{const m=new Map();m.clear=function(){Map.prototype.clear.call(this);CI2=new Map()};return m};let CI2=new Map(),CI=ciNew();const THR={};
 /* realistic world: continents, mountain ranges (ridged noise), broad climate bands that change slowly over hundreds of blocks */
 function raw(x,z){return[fbm(x,z,1800,S_,4),fbm(x,z,2100,S_+50,4),fbm(x,z,900,S_+90,4),fbm(x,z,140,S_+120,3),fbm(x,z,700,S_+300,3)]}
 function calib(){const rng=mkRng(SEED+5),F=[[],[],[],[],[]];for(let i=0;i<6000;i++){const a=rng()*TAU,r=Math.sqrt(rng())*5000,v=raw(Math.cos(a)*r,Math.sin(a)*r);v.forEach((q,j)=>F[j].push(q))}F.forEach(a=>a.sort((p,q)=>p-q));const P=(j,q)=>F[j][Math.floor(q*(F[j].length-1))];
@@ -116,7 +116,11 @@ function routeToPerch(strict){const p=PLACES.find(q=>q.id==='perch');if(!p||p.x=
   while(hp.length){const[du,u]=pop();if(done[u])continue;done[u]=1;const ui=u%N,uj=(u/N)|0;for(const[a,b]of nb){const vi=ui+a,vj=uj+b;if(vi<0||vj<0||vi>=N||vj>=N)continue;const v=vj*N+vi;const run=G*Math.hypot(a,b),dh=H[v]-H[u];if(H[v]>=1e4||Math.abs(dh)>run*.84)continue;const cost=run*(1+Math.abs(dh)/run*1.5);if(D[u]+cost<D[v]){D[v]=D[u]+cost;from[v]=u;push(D[v],v)}}}
   let bs=-1e9,bh=0;tgt=-1;for(let v=0;v<N*N;v++){if(!(D[v]<1e9)||H[v]>=1e4)continue;const vi=v%N,vj=(v/N)|0;let mx=-1e9;for(let dj=-7;dj<=7;dj+=1)for(let di=-7;di<=7;di+=1){const a=vi+di,b=vj+dj;if(a<0||b<0||a>=N||b>=N)continue;mx=Math.max(mx,H[b*N+a])}const sc=H[v]-1.5*Math.max(0,mx-H[v]);if(sc>bs){bs=sc;tgt=v;bh=H[v]}}if(tgt<0)return false;p.x=p.x-R+(tgt%N)*G;p.z=p.z-R+((tgt/N)|0)*G;p.y=Math.min(HY-14,Math.round(bh)+1)}
  ROUTE_CAIRNS.length=0;ROUTE_PTS.length=0;let v=tgt,k=0;while(v>=0){const px_=p.x-R+(v%N)*G+1,pz_=p.z-R+((v/N)|0)*G+1;ROUTE_PTS.push([px_,pz_]);if(from[v]<0)break;if(k%7===3)ROUTE_CAIRNS.push([px_,pz_]);v=from[v];k++}return true}
-function col(x,z){const key=x*65536+z;let c=CI.get(key);if(c)return c;if(CI.size>300000)CI.clear();c=colMix(x,z);CI.set(key,c);return c}
+/* column cache in two generations: when the current one fills, it becomes the old one and a fresh one starts; anything
+   still in use is copied forward on its next lookup. So the ground round you is never thrown away wholesale (the old
+   single cache was smaller than the area in view at the default view distance, so it was wiped again and again). */
+const CIMAX=()=>Math.max(260000,Math.round(((2*((typeof SET!=='undefined'&&SET.rd)||18)+5)**2)*256*.7));
+function col(x,z){const key=x*65536+z;let c=CI.get(key);if(c)return c;c=CI2.get(key);if(!c)c=colMix(x,z);if(CI.size>CIMAX()){CI2=CI;CI=ciNew()}CI.set(key,c);return c}
 function outsideW(x,z){const o=Math.max(Math.abs(x)-BOX.x,Math.abs(z)-BOX.z,0);return o<=0?0:smooth(0,BOX.blend,o)}
 /* the Northern Sea: real open ocean along the whole north coast, carrying on past the edge of the map */
 const NSEA={z:-4450,amp:190,blend:260};

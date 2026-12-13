@@ -24,7 +24,8 @@ function unloadChunk(key,c){freeChunk(c);if(c.omesh){gl.deleteBuffer(c.omesh.b);
 function has8(c){for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if((a||b)&&!CHUNKS.has(ck(c.cx+a,c.cz+b)))return false;return true}
 function updChunks(budget){const t0=performance.now(),pcx=Math.floor(P.x/CH),pcz=Math.floor(P.z/CH),R=SET.rd;
  /* near to far, ring by ring: generate ring r+1 then mesh ring r, so close terrain is never stuck behind distant generation */
- const ring=(r,fn)=>{for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;if(fn(dx,dz)===false)return false}return true};
+ /* within each ring, the chunks in front of you come first, so new land fills in where you're looking */const fw=typeof fwd==='function'?fwd():{x:0,z:-1},RC=updChunks._rc||(updChunks._rc={v:0});{const fl=Math.hypot(fw.x,fw.z)||1;if(RC.fx==null||(RC.fx*fw.x+RC.fz*fw.z)/fl<.97){RC.fx=fw.x/fl;RC.fz=fw.z/fl;RC.v++}}
+ const ring=(r,fn)=>{let L=RC[r];if(!L){L=[];for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++)if(Math.max(Math.abs(dx),Math.abs(dz))===r)L.push([dx,dz]);RC[r]=L}if(r>1&&L._v!==RC.v){L._v=RC.v;const fx=fw.x,fz=fw.z;L.sort((a,b)=>(b[0]*fx+b[1]*fz)/Math.hypot(b[0],b[1])-(a[0]*fx+a[1]*fz)/Math.hypot(a[0],a[1]))}for(const[dx,dz]of L)if(fn(dx,dz)===false)return false;return true};
  for(let r=0;r<=R;r++){
   for(let g=r;g<=Math.min(r+1,R+1);g++)if(ring(g,(dx,dz)=>{const key=ck(pcx+dx,pcz+dz);if(!CHUNKS.has(key)){const c=genChunk(pcx+dx,pcz+dz);applyEdits(c);CHUNKS.set(key,c);spawnEnts(c);/* neighbours never need redoing: a chunk is only meshed once all 8 around it exist */if(performance.now()-t0>budget)return false}})===false)return false;
   if(ring(r,(dx,dz)=>{const c=CHUNKS.get(ck(pcx+dx,pcz+dz));if(c&&(c.dirty||c.odirty)){if(c.dirty){if(!has8(c))return;meshChunk(c);c.meshed=1}if(c.odirty)bakeObjs(c);if(performance.now()-t0>budget)return false}})===false)return false}
