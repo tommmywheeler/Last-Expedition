@@ -50,11 +50,13 @@ return P}
 /* an uneven conifer tier: drooping, ragged skirt with an off-centre tip */
 function tier(x,y,z,r,h,n,col,rng,snow){const ax=(rng()-.5)*r*.18,az=(rng()-.5)*r*.18,apex=[x+ax,y+h,z+az],rim=[];for(let i=0;i<n;i++){const a=i/n*TAU+rng()*.35,rr=r*(.78+rng()*.4),dr=-(rng()*.35+.05)*h*.5;rim.push([x+Math.cos(a)*rr,y+dr,z+Math.sin(a)*rr])}
  /* underside goes clearly DOWN to the trunk (it used to rise to nearly the same slope as the lowest band of needles, and the two flickered) */const und=[x,y-h*.08,z];
- const mids=[];for(let i=0;i<n;i++){const b0=rim[i],b1=rim[(i+1)%n],mid=[(b0[0]+b1[0])/2*.86+x*.14,y+h*.18,(b0[2]+b1[2])/2*.86+z*.14];mids.push(mid);/* each facet has a slight fold, so it isn't a perfect flat cone */tri(b0,apex,mid,col,0,((i*5)%3-1)*.07);tri(mid,apex,b1,col,0,((i*3)%3-1)*.07);tri(b0,mid,b1,lit(col,.9));tri(b1,und,b0,lit(col,.62))}
- if(snow){/* snow lies ON each folded facet (two pieces per facet, following the fold), lifted a little off the needles along the facet, covering the top half */
-  /* only the top tier gets snow now: a clean cap on the tip */const S=.6,up=.2,snowC=[.92,.95,1];const lift=(p,q,rr)=>{/* push point p out along the facet's normal (approx: away from the trunk axis and up) */const dx=p[0]-x,dz=p[2]-z,l=Math.hypot(dx,dz)||1;return[p[0]+dx/l*up*.6,p[1]+up,p[2]+dz/l*up*.6]};
-  const ap=[apex[0],apex[1]+up,apex[2]];for(let i=0;i<n;i++){const b0=rim[i],b1=rim[(i+1)%n],m=mids[i];const at=(q)=>lift([apex[0]+(q[0]-apex[0])*S,apex[1]+(q[1]-apex[1])*S,apex[2]+(q[2]-apex[2])*S]);
-   const p0=at(b0),pm=at(m),p1=at(b1);tri(p0,ap,pm,snowC);tri(pm,ap,p1,snowC)}}}
+ /* snowy top tier: the tip of each facet IS the snow (needles stop at the snow line), so the snow sits flush with no gap and nothing to flicker against */
+ const S=.6,snowC=[.92,.95,1],at=q=>[apex[0]+(q[0]-apex[0])*S,apex[1]+(q[1]-apex[1])*S,apex[2]+(q[2]-apex[2])*S];
+ for(let i=0;i<n;i++){const b0=rim[i],b1=rim[(i+1)%n],mid=[(b0[0]+b1[0])/2*.86+x*.14,y+h*.18,(b0[2]+b1[2])/2*.86+z*.14];/* each facet has a slight fold, so it isn't a perfect flat cone */
+  const f0=((i*5)%3-1)*.07,f1=((i*3)%3-1)*.07;
+  if(snow){const s0=at(b0),sm=at(mid),s1=at(b1);tri(b0,s0,sm,col,0,f0);tri(b0,sm,mid,col,0,f0);tri(s0,apex,sm,snowC);tri(mid,sm,s1,col,0,f1);tri(mid,s1,b1,col,0,f1);tri(sm,apex,s1,snowC)}
+  else{tri(b0,apex,mid,col,0,f0);tri(mid,apex,b1,col,0,f1)}
+  tri(b0,mid,b1,lit(col,.9));tri(b1,und,b0,lit(col,.62))}}
 /* square-section frustum between two points in the x-y plane */
 function bar(p0,p1,r0,r1,col,rz0,rz1){const dx=p1[0]-p0[0],dy=p1[1]-p0[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;rz0=rz0??r0;rz1=rz1??r1;
  const ring=(p,r,rz)=>[[p[0]+nx*r,p[1]+ny*r,(p[2]||0)+rz],[p[0]-nx*r,p[1]-ny*r,(p[2]||0)+rz],[p[0]-nx*r,p[1]-ny*r,(p[2]||0)-rz],[p[0]+nx*r,p[1]+ny*r,(p[2]||0)-rz]];
