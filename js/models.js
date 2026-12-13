@@ -257,11 +257,10 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   lpLoft([lpJ([0,-.4,1.2],1.8,2.3,8,90),lpJ([0,.3,-.6],1.9,2.2,8,91)],C2,false,false);/* neck */
   if(window._HPon){const m=XF;window._HP=[m[9]-m[6]*2.4,m[10]-m[7]*2.4,m[11]-m[8]*2.4]}
   X.t(0,.5,-.6);{const W_=FX?1:1.12,Ln=FX?1:.95;X.s(W_,W_,Ln);
-   lpLoft([lpRB([0,.2,1],1.7,1.8,.6),lpRB([0,.6,-.9],2.25,1.95,.7),lpRB([0,.55,-2.75],2.1,1.8,.6)],[C2,C],false,true,Lt);/* a big bevelled box head with a broad flat face */
+   lpLoft([lpRB([0,.45,1],1.8,1.75,.6),lpRB([0,.55,-.9],2.25,1.85,.7),lpRB([0,.5,-2.75],2.1,1.75,.6)],[C,C],false,true,Lt);/* a big bevelled box head with a broad flat face */
    tz(0,-.75,-2.5,1.7,.55, -.75,-2.8,1.62,.5,Lt);/* white cheeks across the lower face */
    tz(0,-.25,-2.7,1.1,.75, -.35,-4.9,.75,.52,C,Lt);tz(0,-1.05,-2.75,.92,.3, -.9,-4.7,.6,.2,Lt);/* boxy snout, white jaw */
    tz(0,.06,-4.75,.5,.3, .02,-5.2,.42,.26,Bk);/* nose */
-   tz(0,1.8,-2.4,2.05,.32, 1.72,-2.98,1.95,.26,C2);/* brow */
    lpLoft([lpRB([0,-.5,1.4],2.3,2.4,.8),lpRB([0,-.2,0],2.6,2.5,.9)],C2,false,false);/* fur collar where head meets neck */
    for(const s of[-1,1]){lpLoft([lpJ([s*1.9,-.55,-.4],.55,.8,5,910+s),lpJ([s*2.55,-.95,.7],.35,.5,5,912+s)],FX?Lt:C2,true,[s*3.05,-1.25,1.5]);/* cheek tufts */
     lpEye6(s,1.12,.95,-2.84,.05,.95,FX?[.12,.07,.02]:[.08,.06,.03]);
@@ -283,7 +282,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   tz(0,-.32,-4.9,.44,.26, -.36,-5.25,.38,.22,Hf);/* nose */
   tz(0,-.68,-4.2,.76,.63, -.7,-4.42,.74,.62,Pl);/* pale band behind the nose */tz(0,-1.25,-3.2,.6,.25, -1.25,-4.6,.5,.2,Pl);/* white chin */
   tz(0,-1.4,.2,.9,.7, -1,-1.2,.8,.6,Pl);/* white throat patch */
-  for(const s of[-1,1]){lpEyeRing(s,.98,.62,-2.23,.12,.92,Pl);lpEye6(s,.98,.62,-2.26,.12,.92);lpLoft([lpJ([s*1.2,.9,-.2],.55,.28,6,140),lpJ([s*2.3,1.7,.1],.62,.32,6,141)],C2,true,[s*3,2.2,.2]);lpLoft([lpJ([s*1.35,.95,-.5],.35,.1,6,142),lpJ([s*2.25,1.65,-.25],.38,.1,6,143)],Pl,true,[s*2.85,2.1,-.15])}
+  for(const s of[-1,1]){lpEye6(s,.98,.62,-2.26,.12,.92);lpLoft([lpJ([s*1.2,.9,-.2],.55,.28,6,140),lpJ([s*2.3,1.7,.1],.62,.32,6,141)],C2,true,[s*3,2.2,.2]);lpLoft([lpJ([s*1.35,.95,-.5],.35,.1,6,142),lpJ([s*2.25,1.65,-.25],.38,.1,6,143)],Pl,true,[s*2.85,2.1,-.15])}
 
   for(const s of[-1,1]){
    if(A_.antler){X.push();X.t(s*.9,1.5,-.6);if(RD){X.r(2,s*-.25);X.r(0,.5);box(-.3,0,-.3,.3,6,.3,An);for(const[y,l]of[[1.6,2.6],[3.6,2.2],[5.4,1.6]]){X.push();X.t(0,y,0);X.r(0,-.9);box(-.25,0,-.25,.25,l,.25,An);X.pop()}X.t(0,6,0);X.r(0,-.6);box(-.3,0,-.3,.3,2.6,.3,An);X.pop()}
