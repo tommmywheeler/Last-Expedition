@@ -6,7 +6,7 @@ const ov=$('#ov'),o2=ov.getContext('2d');
 function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s)+src);return s}
 function prog(vs,fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name.replace('[0]','')]=gl.getUniformLocation(p,a.name)}return{p,u}}
 const LIGHTS_GLSL=`uniform vec4 uL[12];uniform vec3 uLC[12];vec3 plight(vec3 w){vec3 s=vec3(0);for(int i=0;i<12;i++){float d=length(w-uL[i].xyz);float k=max(0.,1.-d/uL[i].w);s+=uLC[i]*k*k;}return s;}`;
-const FOG_GLSL=`uniform vec3 uFog;uniform float uFogN,uFogF;vec3 grade(vec3 c){float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,.74);return c*vec3(.95,.93,.86);}vec3 fog(vec3 c,float d){float f=clamp((d-uFogN)/(uFogF-uFogN),0.,1.);f=f*f*(3.-2.*f);return mix(grade(c),uFog,f);}`;
+const FOG_GLSL=`uniform vec3 uFog;uniform float uFogN,uFogF;vec3 grade(vec3 c){float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,.74);return c*vec3(.95,.93,.86);}vec3 fog(vec3 c,float d){float f=clamp((d-uFogN)/(uFogF-uFogN),0.,1.);f=mix(f*f,1.-(1.-f)*(1.-f),f);f=mix(f,f*f*(3.-2.*f),.5);return mix(grade(c),uFog,f);}`;
 /* chunk program */
 const PC=prog(`#version 300 es
 layout(location=0)in vec3 aP;layout(location=1)in float aT;layout(location=2)in vec2 aC;layout(location=3)in float aS;layout(location=4)in float aF;
