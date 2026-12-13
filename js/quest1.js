@@ -216,7 +216,7 @@ window.toggleDevPanel=function(){if(DP){DP.remove();DP=null;return}try{document.
  const animals=Object.keys(ANIM).filter(k=>!ANIM[k].legend).sort().map(k=>`<option value="${k}">${ANIM[k].n}</option>`).join('');
  const B=(id,t)=>`<button data-a="${id}">${t}</button>`;
  DP.innerHTML=`<div class="dpw"><div class="dph">Developer panel <span>Ctrl/⌘+S to close</span><button data-a="close" class="x">✕</button></div>
- <div class="dps"><h4>Views</h4>${B('dev','Dev mode (animal labels, trails)')}${B('tp','Teleport map')}${B('obs','Observer mode (animals ignore you)')}${B('tags','Show animals around you')}${B('heat','Escape heatmap')}${B('trails','Game-trail overlay')}${B('perf','Performance meter')}</div>
+ <div class="dps"><h4>Views</h4>${B('dev','Dev mode (animal labels, trails)')}${B('tp','Teleport map')}${B('obs','Observer mode (animals ignore you)')}${B('tags','Show animals around you')}${B('heat','Escape heatmap')}${B('trails','Game-trail overlay')}${B('perf','Performance meter')}${B('spec','Spectator mode (Ctrl/⌘+D)')}</div>
  <div class="dps"><h4>Spawn</h4><select id="dpsp">${animals}</select> size <input id="dpsz" type="number" min="0.4" max="3" step="0.1" value="1">${B('spawn','Spawn')}</div>
  <div class="dps"><h4>World</h4>${B('t6','Dawn')}${B('t12','Midday')}${B('t18','Dusk')}${B('t0','Midnight')}<br>Weather level <select id="dpwx"><option value="">natural</option>${[1,2,3,4,5,6,7,8,9,10].map(i=>`<option>${i}</option>`).join('')}</select>${B('wx','Set')}</div>
  <div class="dps"><h4>Player</h4>${B('kit','Give full kit')}${B('heal','Heal, feed and warm')}${B('home','Teleport to Brackenford')}${B('site','Teleport to deer grounds')}</div>
@@ -229,12 +229,12 @@ window.toggleDevPanel=function(){if(DP){DP.remove();DP=null;return}try{document.
 #devpanel h4{margin:10px 0 6px;color:#e8c878;font:15px 'RS',sans-serif;border-bottom:1px solid #4a3a22;padding-bottom:3px}
 #devpanel button{background:#3a2c1a;color:#f0e4c8;border:1px solid #7a6234;border-radius:4px;padding:5px 9px;margin:0 6px 6px 0;font:13px system-ui;cursor:pointer}#devpanel button:hover{background:#5a4426}#devpanel button.on{background:#6a5a1a;border-color:#ffd040}
 #devpanel select,#devpanel input[type=number]{background:#1a140c;color:#f0e4c8;border:1px solid #7a6234;border-radius:4px;padding:4px;margin:0 6px 6px 0}#devpanel label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}`;document.head.appendChild(st)}
- const sync=()=>{const on={obs:P.invis,tags:P.tags,heat:typeof HEAT!=='undefined'&&HEAT.show,trails:window.__trailX,perf:window.PERFON,dev:typeof DEVM!=='undefined'&&DEVM.on};DP.querySelectorAll('button[data-a]').forEach(b=>b.classList.toggle('on',!!on[b.dataset.a]));DP.querySelector('#dpq').textContent=Q1.s>=5?'Complete.':`Step ${Q1.s+1} of 5 — ${stepText()}`};sync();
+ const sync=()=>{const on={spec:window.SPEC,obs:P.invis,tags:P.tags,heat:typeof HEAT!=='undefined'&&HEAT.show,trails:window.__trailX,perf:window.PERFON,dev:typeof DEVM!=='undefined'&&DEVM.on};DP.querySelectorAll('button[data-a]').forEach(b=>b.classList.toggle('on',!!on[b.dataset.a]));DP.querySelector('#dpq').textContent=Q1.s>=5?'Complete.':`Step ${Q1.s+1} of 5 — ${stepText()}`};sync();
  DP.addEventListener('mousedown',e=>{e.stopPropagation();if(e.target===DP)toggleDevPanel()});DP.addEventListener('keydown',e=>e.stopPropagation());
  DP.querySelector('#dpkeys').onchange=e=>{window.DEVON=e.target.checked;try{localStorage.setItem('tle_devkeys',window.DEVON?'1':'0')}catch(_){}};
  DP.addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;const rc=c=>{try{runCommand(c)}catch(_){}};
   switch(a){case'close':return toggleDevPanel();
-   case'dev':devToggle();break;case'tp':toggleDevPanel();window.__mapTP=true;openMap();return;
+   case'spec':toggleSpec();break;case'dev':devToggle();break;case'tp':toggleDevPanel();window.__mapTP=true;openMap();return;
    case'obs':P.invis=!P.invis;if(P.invis)for(const m of MOBS)if(m.tgt)m.tgt=0;msg(P.invis?'Observer mode on.':'Observer mode off.');break;
    case'tags':P.tags=!P.tags;break;case'heat':if(typeof HEAT!=='undefined')HEAT.show=!HEAT.show;break;case'trails':window.__trailX=!window.__trailX;break;
    case'perf':rc('/perf');break;
@@ -260,3 +260,14 @@ try{if(localStorage.getItem('eb_perf')!=='1'){window.PERFON=false}}catch(e){}
   /* the settings screen lists the developer panel instead of the dev keys */
  }catch(e){console.error(e)}})();
 })();
+
+/* ---------- 4. spectator mode (Ctrl/⌘+D): dev view + invisible + click-the-map teleport + the / command console ---------- */
+window.SPEC=false;
+{const st=document.createElement('style');st.textContent=`#specb{position:fixed;left:50%;top:94px;transform:translateX(-50%);z-index:21;pointer-events:none;font:16px 'RSQuill',serif;color:#ffd040;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.7);display:none;text-align:center}#specb small{display:block;white-space:nowrap;font:12px system-ui;color:#e8d8b0}body.spec #invisb{display:none!important}`;document.head.appendChild(st);
+ const b=document.createElement('div');b.id='specb';b.innerHTML='Spectator mode<small>Invisible · M map: click to teleport · / for commands · Ctrl/⌘+D to leave</small>';document.body.appendChild(b);
+ window.toggleSpec=function(){const on=window.SPEC=!window.SPEC;
+  if(typeof DEVM!=='undefined'&&DEVM.on!==on)try{devToggle()}catch(e){}
+  P.invis=on;if(on)for(const m of MOBS)if(m.alive){m.tgt=0;m.fleeT=0;m.watch=0;m.spooked=0}
+  document.body.classList.toggle('spec',on);b.style.display=on?'block':'none';
+  msg(on?'Spectator mode on — type /animals or /watch grizzly.':'Spectator mode off.',on?'#060':'#333');try{dirty()}catch(e){}};
+ const _om=openMap;window.openMap=openMap=function(){if(window.SPEC)window.__mapTP=true;return _om.apply(this,arguments)}}
