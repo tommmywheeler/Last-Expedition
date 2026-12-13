@@ -230,7 +230,7 @@ function goalRoute(m,gx,gz){if(!routeBudget())return null;const Gd=routeGrid(m);
   if(best<0)return null;const pts=routePts(Gd,F,best);return pts.length?{pts,i:0}:null}
 /* stuck while going somewhere (not fleeing): walk the real route */
 {const _em10=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em10(m,dt,dp);if(!isWildLand(m)||m.cub)return r;const now=performance.now();
-  if((m.fleeT||0)>now)return r;/* fleeing has its own planner */
+  if((m.fleeT||0)>now)return r;/* fleeing has its own planner */if(now-(m._tw||0)<600){m._gr=null;m._gs=null;return r}/* the trail walker steers its own animals; a second steer fights it */
   const R=m._gr;if(R){if(now>R.until||!r){m._gr=null}else{let q=R.pts[R.i];while(q&&Math.hypot(q[0]-m.x,q[1]-m.z)<1.8){R.i++;q=R.pts[R.i]}if(q)return[q[0],q[1],Math.max(.6,r[2]||1)];m._gr=null}}
   if(!r)return r;const far=Math.hypot(r[0]-m.x,r[1]-m.z)>2.5;const S=m._gs;
   if(!far){m._gs=null;return r}
@@ -483,3 +483,15 @@ function _tnear(m){const r=(typeof mobSize==='function'?mobSize(m):1)*.5+1.2;win
   for(const deg of order){const a=a0+deg*Math.PI/180,sx=Math.sin(a),sz=Math.cos(a);const run=runClear(m.x,m.z,sx,sz,25);if(run<18)continue;const hv=heatAt(m.x+sx*18,m.z+sz*18);if(hv!=null&&hv<.25&&deg!==0&&Math.abs(deg)<100)continue;if(hv!=null&&hv<.25&&deg===0)continue;
    if(deg!==0)m._fs={a,a0,side:deg>0?1:-1,until:now+3500};else m._fs=null;m._fr=null;return[m.x+sx*9,m.z+sz*9,r[2]||1.6]}
   return r/* boxed in: the planner's route */}}
+
+/* WATER THAT'S RIGHT THERE — the trail walker picks the drinking spot that's nearest *along the trails*, which can be
+   all the way round a lake when there's a perfectly good spot 40 m away across open ground. Now, if a spot within
+   ~55 m can be walked to directly (checked on the walkable-ground map, so no swimming), and that's clearly shorter
+   than the trail route, the animal walks straight there. */
+{const _dr=drinkRoute;window.drinkRoute=drinkRoute=function(x,z,R){const r=_dr.apply(this,arguments);
+  let near=[];try{near=drinkSpots().filter(s=>Math.hypot(s.x-x,s.z-z)<55).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z)).slice(0,4)}catch(e){}if(!near.length)return r;
+  let tl=Infinity;if(r&&r.path&&r.path.length){tl=Math.hypot(r.path[0][0]-x,r.path[0][1]-z);for(let i=1;i<r.path.length;i++)tl+=Math.hypot(r.path[i][0]-r.path[i-1][0],r.path[i][1]-r.path[i-1][1]);if(r.s)tl+=Math.hypot(r.s.x-r.path[r.path.length-1][0],r.s.z-r.path[r.path.length-1][1])}
+  const Gd=routeGrid({x,z},false),F=routeFlood(Gd,x,z,null),{N,ox,oz}=Gd;
+  for(const s of near){let bk=-1,bd=1e9;const ci=Math.round((s.x-ox)/RG),cj=Math.round((s.z-oz)/RG);for(let dj=-2;dj<=2;dj++)for(let di=-2;di<=2;di++){const i=ci+di,j=cj+dj;if(i<0||j<0||i>=N||j>=N)continue;const k=j*N+i;if(F.from[k]===-2)continue;const d=Math.hypot(ox+i*RG-s.x,oz+j*RG-s.z);if(d<bd){bd=d;bk=k}}
+   if(bk<0||bd>4)continue;const L=F.dist[bk]+bd;if(L*1.4+25<tl){const pts=routePts(Gd,F,bk);return{...(r||{}),path:pts.length?pts:[[x,z]],s}}}
+  return r}}

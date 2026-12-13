@@ -220,7 +220,7 @@ function twOffPoint(lead){/* somewhere to browse, a few steps off the trail, tha
   if(!walkable(lead.x,lead.z,x,z))continue;let clear=true;try{for(let f=.25;f<=1&&clear;f+=.25){const px=lead.x+(x-lead.x)*f,pz=lead.z+(z-lead.z)*f;for(const t of trunksNear(px,pz))if(Math.hypot(t.x-px,t.z-pz)<t.r+1){clear=false;break}}}catch(e){}if(clear)return[x,z]}return null}
 function twLeadTarget(g,m,now,dt){const W=g.tw;const thirsty=g.mem.some(q=>q.alive&&(q.thirst??100)<35);
  const follow=(f)=>{/* walk the current route */while(W.ri<W.route.length&&Math.hypot(W.route[W.ri][0]-m.x,W.route[W.ri][1]-m.z)<1.8)W.ri++;if(W.ri>=W.route.length)return null;const p=W.route[W.ri];return[p[0],p[1],f]};
- if(thirsty&&now>W.nextDrink&&!W.mode.startsWith('drink')&&W.mode!=='join'){const r=drinkRoute(m.x,m.z,320);if(r&&r.path){W.mode='drink';W.route=r.path.concat([[r.s.x,r.s.z]]);W.ri=0;W.spot=r.s;W.back=null}else W.nextDrink=now+30000}
+ if(thirsty&&now>W.nextDrink&&!W.mode.startsWith('drink')&&(W.mode!=='join'||drinkSpots().some(s_=>Math.hypot(s_.x-m.x,s_.z-m.z)<55))){const r=drinkRoute(m.x,m.z,320);if(r&&r.path){W.mode='drink';W.route=r.path.concat([[r.s.x,r.s.z]]);W.ri=0;W.spot=r.s;W.back=null}else W.nextDrink=now+30000}
  /* nothing may hang: a leg that takes far too long is given up */if(W.mode!==W._m){W._m=W.mode;W._t=now}const age=now-W._t;
  if((W.mode==='explore'&&!W.until||W.mode==='return'||W.mode==='join')&&age>25000){if(W.mode==='explore'){W.mode='return';W.route=[W.back];W.ri=0}else{const n=joinTrail(m,60);if(n){W.T=n.T;W.j=nearIdx(n.T,n.x,n.z)}W.mode='trail'}}
  if(W.mode==='drink'&&age>240000){W.mode='trail';W.nextDrink=now+30000}
