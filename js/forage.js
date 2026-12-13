@@ -546,3 +546,12 @@ window.FLEE_SIMPLE=true;
   d.innerHTML=`<input type="checkbox" ${on?'checked':''} style="width:18px;height:18px;cursor:pointer"><span>Smooth edges (anti-aliasing) — stops trees and snow shimmering; slightly slower. <i style="opacity:.7">Applies after reloading the page.</i></span>`;
   const cb=d.querySelector('input');d.onclick=e=>{if(e.target!==cb)cb.checked=!cb.checked;try{localStorage.setItem('eb_aa',cb.checked?'1':'0')}catch(x){}try{msg('Smooth edges '+(cb.checked?'on':'off')+' — reload the page to apply.','#333')}catch(x){}};
   const tc=host.querySelector('h3.ph');if(tc)host.insertBefore(d,tc);else host.appendChild(d)}catch(e){}}}
+
+/* FLAT COLOURS (test look): turns off the fine speckle the colour shader adds to every surface — ground, snow, trees,
+   rocks, animals — leaving plain flat-shaded colours. /flat flips it instantly; Settings has the same switch. */
+window.FLATK=(()=>{try{return localStorage.getItem('eb_flat')==='1'?0:1}catch(e){return 1}})();
+{const _sc=setCommon;window.setCommon=setCommon=function(p,l){_sc(p,l);if(p&&p.u&&p.u.uTexK)gl.uniform1f(p.u.uTexK,window.FLATK)}}
+{const _rc=runCommand;window.runCommand=runCommand=function(t){if((t||'').trim().toLowerCase()==='/flat'){FLATK=FLATK?0:1;try{localStorage.setItem('eb_flat',FLATK?'0':'1')}catch(e){}try{msg(FLATK?'Textured colours (the speckle is back).':'Flat colours — no speckle texture. Type /flat again to switch back.','#333')}catch(e){}return}return _rc.apply(this,arguments)}}
+{const _pt=pauseTab;window.pauseTab=pauseTab=function(t){_pt(t);if(t!=='settings')return;try{const host=document.querySelector('#pausew .pbody');if(!host||host.querySelector('#flatRow'))return;const d=document.createElement('div');d.id='flatRow';d.style.cssText='margin:10px 0;display:flex;gap:10px;align-items:center;cursor:pointer';
+  d.innerHTML=`<input type="checkbox" ${FLATK?'':'checked'} style="width:18px;height:18px;cursor:pointer"><span>Flat colours (no speckle texture) — try it with /flat</span>`;const cb=d.querySelector('input');d.onclick=e=>{if(e.target!==cb)cb.checked=!cb.checked;FLATK=cb.checked?0:1;try{localStorage.setItem('eb_flat',cb.checked?'1':'0')}catch(x){}};
+  const ref=host.querySelector('#aaRow')||host.querySelector('h3.ph');if(ref)host.insertBefore(d,ref);else host.appendChild(d)}catch(e){}}}

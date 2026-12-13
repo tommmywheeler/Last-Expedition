@@ -40,10 +40,10 @@ layout(location=0)in vec3 aP;layout(location=1)in vec3 aCol;layout(location=2)in
 uniform mat4 uVP;uniform vec3 uCam;out vec3 vC;out vec2 vUV;out float vS,vD;out vec3 vW;
 void main(){gl_Position=uVP*vec4(aP,1.);vC=aCol;vUV=aUV;vS=aS;vD=length(aP-uCam);vW=aP;}`,
 `#version 300 es
-precision highp float;uniform float uDay;uniform vec3 uAmb;uniform float uHand;uniform float uGhost;${FOG_GLSL}${LIGHTS_GLSL}
+precision highp float;uniform float uDay;uniform vec3 uAmb;uniform float uHand;uniform float uGhost;uniform float uTexK;${FOG_GLSL}${LIGHTS_GLSL}
 in vec3 vC;in vec2 vUV;in float vS,vD;in vec3 vW;out vec4 o;
 float hh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-void main(){float n=hh(floor(vUV*8.))*.14-.07;vec3 c=vC*(1.+n);vec3 lit;
+void main(){float n=(hh(floor(vUV*8.))*.14-.07)*uTexK;vec3 c=vC*(1.+n);vec3 lit;
  if(vS>1.5)lit=c;else lit=c*(vS*(uAmb*uDay+vec3(.05))+plight(vW)*vS);
  o=vec4(uHand>.5?grade(lit):fog(lit,vD),1.);if(uGhost>2.5){o.a=.5;}else if(uGhost>0.){o.rgb=mix(o.rgb,vec3(.55,.85,1.)*(uGhost>1.5?vec3(1.6,.55,.5):vec3(1.)),.35);o.a=.42;}}`);
 /* sky program */
