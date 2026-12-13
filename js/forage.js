@@ -402,3 +402,38 @@ const TIREK=k=>['grizzly','brownbear','blackbear','polar','sunbear','specbear'].
 /* tiring hunters slow down: full pace → about half over the tiring spell */
 {const _mf7=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z;_mf7(m,dt);const g=m.eco&&m.eco.g;if(!g||g.state!=='hunt'||!g._tire||g._tire.stop)return;
   const p=Math.min(1,(performance.now()-g._tire.t0)/6000),k=1-.5*p;m.x=ox+(m.x-ox)*k;m.z=oz+(m.z-oz)*k;if(m.spd)m.spd*=k}}
+
+/* ======================================================================
+   WEATHER BY PLACE — a 1–10 weather level that's worked out for wherever you are:
+     1 clear · 2 fair · 3 cloudy · 4 rain (snow when cold) · 5–10 storm 1–6 (blizzards when cold)
+   level = local weather (drifts slowly, different from area to area, 1–5)
+         + how harsh the region is (Far North +3, Northern Wilds +2, Northern Marches +1)
+         + night (up to +2 after dark, a bit more in the cold north)
+         + height (up to +3 on high mountains)
+         + passing fronts (now and then, +1 to +4)
+         − a calm spell (about 1 day in 8 a place gets a clear window, −4)
+   So Three Fingers Lookout is nearly always snowing or storming, with the odd clear morning; the snowy north snows
+   some days and nearly every night; the Heartlands are mostly fair. It never jumps: it moves about one level every
+   half minute towards where it's heading, so storms build and clear. Temperature, wind, fog, visibility, fires and
+   shelters all follow it through the existing weather code.
+   ====================================================================== */
+const WXN=(()=>{const h=(a,b,c)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-Math.floor(s)};const sm=t=>t*t*(3-2*t);
+  return(x,y,t)=>{const xi=Math.floor(x),yi=Math.floor(y),ti=Math.floor(t),xf=sm(x-xi),yf=sm(y-yi),tf=sm(t-ti);let v=0;
+   for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++)v+=h(xi+a,yi+b,ti+c)*(a?xf:1-xf)*(b?yf:1-yf)*(c?tf:1-tf);return v}})();
+const ZHARSH={1:3,2:1.5,3:.5,4:0,5:0,6:.3,7:.3};
+function wxLevel(x,z,y){const gt=(Date.now()-TIME0)/1000/(DAYSEC/24);/* game hours */
+  const n=WXN(x/1100,z/1100,gt/5),f=WXN(x/2600+50,z/2600,gt/3),calm=WXN(x/1600+90,z/1600,gt/9);
+  let L=1+3.4*Math.pow(n,1.6);
+  let zid=4;try{zid=zoneOf(Math.floor(x),Math.floor(z)).id}catch(e){}L+=ZHARSH[zid]||0;
+  const night=typeof DAY!=='undefined'?Math.max(0,Math.min(1,(1-DAY)/.86)):0;L+=night*(zid<=2?2:1.2);
+  let h=y;if(!isFinite(h)){try{h=col(Math.floor(x),Math.floor(z)).h}catch(e){h=SEA}}L+=Math.max(0,Math.min(3,(h-SEA-50)/40));
+  L+=Math.max(0,f-.76)*15;/* fronts */
+  if(calm<.31)L-=6.5*Math.min(1,(.31-calm)/.07);/* calm spells */
+  return Math.max(1,Math.min(10,L))}
+function wxCondFor(L){const hr=typeof hourNow==='function'?hourNow():12;if(L<2.5)return{c:'clear',lv:0};if(L<3.5)return{c:(hr>4&&hr<9&&L>3)?'fog':'cloudy',lv:0};if(L<4.5)return{c:'rain',lv:0};return{c:'storm',lv:Math.max(1,Math.min(6,Math.floor(L-3.5)))}}
+{const _wa=wAdvance;window.wAdvance=wAdvance=function(){_wa();if(typeof P==='undefined')return;const tgt=wxLevel(P.x,P.z,P.y);
+  if(!isFinite(WX.Lf)||Math.hypot(P.x-(WX.Lx||0),P.z-(WX.Lz||0))>300)WX.Lf=tgt;else{const st=.025;WX.Lf+=Math.max(-st,Math.min(st,tgt-WX.Lf))}WX.Lx=P.x;WX.Lz=P.z;
+  const L=WX.Lf;WX.L10=Math.round(L);const C=wxCondFor(L),N=wxCondFor(Math.min(10,Math.max(1,L+(tgt-L)*2)));
+  const d0=WX.per[0]&&WX.per[0].dir||0;WX.per[0]={c:C.c,lv:C.lv,dir:d0};WX.per[1]={c:N.c,lv:N.lv,dir:d0};WX.k=.5}}
+/* /weather — what it's doing here and why */
+{const _rc=runCommand;window.runCommand=runCommand=function(t){if((t||'').trim().toLowerCase()==='/weather'){const L=WX.Lf||wxLevel(P.x,P.z,P.y);try{msg(`Weather here: level ${Math.round(L)}/10 (${WX.cond}${WX.lv?' '+WX.lv:''}), heading for ${Math.round(wxLevel(P.x,P.z,P.y))}. ${Math.round(WX.temp)}°C, feels like ${Math.round(WX.feel)}°C.`,'#333')}catch(e){}return}return _rc.apply(this,arguments)}}

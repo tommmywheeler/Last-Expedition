@@ -87,7 +87,7 @@ window.updBars=function(){updVit()};
 let wSig='';window.updWx=function(){const el=$('#wx');if(!el)return;const t=WX.temp,tc=t<COMFORT?'#8ac0f0':t>30?'#f08a50':'#f0e4c8';
  const hr=hourNow(),hh=Math.floor(hr),mm=Math.floor((hr-hh)*60/10)*10;const time=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
  const c=col(Math.floor(P.x),Math.floor(P.z));const bio=WX.town?'Brackenford':(typeof ZNAME!=='undefined'&&c.main&&ZNAME[c.zone])||BIONAME[c.b]||'';
- const sky=skyWords(),lvl=(WX.cond==='storm'||WX.cond==='blizzard')&&WX.lv?` (level ${WX.lv})`:'';
+ const sky=skyWords(),lvl=WX.L10?` (${WX.L10})`:(WX.cond==='storm'||WX.cond==='blizzard')&&WX.lv?` (level ${WX.lv})`:'';
  const sig=[Math.round(t),sky,lvl,time,bio].join('|');if(sig===wSig)return;wSig=sig;
  const ti=t<COMFORT?'cold':t>26?'hot':'mild';const sev=(WX.cond==='storm'||WX.cond==='blizzard')&&(WX.lv||0)>=3;
  el.innerHTML=`<div class="wx3"><div><img src="icons/status/${ti}-temperature.png" alt=""><b style="color:${tc}">${fmtT(t)}</b></div><div><img src="icons/weather/${wxIcon()}.png" alt=""><span>${sky}${lvl}</span>${sev?'<img class="sv" src="icons/status/severe-weather-warning.png" alt="" title="Severe weather">':''}</div><div><img src="icons/status/clock.png" alt=""><span>${time}</span></div><div><img src="icons/biome/${biomeIcon(c)}.png" alt=""><span>${bio}</span></div></div>`};
