@@ -24,7 +24,7 @@ function pwInit(){if(PW.ready)return;if(typeof loadVeins==='function')loadVeins(
    shipped in js/paths_bake.js. In play, the land beside a trail is just stamped from those numbers as it's made: no
    searching, no flood fills, no stutter. (If the world ever changes, the bake no longer matches and it's all worked out live.)
    ====================================================================== */
-const PB_VER='pb8';
+const PB_VER='pb9';
 function pbSig(){try{return(typeof planSig==='function'?planSig():'')+'|'+PB_VER+'|'+ATRAILS.length}catch(e){return null}}
 const b64e=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)};
 const b64d=str=>{const s=atob(str),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
@@ -36,6 +36,7 @@ window.pwBake=function(){pwInit();/* work out everything, everywhere */let guard
  /* tidy, re-level what changed (which can re-route and leave new ends), and tidy again until it settles */for(let it=0;it<5;it++){const n0=ATRAILS.length,st=tidyTrails();for(let q=n0;q<ATRAILS.length;q++){const T=ATRAILS[q];if(!T._graded&&!T.dead){for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}}if(!st.joined&&!st.trimmed&&!st.removed&&ATRAILS.length===n0)break}
  finalPrune();
  for(let q=0;q<ATRAILS.length;q++)processTrail(ATRAILS[q]);
+ throughBranches();
  for(let q=0;q<ATRAILS.length;q++){const T=ATRAILS[q];if(!T._graded){for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}}
  const r2=v=>Math.round(v*100)/100,rp=a=>a.map(q=>[r2(q[0]),r2(q[1])]);const T0=PW.n0;
  const trails=ATRAILS.map((T,i)=>{const o={};if(T.dead)return{dead:1};if(i>=T0||T._pmod){o.pts=rp(T.pts);o.kind=T.kind;if(T.branch)o.branch=1;o.par=T._par??null}if(T._dq)o.dq=[rleEnc(T._dq),T._dq.length];return o});
@@ -331,3 +332,16 @@ function finalPrune(){let trim=0,rm=0;const changed=new Set();for(const T of ATR
    for(let q=1;q<n;q++){const i=end?n-1-q:q;if(otherNear(P_[i][0],P_[i][1],8,T)){k=i;break}}
    if(k>=0&&(end?k>=1:k<=n-2)){unindexTrail(T);T.pts=end?P_.slice(0,k+1):P_.slice(k);T._pmod=1;indexTrailGrid(T);changed.add(T);trim++}else{unindexTrail(T);T.dead=1;rm++}}}
  for(const T of changed)if(!T.dead){T._graded=0;T._dq=null;T.cum=null;T._rr=T._wr=9;gradeTrail(T)}for(const U of ATRAILS)U.links=null;console.log('prune',trim,rm)}
+
+/* A water branch that climbs up a mountainside to a tarn or spring is a dead end up a hill. Where another trail can be
+   reached from the top over walkable ground, carry the branch on to it so it becomes a through trail (the water is now a
+   stop on the way, and animals have a reason to go over the top); otherwise it stays a branch. */
+function throughBranches(){let n=0;const H=(x,z)=>baseCol(Math.floor(x),Math.floor(z)).h;
+ for(const T of ATRAILS.slice()){if(T.dead||!T.branch||T.pts.length<2)continue;const a=T.pts[0],e=T.pts[T.pts.length-1];if(H(e[0],e[1])-H(a[0],a[1])<15)continue;
+  let best=null;const cx=Math.floor(e[0]/ATC),cz=Math.floor(e[1]/ATC),rr=Math.ceil(250/ATC);
+  for(let i=-rr;i<=rr;i++)for(let j=-rr;j<=rr;j++){const G=ATGRID.get((cx+i)*100003+cz+j);if(!G)continue;for(const[ax,az,bx,bz,U]of G){if(U===T||U.dead||U.branch||U.kind==='road'||U.id===T._par)continue;const ex=bx-ax,ez=bz-az,l2=ex*ex+ez*ez||1;let t=((e[0]-ax)*ex+(e[1]-az)*ez)/l2;t=t<0?0:t>1?1:t;const px=ax+ex*t,pz=az+ez*t,d=Math.hypot(e[0]-px,e[1]-pz);
+    /* must actually be across/over the top, not back down where the branch came from */if(d<25||Math.hypot(px-a[0],pz-a[1])<60)continue;if(d<=250&&(!best||d<best.d))best={U,x:px,z:pz,d}}}
+  if(!best)continue;let path=null;try{path=slopePath(e[0],e[1],best.x,best.z,40)||slopePath(e[0],e[1],best.x,best.z,90)}catch(x){}if(!path||path.length<2)continue;
+  let L=0;for(let i=1;i<path.length;i++)L+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);if(L>best.d*2.5+40)continue;
+  unindexTrail(T);T.pts=T.pts.concat(path.slice(1),[[best.x,best.z]]);T.branch=0;T._pmod=1;T._graded=0;T._dq=null;T.cum=null;T._rr=T._wr=9;indexTrailGrid(T);best.U.links=null;n++}
+ for(const U of ATRAILS)U.links=null;console.log('through-branches',n);return n}

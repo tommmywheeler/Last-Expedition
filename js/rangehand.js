@@ -167,11 +167,11 @@ it('alden_journal',{n:'Alden Rook\'s journal',ic:'pbag',c:'#3a3a32',v:0,wt:.3,ex
 const WDEF=id=>{const d=IT[id];if(!d)return 0;if(d.wt!=null)return d.wt;if(id.includes('logs'))return 2;if(d.heal)return .5;if(d.eq)return 1.5;if(id==='coins')return 0;return .4};
 /* ---------- models: variants reuse existing shapes; new shapes for animals that need them ---------- */
 const NEWMDL={
- sheep(m,now,F,A,k,ls,mv){const W=F(A.c1),D=F('#2a2622');for(const[sx,sz,d]of[[-1,-1,1],[1,-1,-1],[-1,1,-1],[1,1,1]]){X.push();X.t(sx*2.4,6,sz*4.5);X.r(0,ls*d);box(-.8,-6,-.8,.8,0,.8,D);X.pop()}
+ sheep(m,now,F,A,k,ls,mv){const W=F(A.c1),D=F('#2a2622');for(const[sx,sz,d]of[[-1,-1,1],[1,-1,-1],[-1,1,-1],[1,1,1]]){X.push();X.t(sx*2.4,6,sz*4.5);legR(m,sx,sz,d,1,6);box(-.8,-6,-.8,.8,0,.8,D);X.pop()}
   box(-3.8,6,-6,3.8,12.5,6.5,W);box(-3.2,12.4,-5,3.2,13.4,5.5,F('#f0ece2'));X.push();X.t(0,11,-6);X.r(0,GZ(m,(!(m.spd>.4)&&now-(m.drink||0)<400||!(m.spd>.4)&&Math.sin(now/700+(m.sd??(m.sd=Math.random()*997)))>.5)?1:0)*.8);box(-1.8,-2,-4.5,1.8,2.4,0,D);box(-3,.6,-2,-1.6,1.6,-1,D);box(1.6,.6,-2,3,1.6,-1,D);X.pop()},
  rabbit(m,now,F,A,k,ls,mv){const C=F(A.c1),L=F('#e8dcc8');const hop=mv?Math.abs(Math.sin(m.ph*1.3))*3:0;X.t(0,hop*PXU,0);box(-2,1,-3,2,5,4,C);box(-1.6,4,-5.5,1.6,7,-2.5,C);for(const sd of[-1,1])box(sd*1.1-.5,7,-4.2,sd*1.1+.5,11.5,-3.4,C);box(-1,2.5,4,1,4.5,5.2,L);box(-.5,5,-5.7,.5,5.8,-5.4,F('#2a1a1a'))},
  cat(m,now,F,A,k,ls,mv){const C=F(A.c1),L=F(A.c2),att=now-m.anim<350?-2.5:0;
-  for(const[sx,sz,d]of[[-1,-1,1],[1,-1,-1],[-1,1,-1],[1,1,1]]){X.push();X.t(sx*2,9,sz*5.5);X.r(0,ls*d*1.2);box(-1.1,-9,-1.1,1.1,0,1.1,C);box(-1.3,-9,-1.6,1.3,-8,1.2,L);X.pop()}
+  for(const[sx,sz,d]of[[-1,-1,1],[1,-1,-1],[-1,1,-1],[1,1,1]]){X.push();X.t(sx*2,9,sz*5.5);legR(m,sx,sz,d,1.2,9);box(-1.1,-9,-1.1,1.1,0,1.1,C);box(-1.3,-9,-1.6,1.3,-8,1.2,L);X.pop()}
   box(-2.6,8,-8,2.6,13.2,8,C);box(-2.2,7.7,-6,2.2,8.3,6,L);if(A.spots)for(let i=0;i<9;i++){const zz=-6+i*1.5,xx=(i%3-1)*1.6;box(xx-.5,13.15,zz-.5,xx+.5,13.3,zz+.5,F('#2a1e12'))}
   if(A.stripes)for(let i=0;i<7;i++){const zz=-7+i*2.2;box(-2.7,9.5,zz-.35,2.7,13.3,zz+.35,F('#1e1612'))}
   X.push();X.t(0,12.5,-8+att);box(-2.4,-2.2,-5,2.4,2.4,0,C);box(-1.4,-2,-6.4,1.4,.2,-4.8,L);box(-.5,-.4,-6.6,.5,.3,-6.3,F('#1e1414'));for(const sd of[-1,1])box(sd*1.6-.6,2.4,-2.6,sd*1.6+.6,3.6,-1.4,C);box(-1.8,.6,-5.05,-.8,1.4,-4.9,F('#e8c040'));box(.8,.6,-5.05,1.8,1.4,-4.9,F('#e8c040'));X.pop();
@@ -185,7 +185,7 @@ const NEWMDL={
   X.push();X.t(0,2.6,6);for(let i=0;i<5;i++){X.r(1,sw*(1+i*.3));const w=1.8-i*.32;box(-w,-1,0,w,1-i*.12,2.6,C);X.t(0,0,2.6)}X.pop();if(A.c1==='#2e2e30')for(let i=0;i<5;i++)box(-.3,4,-4+i*2,.3,5.2,-3.2+i*2,F('#5a5a5a'))},
  snake(m,now,F,A,k,ls,mv){const C=F(A.c1),D=F(A.c2),t=now/260;let x=0,z=-6,a=0;X.push();X.t(0,0,0);box(-2,0,-10,2,2.6,-6,C);box(-1.2,1.6,-9.5,-.4,2.4,-8.8,F('#d8c040'));box(.4,1.6,-9.5,1.2,2.4,-8.8,F('#d8c040'));
   for(let i=0;i<12;i++){const off=Math.sin(t*(mv?1:.25)+i*.7)*2.2*(i/12+.2);const w=2-i*.11;box(off-w,0,z,off+w,2.2-i*.08,z+2.2,i%3?C:D);z+=2.1}X.pop()},
- tortoise(m,now,F,A,k,ls,mv){const C=F(A.c1),S=F(A.c2);for(const[sx,sz,d]of[[-1,-1,1],[1,-1,-1],[-1,1,-1],[1,1,1]]){X.push();X.t(sx*3.6,4,sz*4);X.r(0,ls*d*.4);box(-1.2,-4,-1.2,1.2,0,1.2,S);X.pop()}
+ tortoise(m,now,F,A,k,ls,mv){const C=F(A.c1),S=F(A.c2);for(const[sx,sz,d]of[[-1,-1,1],[1,-1,-1],[-1,1,-1],[1,1,1]]){X.push();X.t(sx*3.6,4,sz*4);legR(m,sx,sz,d,.4,4);box(-1.2,-4,-1.2,1.2,0,1.2,S);X.pop()}
   box(-5,3,-6,5,8,6,C);box(-4,8,-5,4,10.5,5,lit(C,1.08));box(-3,10.5,-3.5,3,11.6,3.5,lit(C,1.14));for(let i=-1;i<=1;i++)box(i*3-.2,8,-6.05,i*3+.2,10,-5.95,lit(C,.8));
   X.push();X.t(0,6,-6);X.r(0,Math.sin(now/900+(m.sd??(m.sd=Math.random()*997)))*.2);box(-1.3,-1,-5,1.3,1.6,0,S);box(-1.6,-.6,-6.6,1.6,2,-4.4,S);X.pop()},
  whale(m,now,F,A,k,ls,mv){const C=F(A.c1),L=F(A.c2),f=Math.sin(now/900)*.25;box(-9,-4,-28,9,8,10,C);box(-8,-4.4,-26,8,-3.8,8,L);box(-7,-3,-38,7,6,-28,C);box(-6,-3,10,6,5,22,C);box(-4,-2,22,4,3,32,C);

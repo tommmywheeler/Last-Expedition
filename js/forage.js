@@ -256,7 +256,7 @@ function huntWeakest(hg,pg,now){const any=pg.mem.find(q=>q.alive);if(!any)return
   const h=hg.mem.find(q=>q.alive);if(h&&Math.hypot(h.x-P.x,h.z-P.z)<150)try{msg(`The ${hg.mem.filter(q=>q.alive).length>1?plural(ANIM[h.k].n.toLowerCase())+' single':ANIM[h.k].n.toLowerCase()+' singles'} out the ${pr.cub?'young':'smallest'} ${ANIM[pr.k].n.toLowerCase()}!`,'#a40')}catch(e){}}
 /* chases end one way or another — tell the player how it went */
 setInterval(()=>{for(const g of ECO.groups){const was=g._hs;g._hs=g.state;if(was!=='hunt'||g.state==='hunt')continue;const h=g.mem.find(q=>q.alive);if(!h||Math.hypot(h.x-P.x,h.z-P.z)>150)continue;const nm=ANIM[h.k]&&ANIM[h.k].n.toLowerCase();
-  try{if(g.state==='feed')msg(`The ${plural(nm)} have made a kill.`,'#a40');else msg(`The ${plural(nm)} give up — their prey got away.`,'#a40')}catch(e){}}},500);
+  if(g._quiet){g._quiet=0;continue}try{if(g.state==='feed')msg(g.mem.filter(q=>q.alive).length>1?`The ${plural(nm)} have made a kill.`:`The ${nm} has made a kill.`,'#a40');else msg(g.mem.filter(q=>q.alive).length>1?`The ${plural(nm)} give up the chase and head back to the trail.`:`The ${nm} gives up the chase and heads back to the trail.`,'#a40')}catch(e){}}},500);
 
 /* ======================================================================
    INTO THE WATER — a moose, deer, horse or cow chased by wolves or big cats can wade out into a lake or river until
@@ -302,3 +302,103 @@ function canWade(m){if(!wadeEscape(m))return false;try{const c=col(Math.floor(m.
 function plural(n){return/wolf$/.test(n)?n.replace(/wolf$/,'wolves'):/(s|x)$/.test(n)?n:n+'s'}
 /* a wading animal stands down in the water, not on top of it */
 {const _mf5=mobFrame;window.mobFrame=mobFrame=function(m,dt){_mf5(m,dt);if(!m.alive||!WADERS.has(m.k)||m.cub)return;if(!inWater(m.x,m.z))return;try{const c=col(Math.floor(m.x),Math.floor(m.z));const want=Math.max(c.h+.05,SEA-(typeof mobH==='function'?mobH(m):1.6)*.5);m.y=want;m.ry=want}catch(e){}}}
+
+/* ======================================================================
+   ESCAPE HEATMAP — how good a place is to run to. Red at the water's edge, cliffs and dead ends; orange in between;
+   green out in the open with room to keep running. Worked out lazily in 128 m tiles on an 8 m grid as animals need
+   them (and quietly around you), and cached.
+   Each cell's score mixes two things:
+     - how far it is from the nearest water or cliff (0 → 200 m), and
+     - how far you could keep running from it: 16 rays out to 150 m, averaged — so a peninsula, a lake corner or a
+       box canyon scores low even if it's a long way from the shore, and a narrow pass scores middling.
+   Fleeing animals weigh it heavily when picking where to run. Dev view: Shift+H.
+   ====================================================================== */
+const HEAT={tiles:new Map(),queue:[],show:false};const HT=128,HC=8,HN=HT/HC,HM=20;/* margin cells (160 m) */
+function heatTile(tx,tz){const W=HN+HM*2,ox=tx*HT-HM*HC,oz=tz*HT-HM*HC;const h=new Float32Array(W*W),ob=new Uint8Array(W*W);
+  for(let j=0;j<W;j++)for(let i=0;i<W;i++){const x=ox+i*HC+4,z=oz+j*HC+4;let c;try{c=col(Math.floor(x),Math.floor(z))}catch(e){ob[j*W+i]=1;continue}
+   if(c.h<SEA&&!c.ford&&!(typeof iceAt==='function'&&iceAt(x,z))){ob[j*W+i]=1;h[j*W+i]=SEA}else h[j*W+i]=Math.max(SEA,c.h)}
+  for(let j=0;j<W;j++)for(let i=0;i<W;i++){const k=j*W+i;if(ob[k]===1)continue;for(const[di,dj]of[[1,0],[0,1]]){const a=i+di,b=j+dj;if(a>=W||b>=W)continue;const n=b*W+a;if(ob[n]!==1&&Math.abs(h[n]-h[k])>5){ob[k]=2;ob[n]=2}}}
+  /* distance to nearest obstacle (chamfer BFS, in cells) */const D=new Float32Array(W*W).fill(1e9);const q=[];for(let k=0;k<W*W;k++)if(ob[k]){D[k]=0;q.push(k)}
+  for(let qi=0;qi<q.length;qi++){const k=q[qi],i=k%W,j=(k-i)/W;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const a=i+di,b=j+dj;if(a<0||b<0||a>=W||b>=W)continue;const n=b*W+a,nd=D[k]+(di&&dj?1.41:1);if(nd<D[n]){D[n]=nd;q.push(n)}}}
+  const out=new Float32Array(HN*HN);const RS=19;/* 19 cells ≈ 150 m */
+  for(let j=0;j<HN;j++)for(let i=0;i<HN;i++){const gi=i+HM,gj=j+HM,k=gj*W+gi;if(ob[k]===1){out[j*HN+i]=0;continue}
+   let reach=0;for(let r=0;r<16;r++){const a=r/16*Math.PI*2,sx=Math.sin(a),sz=Math.cos(a);let s=1;for(;s<=RS;s++){const a2=Math.round(gi+sx*s),b2=Math.round(gj+sz*s);if(a2<0||b2<0||a2>=W||b2>=W){s=RS+1;break}if(ob[b2*W+a2])break}reach+=Math.min(RS,s-1)/RS}reach/=16;
+   const dd=Math.min(25,D[k])/25;out[j*HN+i]=Math.max(0,Math.min(1,.6*Math.pow(dd,.8)+.4*reach*Math.min(1,dd*4)))}
+  return out}
+function heatAt(x,z){const tx=Math.floor(x/HT),tz=Math.floor(z/HT),key=tx*100003+tz;const t=HEAT.tiles.get(key);if(!t){if(!HEAT.queue.some(q=>q[2]===key))HEAT.queue.push([tx,tz,key]);return null}
+  const i=Math.min(HN-1,Math.max(0,Math.floor((x-tx*HT)/HC))),j=Math.min(HN-1,Math.max(0,Math.floor((z-tz*HT)/HC)));return t[j*HN+i]}
+function heatNow(tx,tz){const key=tx*100003+tz;let t=HEAT.tiles.get(key);if(!t){t=heatTile(tx,tz);HEAT.tiles.set(key,t);if(HEAT.tiles.size>400){const k0=HEAT.tiles.keys().next().value;HEAT.tiles.delete(k0)}}return t}
+/* work through the queue a tile at a time, and warm the tiles round the player */
+setInterval(()=>{if(typeof P==='undefined')return;let n=0;const t0=performance.now();while(HEAT.queue.length&&performance.now()-t0<12){const[tx,tz]=HEAT.queue.shift();heatNow(tx,tz);n++}
+  if(!n){const ptx=Math.floor(P.x/HT),ptz=Math.floor(P.z/HT);for(let r=0;r<=2&&!n;r++)for(let a=-r;a<=r&&!n;a++)for(let b=-r;b<=r&&!n;b++){if(Math.max(Math.abs(a),Math.abs(b))!==r)continue;if(!HEAT.tiles.has((ptx+a)*100003+ptz+b)){heatNow(ptx+a,ptz+b);n++}}}},120);
+const heatCol=v=>{const r=v<.5?224:Math.round(224-(v-.5)*2*176),g=v<.5?Math.round(48+v*2*112):Math.round(160+(v-.5)*2*32),b=v<.5?32:Math.round(32+(v-.5)*2*32);return`rgb(${r},${g},${b})`};
+/* the flee planner leans hard towards green */
+{const _fr=fleeRoute;window.fleeRoute=fleeRoute=function(m,fx,fz){const W=wadeEscape(m);if(W)return _fr(m,fx,fz);if(!routeBudget())return null;RBUD++;
+  const Gd=routeGrid(m,false);const{N,ox,oz}=Gd;const d0=Math.hypot(m.x-fx,m.z-fz);
+  for(const br of[Math.min(7,d0*.7),0]){const F=routeFlood(Gd,m.x,m.z,br>0?(x,z)=>Math.hypot(x-fx,z-fz)<br:null);let best=-1,bs=-1e9;
+   for(let k=0;k<N*N;k++){if(F.from[k]===-2||k===F.s0)continue;const i=k%N,j=(k-i)/N;const x=ox+i*RG,z=oz+j*RG;const edge=Math.max(Math.abs(i-RR),Math.abs(j-RR))>=RR-1;const hv=heatAt(x,z);
+    const sc=Math.hypot(x-fx,z-fz)-.25*F.dist[k]+(edge?15:0)-nearWet(Gd,k)*.6+(hv==null?12:hv*40);if(sc>bs){bs=sc;best=k}}
+   if(best<0)continue;const i=best%N,j=(best-i)/N;const edge=Math.max(Math.abs(i-RR),Math.abs(j-RR))>=RR-1;const hv=heatAt(ox+i*RG,oz+j*RG);if(!edge&&br>0&&(hv==null||hv<.5))continue;
+   const pts=routePts(Gd,F,best);if(pts.length)return{pts,i:0}}
+  return null}}
+/* dev view: Shift+H paints the heatmap on the ground round you */
+addEventListener('keydown',e=>{const tg=e.target;if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'))return;if((e.key==='H'||e.key==='h')&&e.shiftKey&&!e.repeat){e.stopImmediatePropagation();HEAT.show=!HEAT.show;try{msg(HEAT.show?'Escape heatmap on (Shift+H): red = shore, cliffs and dead ends; green = open ground to run into.':'Escape heatmap off.','#333')}catch(x){}}},true);
+(function heatLoop(){requestAnimationFrame(heatLoop);let c=HEAT.cv;if(!HEAT.show){if(c)c.style.display='none';return}if(typeof VP==='undefined'||!VP||typeof devProj!=='function')return;
+  if(!c){c=HEAT.cv=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:24';document.body.appendChild(c);HEAT.x=c.getContext('2d')}c.style.display='block';
+  const dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;if(c.width!==Math.round(W*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}const x=HEAT.x;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+  const cx=CAM?CAM.x:P.x,cz=CAM?CAM.z:P.z,R=120;x.globalAlpha=.38;
+  for(let gz=Math.floor((cz-R)/HC)*HC;gz<cz+R;gz+=HC)for(let gx=Math.floor((cx-R)/HC)*HC;gx<cx+R;gx+=HC){{const dd=Math.hypot(gx+4-cx,gz+4-cz);if(dd>R||dd<5)continue}const v=heatAt(gx+4,gz+4);if(v==null||inWater(gx+4,gz+4))continue;
+   const y=(X,Z)=>{const t=typeof terrH==='function'?terrH(X,Z):NaN;return(isNaN(t)?SEA:Math.max(SEA,t))+.25};const PJ=(X,Y,Z)=>{const V=VP;const w=V[3]*X+V[7]*Y+V[11]*Z+V[15];if(w<.3)return null;return[((V[0]*X+V[4]*Y+V[8]*Z+V[12])/w*.5+.5)*W,(.5-(V[1]*X+V[5]*Y+V[9]*Z+V[13])/w*.5)*H,w]};const p1=PJ(gx+.4,y(gx,gz),gz+.4),p2=PJ(gx+HC-.4,y(gx+HC,gz),gz+.4),p3=PJ(gx+HC-.4,y(gx+HC,gz+HC),gz+HC-.4),p4=PJ(gx+.4,y(gx,gz+HC),gz+HC-.4);
+   if(!p1||!p2||!p3||!p4)continue;const mx=Math.max(p1[0],p2[0],p3[0],p4[0])-Math.min(p1[0],p2[0],p3[0],p4[0]),my=Math.max(p1[1],p2[1],p3[1],p4[1])-Math.min(p1[1],p2[1],p3[1],p4[1]);if(mx>W*1.5||my>H*1.5)continue;x.fillStyle=heatCol(v);x.beginPath();x.moveTo(p1[0],p1[1]);x.lineTo(p2[0],p2[1]);x.lineTo(p3[0],p3[1]);x.lineTo(p4[0],p4[1]);x.closePath();x.fill()}
+  x.globalAlpha=1})();
+
+/* ======================================================================
+   LEGS — real gaits for every four-legged animal, with knees.
+   - Walk: a four-beat walk (left hind, left fore, right hind, right fore, a quarter-cycle apart), small swings.
+   - Trot: diagonal pairs together.  - Gallop: a rotary gallop (hinds close together, then fores), big reach.
+   - Each leg bends at the knee/hock as it swings forward, so the hoof lifts and folds back instead of the whole leg
+     swinging like a stiff pendulum; it straightens to take the weight.
+   - Stride cadence slows with size, so a big moose takes long, slow strides and a hare patters.
+   The models call legR() at the hip; boxes drawn below the knee line are split and rotated about the knee.
+   ====================================================================== */
+let LEGK=null;
+function legR(m,sx,sz,d,K,hip){const sp=m.spd||0;if(sp<.05||m.lie){return}
+  const sizeK=(typeof mobSize==='function'?mobSize(m):1)||1,ms=(typeof MSPD!=='undefined'&&MSPD[m.k])||3.3;
+  const gait=sp>ms*1.15?'gallop':sp>ms*.7?'trot':'walk';const front=sz<0,left=sx<0;
+  const off=gait==='walk'?(left?(front?.25:0):(front?.75:.5)):gait==='trot'?((front===left)?0:.5):(front?(left?.55:.45):(left?0:.1));
+  const A=(gait==='walk'?.34:gait==='trot'?.44:.6)*Math.min(1.2,K),B=gait==='walk'?.6:gait==='trot'?.8:1.05;
+  const ph=(m.ph||0)/(Math.PI*2)*Math.pow(sizeK,-.3)*(gait==='walk'?.85:1)+off;const w=ph*Math.PI*2;
+  X.r(0,A*Math.sin(w));const fwd=Math.cos(w);/* swinging forward → flex */
+  const bend=-B*Math.max(0,fwd)*Math.max(0,fwd)-(gait==='gallop'?.15:.05);
+  LEGK={d:XS.length,y:-Math.abs(hip)*.52,b:front?bend:bend*.9}}
+{const _pop=X.pop;X.pop=function(){_pop.call(X);if(LEGK&&XS.length<LEGK.d)LEGK=null}}
+{const _box=box;window.box=box=function(x0,y0,z0,x1,y1,z1,col,emit){const L=LEGK;if(!L)return _box.apply(this,arguments);
+  const lo=Math.min(y0,y1),hi=Math.max(y0,y1),ky=L.y;
+  const bent=(a,b)=>{X.push();X.t(0,ky,0);X.r(0,L.b);X.t(0,-ky,0);_box(x0,a,z0,x1,b,z1,col,emit);XS.length&&(XF=XS.pop())};
+  if(hi<=ky+.01)return bent(lo,hi);if(lo>=ky-.01)return _box.apply(this,arguments);
+  _box(x0,ky,z0,x1,hi,z1,col,emit);bent(lo,ky)}}
+
+/* ======================================================================
+   GIVING UP, PROPERLY — a chase that isn't going to end in a kill now winds down the way it does in life: the hunter
+   tires and slows (over ~6 s, down to about half pace), the gap opens, then it pulls up and stands for a few seconds,
+   blowing, watching the prey go — and only then turns back to the trail. The prey keeps running until it's well clear.
+   When it tires is different every chase (15–30 s in; bears and big cats sooner, wolves later).
+   ====================================================================== */
+const TIREK=k=>['grizzly','brownbear','blackbear','polar','sunbear','specbear'].includes(k)?.75:['puma','jaguar','lynx','ocelot'].includes(k)?.6:1;
+{const _em12=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const g=m.eco&&m.eco.g,now=performance.now();
+  if(!g||g.state!=='hunt'){if(g){g._tire=null;g._tireAt=null}return _em12(m,dt,dp)}
+  const L=g.mem.find(q=>q.alive);if(g._tireAt==null)g._tireAt=(15+Math.random()*15)*TIREK(L?L.k:m.k);
+  g.huntT=Math.min(g.huntT||0,29);/* the old instant give-up never fires; this handles it */
+  const pr=g.prey;if(!pr||!pr.alive)return _em12(m,dt,dp);
+  if(m===L&&!g._tire){g._ht=(g._ht||0)+dt;if(g._ht>g._tireAt)g._tire={t0:now,stop:0}}
+  const T=g._tire;if(!T)return _em12(m,dt,dp);
+  const gap=Math.hypot(pr.x-m.x,pr.z-m.z);
+  if(!T.stop&&(now-T.t0>6500||gap>26)&&m===L){T.stop=now;T.until=now+2500+Math.random()*2500}
+  if(T.stop){/* standing, watching it go */m.yaw+=(((Math.atan2(-(pr.x-m.x),-(pr.z-m.z))-m.yaw+Math.PI*3)%(Math.PI*2))-Math.PI)*Math.min(1,dt*3);
+   if(now>T.until&&m===L){g.state='travel';g.wp=null;g._ht=0;g._tire=null;g._tireAt=null;const pg=pr.eco&&pr.eco.g;if(pg){pg.hunter=null}for(const q of g.mem)q.calm=0;
+    if(Math.hypot(m.x-P.x,m.z-P.z)<150)try{msg(`The ${g.mem.filter(q=>q.alive).length>1?plural(ANIM[m.k].n.toLowerCase())+' give':ANIM[m.k].n.toLowerCase()+' gives'} up the chase and heads back to the trail.`,'#a40')}catch(e){}g.prey=null;g._quiet=1;return null}
+   return[m.x,m.z,0]}
+  return _em12(m,dt,dp)}}
+/* tiring hunters slow down: full pace → about half over the tiring spell */
+{const _mf7=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z;_mf7(m,dt);const g=m.eco&&m.eco.g;if(!g||g.state!=='hunt'||!g._tire||g._tire.stop)return;
+  const p=Math.min(1,(performance.now()-g._tire.t0)/6000),k=1-.5*p;m.x=ox+(m.x-ox)*k;m.z=oz+(m.z-oz)*k;if(m.spd)m.spd*=k}}
