@@ -539,3 +539,10 @@ window.FLEE_SIMPLE=true;
    if(!P.dead&&!P.invis){const dpl=Math.hypot(P.x-m.x,P.z-m.z);if(dpl<Math.min(d,30)){d=dpl;th=P}}
    if(th){m.panX=th.x;m.panZ=th.z;if(d<20)m.fleeT=Math.max(m.fleeT,now+5000)}}
   return _em15(m,dt,dp)}}
+
+/* Settings: smooth edges (anti-aliasing) on/off — on by default; needs a reload because the browser fixes it when the game starts */
+{const _pt=pauseTab;window.pauseTab=pauseTab=function(t){_pt(t);if(t!=='settings')return;try{const host=document.querySelector('#pausew .pbody')||document.querySelector('.pbody')||document.querySelector('#pause .body')||document.querySelector('#pause');if(!host||host.querySelector('#aaRow'))return;
+  const on=(()=>{try{return localStorage.getItem('eb_aa')!=='0'}catch(e){return true}})();const d=document.createElement('div');d.id='aaRow';d.style.cssText='margin:10px 0;display:flex;gap:10px;align-items:center;cursor:pointer';
+  d.innerHTML=`<input type="checkbox" ${on?'checked':''} style="width:18px;height:18px;cursor:pointer"><span>Smooth edges (anti-aliasing) — stops trees and snow shimmering; slightly slower. <i style="opacity:.7">Applies after reloading the page.</i></span>`;
+  const cb=d.querySelector('input');d.onclick=e=>{if(e.target!==cb)cb.checked=!cb.checked;try{localStorage.setItem('eb_aa',cb.checked?'1':'0')}catch(x){}try{msg('Smooth edges '+(cb.checked?'on':'off')+' — reload the page to apply.','#333')}catch(x){}};
+  const tc=host.querySelector('h3.ph');if(tc)host.insertBefore(d,tc);else host.appendChild(d)}catch(e){}}}

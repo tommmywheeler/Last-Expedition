@@ -1,6 +1,6 @@
 'use strict';
 /* ===================== WebGL2 setup ===================== */
-const cvs=$('#gl');const gl=cvs.getContext('webgl2',{antialias:false,powerPreference:'high-performance'});
+const cvs=$('#gl');const gl=cvs.getContext('webgl2',{antialias:(()=>{try{return localStorage.getItem('eb_aa')!=='0'}catch(e){return true}})(),powerPreference:'high-performance'});
 if(!gl){document.body.innerHTML='<p style="color:#fff;padding:20px;font:16px sans-serif">This game needs WebGL2, which your browser or device does not support.</p>'}
 const ov=$('#ov'),o2=ov.getContext('2d');
 function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s)+src);return s}

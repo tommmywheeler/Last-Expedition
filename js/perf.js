@@ -8,7 +8,7 @@
 window.RSCALE=1;
 {let fr=0,t0=performance.now(),good=0;(function loop(){fr++;const now=performance.now();if(now-t0>2000){const fps=fr*1000/(now-t0);fr=0;t0=now;
   if(document.hidden||(typeof PAUSED!=='undefined'&&PAUSED)){requestAnimationFrame(loop);return}
-  if(fps<45&&RSCALE>.6){RSCALE=Math.max(.6,+(RSCALE-.15).toFixed(2));good=0;try{resize()}catch(e){}}
+  if(fps<45&&RSCALE>.75){RSCALE=Math.max(.75,+(RSCALE-.15).toFixed(2));good=0;try{resize()}catch(e){}}
   else if(fps>57){if(++good>=3&&RSCALE<1){RSCALE=Math.min(1,+(RSCALE+.1).toFixed(2));good=0;try{resize()}catch(e){}}}else good=0}
   requestAnimationFrame(loop)})()}
 /* far animals think less often (their dt is saved up, so they still cover the same ground) */
