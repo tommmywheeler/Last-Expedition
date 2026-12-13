@@ -190,11 +190,37 @@ setInterval(()=>{try{if(Q1.s<5&&!(typeof P==='undefined'))buildPath()}catch(e){}
  for(let i=0;i<GP.pts.length;i++){const[x,z]=GP.pts[i];let y;if(inTown(x,z))y=TH+1;else{const h=terrH(x,z);if(isNaN(h))continue;y=h}
   const k=.55+.45*Math.max(0,Math.sin(t*3.2-i*.45)),fade=Math.min(1,(GP.pts.length-i)/8);X.reset();X.t(x,y+.03,z);X.r(1,Math.PI/4);const s=.09+.03*k;box(-s,0,-s,s,.035,s,[1.15*k*fade+.1,.86*k*fade+.06,.22*k*fade],1)}}catch(e){}return r}}
 
-/* ---------- objective tracker (top left) ---------- */
+/* ---------- current task (top left): whatever you're doing right now, in the order the compass follows —
+   the opening quest, then your contract, then a side quest, then the story; the first one is the one the compass points to ---------- */
+function storyTask(){if(typeof RH==='undefined'||!RH.story)return null;const S=RH.story,TF='Three Fingers Lookout';
+ const killed=RH.legends&&RH.legends.whitemaw==='dead'||invCount('legend_whitemaw')||invCount('white_maw_pelt');
+ if(S.home)return null;
+ if(invCount('tomas_remains'))return S.done?'Bring Tomas home to the church in Brackenford':`Take what you found to Alden Rook at ${TF}`;
+ if(S.stage===3&&!S.remains)return`Search the cleft past the White Maw's den, north-east of ${TF}`;
+ if(killed&&!S.told)return`Tell Alden Rook at ${TF} that the White Maw is dead`;
+ if(S.stage>=2)return`Hunt the White Maw in the glacier valleys north-east of ${TF}`;
+ if(S.met)return`Talk to Alden Rook again at ${TF}`;
+ if(S.heardAlden)return`Find Alden Rook at ${TF}`;
+ return null}
+function curTasks(){const out=[];
+ if(Q1.s<5)out.push({t:'The Lord\'s Coat',o:stepText()});
+ if(typeof RH!=='undefined'){
+  const c=RH.con;if(c&&EMP[c.emp]&&IT[c.item]){const have=Math.min(invCount(c.item),c.n),E=EMP[c.emp].n;
+   out.push({t:`Contract · ${E}`,o:have>=c.n?`Take the ${IT[c.item].n.toLowerCase()} back to ${E} (${have}/${c.n})`:`${ANIM[c.sp]?ANIM[c.sp].n:'Animal'}: ${IT[c.item].n.toLowerCase()} ${have}/${c.n} · search ${zoneDir(c.zid)}`})}
+  const sd=RH.side;if(sd&&RHNPC[sd.giver]&&IT[sd.item]){const have=Math.min(invCount(sd.item),sd.n),G=RHNPC[sd.giver].n;
+   out.push({t:`Side quest · ${G}`,o:have>=sd.n?`Take it back to ${G} (${have}/${sd.n})`:`${IT[sd.item].n} ${have}/${sd.n}`})}
+  const st=storyTask();if(st)out.push({t:'The Last Expedition',o:st});
+  if(!out.length&&Q1.s>=5&&!RH.con&&!RH.done)out.push({t:'Find work',o:'Ask Hettie Marlow at the smokehouse, east side of the square, for a contract'})}
+ return out}
 let trackSig='';function updTrack(force){let el=$q('#qtrack');if(!el){el=document.createElement('div');el.id='qtrack';document.body.appendChild(el);
-  const st=document.createElement('style');st.textContent=`#qtrack{position:fixed;left:12px;top:78px;z-index:20;pointer-events:none;max-width:320px;font:15px 'RSSmall','RS',sans-serif;color:#f0e4c8;text-shadow:1px 1px 0 #000,0 0 6px rgba(0,0,0,.6);transition:opacity .4s}
-#qtrack b{display:block;font:17px 'RSB','RS',sans-serif;color:#ffd040;margin-bottom:2px}#qtrack .dot{display:inline-block;width:7px;height:7px;background:#ffd040;transform:rotate(45deg);margin-right:7px;vertical-align:1px;box-shadow:0 0 0 1px #000}`;document.head.appendChild(st)}
- if(Q1.s>=5||(typeof DLG!=='undefined'&&DLG)){el.style.opacity=0;trackSig='';return}const sig=Q1.s+'|'+invCount('deer_hide');if(sig===trackSig&&!force)return;trackSig=sig;el.style.opacity=1;el.innerHTML=`<b>The Lord's Coat</b><span class="dot"></span>${stepText()}`}
+  const st=document.createElement('style');st.textContent=`#qtrack{position:fixed;left:12px;top:78px;z-index:20;pointer-events:none;max-width:340px;font:15px 'RSSmall','RS',sans-serif;color:#f0e4c8;text-shadow:1px 1px 0 #000,0 0 6px rgba(0,0,0,.6);transition:opacity .4s}
+#qtrack .hd{font:12px 'RSSmall','RS',sans-serif;color:#c8b48a;letter-spacing:.5px;text-transform:uppercase;margin-bottom:3px}
+#qtrack .tk{margin-bottom:7px}#qtrack .tk.sub{opacity:.78;font-size:14px}#qtrack .tk.sub b{font-size:15px;color:#e8c878}
+#qtrack b{display:block;font:17px 'RS',sans-serif;color:#ffd040;margin-bottom:2px}#qtrack .dot{display:inline-block;width:7px;height:7px;background:#ffd040;transform:rotate(45deg);margin-right:7px;vertical-align:1px;box-shadow:0 0 0 1px #000}#qtrack .sub .dot{background:none;border:1px solid #e8c878;box-shadow:none;width:6px;height:6px}`;document.head.appendChild(st)}
+ if(typeof DLG!=='undefined'&&DLG){el.style.opacity=0;trackSig='';return}
+ const T=curTasks();const sig=JSON.stringify(T);if(sig===trackSig&&!force)return;trackSig=sig;
+ if(!T.length){el.style.opacity=0;return}el.style.opacity=1;
+ el.innerHTML=`<div class="hd">Current task</div>`+T.map((k,i)=>`<div class="tk${i?' sub':''}"><b>${esc(k.t)}</b><span class="dot"></span>${esc(k.o)}</div>`).join('')}
 setInterval(()=>{try{updTrack();if(Q1.s===3&&invCount('deer_hide')>=HIDES){setStage(4);QMARKset();msg('You have both deer hides. Take them back to Edric Thorne at the market.','#060')}}catch(e){}},500);
 
 /* ---------- people call out to you ---------- */
