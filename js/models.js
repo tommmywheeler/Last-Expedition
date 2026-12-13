@@ -146,6 +146,42 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
  const legs=(pts,h,w,col,hoof,K)=>{for(const[sx,sz2,d,x,z,ww]of pts){X.push();X.t(x,h,z);legR(m,sx,sz2,d,K||1,h);const W_=ww||w;box(-W_,-h*.55,-W_,W_,0,W_,col);box(-W_*.85,-h,-W_*.85,W_*.85,-h*.55,W_*.85,col);if(hoof)box(-W_*.95,-h,-W_*1.15,W_*.95,-h+Math.max(.8,h*.12),W_*.95,hoof);X.pop()}};
  const P4=(fx,fz,bx,bz)=>[[-1,-1,1,-fx,-fz],[1,-1,-1,fx,-fz],[-1,1,-1,-bx,bz],[1,1,1,bx,bz]];
  const grazing=GZ(m,(!(m.spd>.4)&&now-(m.drink||0)<400||!(m.spd>.4)&&Math.sin(now/650+sd_)>.6)?1:0);
+ if(k==='deer'&&(K0==='guanaco'||K0==='vicuna')){const C=F('#9a5a30'),C2=F('#7a4222'),Fc=F('#2e1e14'),Pl=F('#f0e8dc'),Bk=[.04,.04,.04];X.s(.8,.8,.8);const L=12;
+  /* camelid: long slim legs, a rounded body, a tall curved neck, small head with long ears */
+  for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-2,-5,0],[1,-1,-1,2,-5,0],[-1,1,-1,-2,5,1],[1,1,1,2,5,1]]){X.push();X.t(x,L,z);legR(m,sx,sz2,d,1,L);box(-1.1,-6,-1.2,1.1,.5,1.3,hind?C:C2);box(-.7,-L,-.7,.7,-6,.7,C2);box(-.85,-L,-1.4,.85,-L+.8,.8,Bk);X.pop()}
+  X.push();X.t(0,L+4,-3.5);box(-2.8,-3,-3.2,2.8,3.2,3.4,C);box(-2.4,-3.3,-2.8,2.4,-2.2,3,Pl);X.pop();X.push();X.t(0,L+4.2,2.8);X.r(0,.08);box(-2.9,-3,-3,2.9,3.2,3.2,C);box(-2.5,-3.3,-2.6,2.5,-2.2,2.6,Pl);X.pop();
+  X.push();X.t(0,L+5,6);X.r(0,.9);box(-.9,-.9,0,.9,.9,2.4,C2);X.pop();
+  X.push();X.t(0,L+6,-6);X.r(0,1.25-grazing*2.1);box(-1.1,-1.3,-8,1.1,1.3,0,C);box(-.9,-1.4,-7.8,.9,-.6,-.4,Pl);X.t(0,0,-7.6);X.r(0,-1.25+grazing*1.1);
+   box(-1.4,-1.2,-2.6,1.4,1.4,.4,Fc);box(-.9,-1.2,-4.4,.9,.5,-2.4,Fc);box(-.7,-1.25,-4.5,.7,-.4,-4.2,Bk);for(const s of[-1,1]){box(s*1.45-.3,.3,-1.9,s*1.45+.3,.9,-1.3,Bk);X.push();X.t(s*.9,1.3,0);X.r(2,s*-.18);X.r(0,.25);box(-.4,0,-.35,.4,2.8,.4,Fc);X.pop()}X.pop();return 1}
+ if(k==='deer'){const C=F('#9a5a30'),C2=F('#7a4222'),Lg=F('#e8e0d0'),Pl=F('#f0e8dc'),An=F('#c8b090'),Bk=[.04,.04,.04],RD=K0==='reindeer',A_=ANIM[K0]||{};X.s(.8,.8,.8);const L=11;
+  /* slim legs (pale below the knee), hind legs angled at the hock, small dark hooves */
+  for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-1.9,-4.8,0],[1,-1,-1,1.9,-4.8,0],[-1,1,-1,-1.9,5,1],[1,1,1,1.9,5,1]]){X.push();X.t(x,L,z);legR(m,sx,sz2,d,1.1,L);
+   if(hind){box(-1.3,-5,-1.6,1.3,.6,1.8,C);X.push();X.t(0,-5,.9);X.r(0,.18);box(-.6,-6,-.6,.6,0,.6,RD?C2:Lg);X.pop()}else{box(-1,-5,-1,1,.6,1,C);box(-.6,-L,-.6,.6,-5,.6,RD?C2:Lg)}box(-.75,-L,-1.2,.75,-L+.9,.7,Bk);X.pop()}
+  /* body: chest, waist, rump, with a pale belly and rump patch */
+  X.push();X.t(0,L+4,-4);box(-2.7,-3.2,-3,2.7,3.4,3,C);box(-2.2,-3.5,-2.6,2.2,-2.4,2.8,Pl);if(RD)box(-2.9,-3.4,-3.3,2.9,1,-.6,Pl);X.pop();
+  X.push();X.t(0,L+4.2,1);box(-2.5,-2.9,-2.6,2.5,3.1,2.6,C);box(-2,-3.2,-2.4,2,-2.2,2.4,Pl);box(-2.6,2.6,-2.4,2.6,3.3,2.4,C2);X.pop();
+  X.push();X.t(0,L+4.5,5.2);box(-2.7,-3,-2,2.7,3.3,2.2,C);box(-1.9,-1.6,2,1.9,2.6,2.35,Pl);X.pop();
+  X.push();X.t(0,L+6.8,7.2);X.r(0,mv?-.6:-.25);box(-.9,-.3,0,.9,.5,2,C);box(-.8,-.5,0,.8,-.3,1.9,Pl);X.pop();/* tail */
+  /* neck rising forward, head angled down with big ears and (on stags) antlers */
+  X.push();X.t(0,L+6,-6);X.r(0,.85-grazing*1.9);box(-1.3,-1.4,-6,1.3,1.6,.4,C);box(-1,-1.6,-5.6,1,-.9,0,RD?Pl:Pl);if(RD)box(-1.5,-2.4,-5.6,1.5,-.6,-2.6,Pl);X.t(0,.4,-5.8);X.r(0,-1.05+grazing*.9);
+   box(-1.7,-1.3,-2.8,1.7,1.7,.2,C);box(-1.1,-1.3,-5,1.1,.7,-2.6,C);box(-.75,-.6,-5.25,.75,.5,-4.9,Bk);box(-1.15,-1.35,-4.4,1.15,-.9,-3.2,Pl);
+   for(const s of[-1,1]){box(s*1.75-.3,.3,-2.3,s*1.75+.3,1,-1.6,Bk);X.push();X.t(s*1.5,1.3,-.4);X.r(2,s*-.75);X.r(0,.15);box(-.6,0,-.35,.6,2.8,.45,C2);box(-.4,.4,-.4,.4,2.4,-.3,Pl);X.pop();
+    if(A_.antler){X.push();X.t(s*.9,1.6,-.6);if(RD){X.r(2,s*-.25);X.r(0,.5);box(-.3,0,-.3,.3,6,.3,An);for(const[y,l]of[[1.6,2.6],[3.6,2.2],[5.4,1.6]]){X.push();X.t(0,y,0);X.r(0,-.9);box(-.25,0,-.25,.25,l,.25,An);X.pop()}X.t(0,6,0);X.r(0,-.6);box(-.3,0,-.3,.3,2.6,.3,An);X.t(0,2.6,0);for(const q of[-.5,.5]){X.push();X.r(2,q);box(-.25,0,-.25,.25,1.6,.25,An);X.pop()}X.pop();X.push();X.t(s*.5,1.4,-1.4);X.r(0,-1.2);box(-.2,0,-.8,.2,2.4,.8,An);X.pop()}
+     else{X.r(2,s*-.45);X.r(0,.25);box(-.25,0,-.25,.25,4.6,.25,An);for(const[y,l,a]of[[1.4,1.8,-.9],[3,2,-.5],[4.4,1.6,.2]]){X.push();X.t(0,y,0);X.r(0,a);box(-.2,0,-.2,.2,l,.2,An);X.pop()}X.pop()}}}
+   X.pop();return 1}
+ if(k==='moose'){const C=F('#4a3020'),C2=F('#2e1e14'),Lg=F('#6e5c48'),An=F('#d8c8a8'),An2=F('#c4b290'),Bk=[.04,.04,.04];X.s(1.25,1.25,1.25);const L=14;
+  /* very long legs, a massive humped shoulder, a short sloping back */
+  for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-2.3,-5,0],[1,-1,-1,2.3,-5,0],[-1,1,-1,-2.2,5.4,1],[1,1,1,2.2,5.4,1]]){X.push();X.t(x,L,z);legR(m,sx,sz2,d,1.1,L);
+   if(hind){box(-1.5,-6,-1.8,1.5,.6,2,C);X.push();X.t(0,-6,1);X.r(0,.15);box(-.8,-8,-.8,.8,0,.8,Lg);X.pop()}else{box(-1.3,-6.5,-1.3,1.3,.6,1.3,C);box(-.85,-L,-.85,.85,-6.5,.85,Lg)}box(-1,-L,-1.5,1,-L+1,.9,Bk);X.pop()}
+  X.push();X.t(0,L+5,-4.2);box(-3.4,-4,-3.4,3.4,4.2,3.4,C);X.push();X.t(0,4,0);X.r(0,.15);box(-2.6,-.5,-3,2.6,2.6,2.6,C2);X.pop();X.pop();
+  X.push();X.t(0,L+4.4,1.6);X.r(0,-.1);box(-3,-3.4,-2.8,3,3.6,2.8,C);X.pop();X.push();X.t(0,L+3.8,5.6);box(-2.9,-3.2,-1.8,2.9,3.2,2,C);X.pop();
+  box(-.7,L+6,7.4,.7,L+7.2,8.2,C2);
+  /* head: hangs low and forward from a thick neck; long drooping nose, a bell under the throat, wide palm antlers */
+  X.push();X.t(0,L+6.5,-7.2);X.r(0,.25-grazing*1.5);box(-1.9,-2.4,-4.6,1.9,2.4,.6,C);X.t(0,.2,-4.2);X.r(0,-.75+grazing*.7);
+   box(-2,-1.6,-3.4,2,2,.2,C);box(-1.5,-2.6,-7.6,1.5,.8,-3.2,C);box(-1.6,-3.2,-7.8,1.6,-1.4,-6,C2);/* long drooping nose */box(-1.1,-1.8,-7.85,-.4,-1.1,-7.7,Bk);box(.4,-1.8,-7.85,1.1,-1.1,-7.7,Bk);
+   box(-.6,-5.4,-3,.6,-1.6,-1.6,C2);/* bell */for(const s of[-1,1]){box(s*2.05-.3,.5,-2.8,s*2.05+.3,1.2,-2.1,Bk);X.push();X.t(s*1.8,1.6,-.6);X.r(2,s*-.9);box(-.55,0,-.3,.55,2.4,.4,C2);X.pop();
+    if((ANIM[K0]||{}).antler!==0){X.push();X.t(s*1.6,1.8,-.8);X.r(2,s*-1.3);X.r(0,.15);box(-.4,0,-.4,.4,2.8,.4,An2);X.t(0,2.6,0);X.r(1,s*.3);box(-.35,0,-3.6,.35,4.4,2.8,An);for(let i=0;i<5;i++)box(-.3,5,-3+i*1.3,.3,6.4-(i%2)*.6,-2.4+i*1.3,An2);X.pop()}}
+   X.pop();return 1}
  if(k==='bear'||k==='polar'){const PB=k==='polar',SPEC=K0==='specbear',h1=PAL&&PAL['#6a4a2a']||'#6a4a2a',c1=F(PB?'#e6e2d4':'#6a4a2a'),c2=F(PB?'#d6d0bf':'#5a3a1e'),c3=F(PB?'#f0ece2':shade(h1,.12)),mz=F(PB?'#dcd6c6':'#8a6a4a'),pw=F(PB?'#b8b0a0':'#2e2014'),Bk=[.04,.04,.04],sz=PB?1.45:1.3;X.s(sz,sz,sz);
   /* legs: thick, slightly bowed, with broad dark paws. Polar bears stand taller at the back */
   const LG=[[-1,-1,1,-3.2,-5.6,PB?10:9.5,2.1],[1,-1,-1,3.2,-5.6,PB?10:9.5,2.1],[-1,1,-1,-3.3,5.4,PB?11:9.5,2.4],[1,1,1,3.3,5.4,PB?11:9.5,2.4]];
