@@ -15,9 +15,10 @@ const PK=(x,z)=>(x+32768)*65536+(z+32768);
 const _pcol=col;
 /* the ground before any of this (but after the footpath cuttings) */
 function baseCol(x,z){return _pcol(x,z)}
-function pwInit(){if(PW.ready)return;if(typeof loadVeins==='function')loadVeins();if(!ATRAILS.length)return;if(typeof CARVE!=='undefined'&&!CARVE.ready&&typeof buildCarve==='function')buildCarve();PW.ready=true;DRINK.list=[];DRINK.grid.clear();PW.n0=ATRAILS.length;
- if(pwLoadBake())return;
- for(const T of ATRAILS)pwIndexTrail(T)}
+function pwInit(){if(PW.ready)return;if(typeof loadVeins==='function')loadVeins();if(!ATRAILS.length)return;const carve=()=>{if(typeof CARVE==='undefined'||typeof buildCarve!=='function')return;if(CARVE.ready){/* already laid out against the unbaked trails: start again */CARVE.ready=0;CARVE.grid.clear();CARVE.ford.clear();CARVE.fordC=new Set();CARVE.flist=[];CARVE.fords=0;CARVE.n=0}buildCarve();try{for(const[k,c]of[...CHUNKS])unloadChunk(k,c)}catch(e){}};PW.ready=true;DRINK.list=[];DRINK.grid.clear();PW.n0=ATRAILS.length;
+ /* stepping stones and cuttings are laid AFTER the baked trails load, so rerouted and added trails get their crossings too */
+ if(pwLoadBake()){carve();return}
+ carve();for(const T of ATRAILS)pwIndexTrail(T)}
 /* ======================================================================
    BAKED PATHS — all the heavy lifting above (re-routing round hills and lakes, levelling every trail, surveying every lake,
    placing springs and ponds) gives the same answer every time for this world, so it's worked out once ahead of time and
@@ -118,7 +119,7 @@ function gradeSeg(T,i){const key=T.id*100000+i;if(PW.segDone.has(key))return;PW.
   if(ok&&hi-lo<=2&&!(typeof nearTown==='function'&&nearTown(cx,cz,45))){for(let a=0;a<8&&ok;a++)for(const r of[16,28]){const c=baseCol(Math.floor(cx+Math.cos(a*.785)*r),Math.floor(cz+Math.sin(a*.785)*r));if(c.h<SEA){ok=false;break}}
    if(ok&&!PW.pondList.some(p=>Math.hypot(p.x-cx,p.z-cz)<60)){const p={x:cx,z:cz,R,seed:r1*100};PW.pondList.push(p);if(typeof pwRegen==='function')setTimeout(()=>pwRegen(cx-R-6,cz-R-6,cx+R+6,cz+R+6),0);for(let gx=Math.floor((cx-R-6)/32);gx<=Math.floor((cx+R+6)/32);gx++)for(let gz=Math.floor((cz-R-6)/32);gz<=Math.floor((cz+R+6)/32);gz++){const k=gx*100003+gz;let L_=PW.ponds.get(k);if(!L_)PW.ponds.set(k,L_=[]);L_.push(p)}PW.modc.clear()}}}}
 function pondH(x,z,h){const L_=PW.ponds.get(Math.floor(x/32)*100003+Math.floor(z/32));if(!L_)return null;for(const p of L_){const dx=x+.5-p.x,dz=z+.5-p.z,d=Math.hypot(dx,dz);const a=Math.atan2(dz,dx),rr=p.R*(1+.16*Math.sin(a*3+p.seed)+.08*Math.cos(a*5+p.seed));if(d<rr)return d<rr*.55?SEA-2:SEA-1;if(d<rr+5)return Math.min(h,SEA+Math.floor((d-rr)/1.6))}return null}
-window.col=col=function(x,z){const c=_pcol(x,z);if(!PW.ready)return c;const k=PK(x,z);const m=PW.modc.get(k);if(m)return m;let h=c.h;const g=PW.grad.get(k);if(g)h=g.h;const ph=pondH(x,z,h);if(ph!=null)h=ph;else{const sh=springH(x,z,h);if(sh!=null)h=sh}if(h===c.h)return c;const o=Object.assign({},c,{h});if(ph!=null&&ph<SEA){o.pond=1}PW.modc.set(k,o);if(PW.modc.size>700000)PW.modc.clear();return o};
+window.col=col=function(x,z){const c=_pcol(x,z);if(!PW.ready)return c;const k=PK(x,z);const m=PW.modc.get(k);if(m)return m;let h=c.h;const g=PW.grad.get(k);if(g){h=g.h;/* levelling a trail never digs dry ground down into the water (that flooded stretches of shoreline trail) */if(c.h>=SEA&&h<SEA)h=SEA}const ph=pondH(x,z,h);if(ph!=null)h=ph;else{const sh=springH(x,z,h);if(sh!=null)h=sh}if(h===c.h)return c;const o=Object.assign({},c,{h});if(ph!=null&&ph<SEA){o.pond=1}PW.modc.set(k,o);if(PW.modc.size>700000)PW.modc.clear();return o};
 const HSDONE=new Set();
 function flattenHotspot(h){/* where several trails meet: a broad, level clearing, eased out into the land round it */const key=Math.round(h.x)+','+Math.round(h.z);if(HSDONE.has(key))return;HSDONE.add(key);
  let sum=0,n=0;for(let dz=-9;dz<=9;dz+=3)for(let dx=-9;dx<=9;dx+=3){const c=baseCol(Math.floor(h.x+dx),Math.floor(h.z+dz));if(c.h<SEA)continue;sum+=c.h;n++}if(!n)return;const tgt=Math.round(sum/n);

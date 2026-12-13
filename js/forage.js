@@ -536,8 +536,11 @@ window.FLEE_SIMPLE=true;
 {const _em15=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const now=performance.now();
   if((m.fleeT||0)>now&&m.alive&&!m.tgt&&!m.cub){const g=m.eco&&m.eco.g;let th=null,d=1e9;
    const hm=g&&g.hunter&&g.hunter.mem;if(hm)for(const q of hm){if(!q.alive)continue;const dd=Math.hypot(q.x-m.x,q.z-m.z);if(dd<d){d=dd;th=q}}
-   if(!P.dead&&!P.invis){const dpl=Math.hypot(P.x-m.x,P.z-m.z);if(dpl<Math.min(d,30)){d=dpl;th=P}}
-   if(th){m.panX=th.x;m.panZ=th.z;if(d<20)m.fleeT=Math.max(m.fleeT,now+5000)}}
+   if(!P.dead&&!P.invis){const dpl=Math.hypot(P.x-m.x,P.z-m.z);if(dpl<Math.min(d,45)){d=dpl;th=P}}
+   if(th){m.panX=th.x;m.panZ=th.z;if(d<25)m.fleeT=Math.max(m.fleeT,now+5000)}}
+  /* a chase: while you keep coming after it (within ~50 m and closing, or just close), it keeps running — even if it had started to settle */
+  if(m.alive&&!m.cub&&!m.tgt&&!P.dead&&!P.invis&&isWildLand(m)&&!(m.eco&&m.eco.g&&m.eco.g.state==='hunt')){const dpl=Math.hypot(P.x-m.x,P.z-m.z),sp=Math.hypot(P.vx||0,P.vz||0),appr=sp>.05&&((m.x-P.x)*(P.vx||0)+(m.z-P.z)*(P.vz||0))>0;
+   if(((m.fleeT||0)>now-8000||m._chased)&&(dpl<18||dpl<50&&appr)){m._chased=now;m.fleeT=Math.max(m.fleeT||0,now+4000);m.panX=P.x;m.panZ=P.z}else if(m._chased&&now-m._chased>8000)m._chased=0}
   return _em15(m,dt,dp)}}
 
 /* Settings: smooth edges (anti-aliasing) on/off — on by default; needs a reload because the browser fixes it when the game starts */
@@ -555,3 +558,10 @@ window.FLATK=(()=>{try{return localStorage.getItem('eb_flat')==='1'?0:1}catch(e)
 {const _pt=pauseTab;window.pauseTab=pauseTab=function(t){_pt(t);if(t!=='settings')return;try{const host=document.querySelector('#pausew .pbody');if(!host||host.querySelector('#flatRow'))return;const d=document.createElement('div');d.id='flatRow';d.style.cssText='margin:10px 0;display:flex;gap:10px;align-items:center;cursor:pointer';
   d.innerHTML=`<input type="checkbox" ${FLATK?'':'checked'} style="width:18px;height:18px;cursor:pointer"><span>Flat colours (no speckle texture) — try it with /flat</span>`;const cb=d.querySelector('input');d.onclick=e=>{if(e.target!==cb)cb.checked=!cb.checked;FLATK=cb.checked?0:1;try{localStorage.setItem('eb_flat',cb.checked?'1':'0')}catch(x){}};
   const ref=host.querySelector('#aaRow')||host.querySelector('h3.ph');if(ref)host.insertBefore(d,ref);else host.appendChild(d)}catch(e){}}}
+
+/* FIRES: hovering the flames themselves now offers "Add logs" (it used to only offer Cook there — Add logs was on the
+   fire patch underneath, which the flames usually cover). */
+{const _op=opts;window.opts=opts=function(tg){const o=_op(tg);try{if(tg&&tg.type==='block'&&tg.hit&&getB(tg.hit.x,tg.hit.y,tg.hit.z)===FIRE){const r=RESP.find(q=>q.fire&&q.x===tg.hit.x&&q.y===tg.hit.y&&q.z===tg.hit.z);
+  if(r&&!o.some(q=>/add log/i.test(q.a))){const left=Math.max(0,Math.ceil(r.t)),lt=left>=60?Math.round(left/60)+' min':left+'s';o.unshift({a:'Add Logs',t:`Fire (${lt} left)`,tc:'#ff9040',fn:()=>{const log=typeof pitLogs==='function'?pitLogs():['logs','mature_logs','hardwood_logs'].find(l=>invCount(l));if(!log)return msg('You need logs to add to the fire.');const cap=fireTicks(log)*3;if(r.t>=cap-20)return msg('The fire is burning as high as it can.');invRemove(log,1);r.t=Math.min(cap,r.t+fireTicks(log));r.t0=Math.max(r.t0||0,r.t);snd('fire');P.swing=performance.now();msg('You add a log to the fire.','#333');dirty()}})}}}catch(e){}return o}}
+/* a new shelter is set at the height of the ground under its bedding, so the bed is never buried on a slope */
+{const _sb=startBuild;window.startBuild=startBuild=function(g){try{const T=SHELT[g.tier],M=MATS[T.kind]||MATS[0];const mx=g.x+Math.sin(g.dir)*M[0],mz=g.z+Math.cos(g.dir)*M[0];const gy=terrH(mx,mz);if(!isNaN(gy)&&gy>g.y-.05)g.y=gy+.03}catch(e){}return _sb.apply(this,arguments)}}
