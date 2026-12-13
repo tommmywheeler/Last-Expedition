@@ -227,7 +227,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   lpLoft([J([0,0,1],2.9,3.1,9,30),J([0,.5,-1],3.4,3.3,9,31),J([0,.7,-2.8],3.5,3.2,9,32),J([0,.4,-4.2],2.8,2.6,9,33)],c1,false,[0,.3,-4.7],c2);
   lpLoft([J([0,-.6,-3.6],1.95,1.65,8,34),J([0,-.85,-5.4],1.65,1.35,8,35),J([0,-1.05,-6.5],1.2,1,8,36)],mz,false,[0,-1,-6.9]);/* muzzle */
   lpLoft([J([0,-.25,-6.1],.85,.5,6,37),J([0,-.35,-6.85],.62,.4,6,38)],Bk,false,true);/* nose */
-  for(const s of[-1,1]){X.push();X.t(s*1.95,1.3,-4.4);X.r(1,s*.45);eyeF(0,0,0,.46,.38,SPEC?cc('#e8d8b0'):[.92,.9,.86]);eyeF(.05*s,0,-.06,.22,.26,Bk);X.pop();/* eyes: white with a dark pupil */
+  for(const s of[-1,1]){X.push();X.t(s*1.95,1.3,-4.4);X.r(1,s*.45);if(SPEC)tz(0,0,.02,.62,.6,0,-.02,.62,.6,cc('#e8d8b0'));eyeF(0,0,-.03,.3,.34,Bk);X.pop();/* eyes: white with a dark pupil */
    X.push();X.t(s*2.5,3.3,-1.5);X.r(2,s*-.35);lpLoft([J([0,0,0],1.15,1.1,7,50),J([0,0,-.5],1.1,1.05,7,51)],c2,true,true);lpLoft([J([0,-.1,-.55],.62,.6,7,52),J([0,-.1,-.6],.6,.58,7,53)],inr,true,true);X.pop()}/* round ears, dark inside */
   X.pop();return 1}
  if(k==='wolf'&&(K0==='fox'||K0==='arcticfox')){const C=F('#7a7a80'),C2=F('#8a8a90'),Lt=F('#d8d8dc'),Sk=F(K0==='fox'?'#2a1e18':'#c8c2b8'),Bk=[.05,.04,.04];
