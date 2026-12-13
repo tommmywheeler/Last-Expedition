@@ -337,8 +337,10 @@ const heatCol=v=>{const r=v<.5?224:Math.round(224-(v-.5)*2*176),g=v<.5?Math.roun
   const Gd=routeGrid(m,false);const{N,ox,oz}=Gd;const d0=Math.hypot(m.x-fx,m.z-fz);
   for(const br of[Math.min(7,d0*.7),0]){const F=routeFlood(Gd,m.x,m.z,br>0?(x,z)=>Math.hypot(x-fx,z-fz)<br:null);let best=-1,bs=-1e9;
    for(let k=0;k<N*N;k++){if(F.from[k]===-2||k===F.s0)continue;const i=k%N,j=(k-i)/N;const x=ox+i*RG,z=oz+j*RG;const edge=Math.max(Math.abs(i-RR),Math.abs(j-RR))>=RR-1;const hv=heatAt(x,z);
-    const sc=Math.hypot(x-fx,z-fz)-.25*F.dist[k]+(edge?15:0)-nearWet(Gd,k)*.6+(hv==null?12:hv*40);if(sc>bs){bs=sc;best=k}}
-   if(best<0)continue;const i=best%N,j=(best-i)/N;const edge=Math.max(Math.abs(i-RR),Math.abs(j-RR))>=RR-1;const hv=heatAt(ox+i*RG,oz+j*RG);if(!edge&&br>0&&(hv==null||hv<.5))continue;
+    /* away from the threat first (never a spot on the threat's side of us); the heatmap only rules out the red: shores, corners, dead ends */
+    if(br>0&&(x-m.x)*(fx-m.x)+(z-m.z)*(fz-m.z)>0)continue;
+    const sc=Math.hypot(x-fx,z-fz)-.25*F.dist[k]+(edge?25:0)-nearWet(Gd,k)*.6-(hv!=null&&hv<.35?(.35-hv)*90:0);if(sc>bs){bs=sc;best=k}}
+   if(best<0)continue;const i=best%N,j=(best-i)/N;const edge=Math.max(Math.abs(i-RR),Math.abs(j-RR))>=RR-1;const hv=heatAt(ox+i*RG,oz+j*RG);if(!edge&&br>0)continue;
    const pts=routePts(Gd,F,best);if(pts.length)return{pts,i:0}}
   return null}}
 /* dev view: Shift+H paints the heatmap on the ground round you */
