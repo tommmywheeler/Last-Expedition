@@ -124,3 +124,72 @@ function trophyToast(title,line,col){let el=document.getElementById('trophytoast
   else msg(`${name}: ${s.toFixed(2)}× — your best is ${old.s.toFixed(2)}×.`,'#333')}catch(e){console.error(e)}return r}}
 {const _pt=pauseTab;window.pauseTab=pauseTab=function(t){_pt(t);if(t!=='settings')return;const box=document.querySelector('#pausew .pbody');if(!box)return;const T=TCAB.get(),rows=Object.entries(T).sort((a,b)=>b[1].s-a[1].s);
   const h=document.createElement('div');h.innerHTML=`<h3 class="ph">Trophy cabinet</h3>${rows.length?`<table>${rows.map(([k,o])=>`<tr><td>${o.s>=1.5?'🏆 ':o.s>=1.3?'🥇 ':''}${esc(o.n||k)}</td><td><b>${o.s.toFixed(2)}×</b>${o.L?' · '+o.L.toFixed(2)+' m':''}</td><td style="color:#999">${new Date(o.t).toLocaleDateString()}</td></tr>`).join('')}</table><p style="color:#999;font-size:12px">1.00× is an average adult. About 1 in 200 animals grows to 1.5× or more — a world record.</p>`:'<p style="color:#999">Nothing yet. Harvest an animal you\'ve hunted to start your cabinet.</p>'}`;box.appendChild(h)}}
+
+/* ======================================================================
+   SIZE MATTERS — an animal's size sets its level, health and how hard it hits: a 1× moose is level 40, a 2× moose
+   level 80, a 0.5× one level 20. Big animals are slower on their feet (and hit harder); the really big ones (1.5×+)
+   are old — they're named "Old …" and plod. Rivals only fight something near their own size: a much smaller animal
+   turns and runs instead.
+   ====================================================================== */
+const szOf=m=>m.cub?(m.grow||.5):(m.szK||m.grow||1);
+function sizeD(m,base){const D=Object.create(base);const sc=()=>szOf(m);
+  Object.defineProperties(D,{lvl:{get(){return Math.max(1,Math.round((base.lvl||1)*sc()))},enumerable:true},
+   hp:{get(){return Math.max(1,Math.round((base.hp||1)*sc()))},enumerable:true},
+   att:{get(){return Math.round((base.att||1)*Math.sqrt(sc()))},enumerable:true},
+   str:{get(){return Math.round((base.str||1)*sc())},enumerable:true},
+   def:{get(){return Math.round((base.def||1)*Math.sqrt(sc()))},enumerable:true},
+   n:{get(){return(!m.cub&&sc()>=1.5?'Old ':'')+base.n},enumerable:true},
+   _base:{value:base}});return D}
+{const _sm=spawnMob;window.spawnMob=spawnMob=function(k,x,z,area,boss,ck_,id,respawn){const m=_sm.apply(this,arguments);
+  if(m&&ANIM[k]&&!boss&&!ANIM[k].legend&&m.d&&!m.d._base){m.d=sizeD(m,m.d);m.hp=m.d.hp}return m}}
+/* animals already in the world when this loads */
+setTimeout(()=>{try{for(const m of MOBS)if(m.d&&!m.d._base&&ANIM[m.k]&&!ANIM[m.k].legend&&m.szK){const f=m.hp/(m.d.hp||1);m.d=sizeD(m,m.d);m.hp=Math.max(1,Math.round(m.d.hp*Math.min(1,f)))}}catch(e){}},0);
+/* group strength for trail meetings: by (size-scaled) level */
+window.strength=strength=function(g){let s=0;for(const q of g.mem)if(q.alive&&!q.cub)s+=(q.d&&q.d.lvl||10);return s};
+/* bigger = slower. Running: 2× runs at ~78%, walking ~84%; old giants (1.5×+) a further 15% slower at all times.
+   Only ever slows a move down (never speeds it up), so it can't push anyone into water or walls. */
+{const _mf2=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z;_mf2(m,dt);if(!m.alive||m.flyer||m.fish||m.cub||!ANIM[m.k]||!dt)return;
+  const s=m.szK||1;if(s<=1.02)return;const now=performance.now(),g=m.eco&&m.eco.g;
+  const running=(m.fleeT||0)>now||m.tgt||m.chg||(g&&(g.state==='hunt'||g.state==='flee'||g.state==='fight'))||m.foe;
+  let k=Math.pow(s,running?-.35:-.25);if(s>=1.5)k*=.85;if(k>=.999)return;m.x=ox+(m.x-ox)*k;m.z=oz+(m.z-oz)*k;if(m.spd)m.spd*=k}}
+/* fights only between equals: when a fight starts, if one side is much smaller it breaks off and flees */
+setInterval(()=>{if(typeof PAUSED!=='undefined'&&PAUSED)return;const now=performance.now();
+  for(const g of ECO.groups){if(g.state!=='fight'){g._fchk=0;continue}if(g._fchk)continue;const me=g.mem.find(q=>q.alive&&!q.cub&&q.foe&&q.foe.alive);if(!me)continue;const og=me.foe.eco&&me.foe.eco.g;if(!og)continue;
+   g._fchk=1;og._fchk=1;const sa=strength(g),sb=strength(og);const ratio=Math.min(sa,sb)/Math.max(sa,sb,1);if(ratio>=.7)continue;
+   const weak=sa<sb?g:og,strong=weak===g?og:g,big=strong.mem.find(q=>q.alive&&!q.cub)||me.foe;
+   for(const G of[weak,strong]){G.state='travel';G.wp=null;G.t=0;for(const q of G.mem)q.foe=null}
+   weak._danger={x:big.x,z:big.z,until:now+90000};for(const q of weak.mem)if(q.alive){q.fleeT=now+9000+Math.random()*4000;q.panX=big.x;q.panZ=big.z;q.calm=0}
+   if(Math.hypot(big.x-P.x,big.z-P.z)<150){const w=weak.mem.find(q=>q.alive&&!q.cub);try{msg(`The ${(w&&w.d.n||'smaller animal').toLowerCase()} is no match for the ${big.d.n.toLowerCase()} and runs off.`,'#a40')}catch(e){}}}},400);
+
+/* ======================================================================
+   UNSTUCK & SMART FLEEING
+   - Wild land animals ghost through trees (trunks, logs, leaves, stumps, dead logs). Their body for collisions is a
+     slim core (radius ≤.4 m, height ≤1.2 m) whatever their size, so a 2× moose can't wedge itself between two oaks
+     or hook its antlers in a canopy. Buildings, fences and terrain still block them.
+   - Fleeing animals plan an escape instead of running straight away: they look round 16 headings, measure how far
+     each one runs clear (no water, no cliff, no wall of terrain) and take the clearest one that still leads away from
+     the threat. If none is clear for long, they A*-path round the obstacle to a spot ~30 m away. If they stop
+     making progress they re-plan at once.
+   ====================================================================== */
+const GHOSTB=[];for(let b=10;b<22;b++)GHOSTB.push(b);GHOSTB.push(DEADLOG,STUMP,BARRIER,CACTUS);
+const isWildLand=m=>m&&ANIM[m.k]&&!m.flyer&&!m.fish&&!ANIM[m.k].aq&&!m.boss;
+{const _me2=moveEnt;window.moveEnt=moveEnt=function(m,dx,dz,r,h,noStep){if(!isWildLand(m))return _me2.apply(this,arguments);
+  const was=GHOSTB.map(b=>NATB[b]);for(const b of GHOSTB)NATB[b]=1;try{return _me2.call(this,m,dx,dz,Math.min(r,.4),Math.min(h,1.2),noStep)}finally{GHOSTB.forEach((b,i)=>NATB[b]=was[i])}}}
+/* the unstick helper no longer treats trunks as walls */
+window.freeAt=freeAt=function(m,x,z,h0){let c;try{c=col(Math.floor(x),Math.floor(z))}catch(e){return false}if(c.h<SEA&&!c.ford&&!iceAt(x,z))return false;return Math.abs(Math.max(c.h,SEA)-h0)<=1.6};
+function runClear(x,z,ux,uz,L){let prev;try{prev=Math.max(SEA,col(Math.floor(x),Math.floor(z)).h)}catch(e){return 0}let s=1;
+  for(;s<=L;s+=1){const px=x+ux*s,pz=z+uz*s;let c;try{c=col(Math.floor(px),Math.floor(pz))}catch(e){break}if(c.h<SEA&&!c.ford&&!(typeof iceAt==='function'&&iceAt(px,pz)))break;const hh=Math.max(SEA,c.h);if(Math.abs(hh-prev)>1.2)break;prev=hh}return s-1}
+function planFlee(m,fx,fz){const away=Math.atan2(m.x-fx,m.z-fz);let best=null,bs=-1e9;
+  for(let k=0;k<16;k++){const a=away+(k<8?k:k-16)/16*Math.PI*2;const run=runClear(m.x,m.z,Math.sin(a),Math.cos(a),30);
+   const dd=Math.cos(a-away);if(dd<-.2)continue;/* never back towards the threat */const sc=Math.min(run,30)/30*2.2+dd*1.6+Math.random()*.15;if(sc>bs){bs=sc;best={a,run}}}
+  if(best&&best.run>=12){const L=Math.min(best.run,28);return{pts:[[m.x+Math.sin(best.a)*L,m.z+Math.cos(best.a)*L]],i:0}}
+  /* boxed in: path round it */const tx=m.x+Math.sin(away)*30,tz=m.z+Math.cos(away)*30;let p=null;try{p=typeof slopePath==='function'?slopePath(m.x,m.z,tx,tz,12):null}catch(e){}
+  if(p&&p.length>1)return{pts:p.slice(1),i:0};if(best)return{pts:[[m.x+Math.sin(best.a)*Math.max(4,best.run),m.z+Math.cos(best.a)*Math.max(4,best.run)]],i:0};return null}
+{const _em9=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em9(m,dt,dp);if(!r||!isWildLand(m)||m.tgt)return r;const now=performance.now();
+  if(!((m.fleeT||0)>now)){m._fr=null;return r}if(now-(m._tw||0)<600)return r;
+  const fx=m.panX??P.x,fz=m.panZ??P.z;let F=m._fr;
+  /* progress check */const pr=m._frp;if(!pr||now-pr.t>1200){if(pr&&F&&Math.hypot(m.x-pr.x,m.z-pr.z)<1.2)F=null;m._frp={x:m.x,z:m.z,t:now}}
+  if(F&&(now>F.until||Math.hypot(F.fx-fx,F.fz-fz)>12))F=null;
+  if(!F){if((m._frN||0)>now)return r;m._frN=now+250;/* don't let many animals plan in one frame */F=planFlee(m,fx,fz);if(!F)return r;F.until=now+5000;F.fx=fx;F.fz=fz;m._fr=F}
+  let q=F.pts[F.i];while(q&&Math.hypot(q[0]-m.x,q[1]-m.z)<2.2){F.i++;q=F.pts[F.i]}if(!q){m._fr=null;return r}
+  return[q[0],q[1],r[2]]}}

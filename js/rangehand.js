@@ -777,7 +777,7 @@ ECO_BIO.bearfight=[BIO.FO,BIO.AU,BIO.HI,BIO.TG,BIO.SN];ECO_KINDS.bearfight=['gri
 {const _em2=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const g=m.eco&&m.eco.g;const now=performance.now();
   if(g&&g.state==='fight'&&m.foe&&!m.tgt){const f=m.foe;if(!f.alive||f.tgt||g.t<=0){g.state='travel';g.wp=null;if(f.alive&&!f.tgt){const loser=m.hp<f.hp?m:f;loser.fleeT=now+12000;loser.panX=(loser===m?f:m).x;loser.panZ=(loser===m?f:m).z}m.foe=f.foe=null;return _em2(m,dt,dp)}
    if(m===g.mem[0])g.t-=dt;const d=Math.hypot(f.x-m.x,f.z-m.z);if(d>2.4)return[f.x,f.z,1.1];m.yaw=Math.atan2(-(f.x-m.x),-(f.z-m.z));m.biteT=(m.biteT||rnd())-dt;
-   if(m.biteT<=0){m.biteT=.8+rnd()*.9;m.anim=now;f.hp=Math.max(1,f.hp-ri(1,3));f.flash=now;f.kvx=(f.x-m.x)/(d||1)*3;f.kvz=(f.z-m.z)/(d||1)*3;if(rnd()<.3)snd&&snd('hit')}return null}
+   if(m.biteT<=0){m.biteT=.8+rnd()*.9;m.anim=now;const sk_=(m.cub?(m.grow||.5):(m.szK||1))/Math.max(.3,f.cub?(f.grow||.5):(f.szK||1));f.hp=Math.max(1,f.hp-Math.max(1,Math.round(ri(1,3)*(m.szK||1))));f.flash=now;f.kvx=(f.x-m.x)/(d||1)*3*sk_;f.kvz=(f.z-m.z)/(d||1)*3*sk_;if(rnd()<.3)snd&&snd('hit')}return null}
   if(g&&g.state==='hunt'){g.huntT=(g.huntT||0)+dt/Math.max(1,g.mem.length);if(g.huntT>30&&rnd()<dt*.15){/* the moose gets away: the pack gives up */g.state='travel';g.wp=null;g.huntT=0;if(g.prey&&g.prey.eco){const pg=g.prey.eco.g;pg.state='graze';pg.t=20}g.prey=null}}
   return _em2(m,dt,dp)}}
 {const _ed=ecoDirector;window.ecoDirector=ecoDirector=function(){_ed();if(rnd()<.005&&ECO.groups.length<3){const a=P.yaw+(rnd()-.5)*2,r=60+rnd()*30,x=Math.round(P.x-Math.sin(a)*r),z=Math.round(P.z-Math.cos(a)*r);const c=ecoOK(x,z);if(c&&ECO_BIO.bearfight.includes(c.b)&&[2,3].includes(zoneOf(x,z).id))ecoSpawn('bearfight',x,z)}}}
