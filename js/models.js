@@ -213,17 +213,17 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
    X.pop();return 1}
  if(k==='bear'||k==='polar'){const PB=k==='polar',SPEC=K0==='specbear',c1=F(PB?'#e8e4d6':'#6a4a2a'),c2=F(PB?'#d2ccba':'#553820'),mz=F(PB?'#d6cfbe':'#9a7a56'),pw=F(PB?'#b4ac9a':'#2e2014'),Bk=[.05,.04,.04],sz=PB?1.4:1.3;X.s(sz,sz,sz);
   /* legs: thick tapered blocks with chunky paws */
-  for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-2.9,-5,0],[1,-1,-1,2.9,-5,0],[-1,1,-1,-3,5,1],[1,1,1,3,5,1]]){const h=PB?9.6:9;X.push();X.t(x,h,z);legR(m,sx,sz2,d,1,h);
+  for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-2.8,-5.2,0],[1,-1,-1,2.8,-5.2,0],[-1,1,-1,-2.8,4.4,1],[1,1,1,2.8,4.4,1]]){const h=(PB?9.4:8.6)+(hind?(PB?.4:-.3):0);X.push();X.t(x,h,z);legR(m,sx,sz2,d,1,h);
    ty(-sx*.5,5.5,hind?.4:0,1.9,hind?3.8:3.2, 0,0,hind?.5:0,hind?2.6:2.35,hind?3.2:2.6,c1,c2);ty(0,0,hind?.5:0,hind?2.6:2.35,hind?3.2:2.6, 0,-h+1.2,-.1,1.8,1.9,c1,c2);ty(0,-h+1.3,-.4,2,2.5, 0,-h,-.5,2.15,2.7,pw);X.pop()}
   /* body: a deep chest rising to the shoulders, then a back that slopes down to the rump; a hump on a grizzly */
-  tz(0,14.6,-1,4.9,5, 14,-9,3.7,3.8,c1,c2);tz(0,14.4,-1,4.9,4.8, PB?14.6:13.7,8.4,3.8,3.8,c1,c2);tz(0,14.1,8.2,3.6,3.5, 14,9.4,2.6,2.6,c1,c2);
-  if(!PB)tz(0,19.6,-.8,3.3,1.2, 18.9,-6.4,2.5,.7,c1);
-  tz(0,14.8,9.2,.9,.8,15,10.2,.6,.6,c2);/* tail */
+  tz(0,14.4,-1.6,4.6,4.9, 13.4,-8.6,3.6,4.3,c1,c2);/* chest */tz(0,14.2,-1.6,4.6,4.7, PB?14:12.8,6.4,4,3.9,c1,c2);/* back, sloping down */tz(0,PB?14:12.8,6.2,4,3.9, PB?14:12.6,8.4,2.8,2.7,c1,c2);/* rump */
+  if(!PB)tz(0,19.1,-1.8,3.2,1.2, 18.4,-6.6,2.4,.7,c1);/* hump */
+  tz(0,PB?15.4:14.4,8.2,.9,.8,PB?15.6:14.6,9.2,.6,.6,c2);/* tail */
   /* head: a square skull, a short block snout, ears on top, eyes either side of the snout */
-  X.push();X.t(0,PB?14.6:15,PB?-9.4:-8.6);X.r(0,(PB?.05:-.08)-grazing*.55);
+  X.push();X.t(0,PB?14:13.4,PB?-8.8:-8);X.r(0,(PB?.02:-.12)-grazing*.55);
   if(PB)tz(0,0,.6,3.1,3.2, .3,-3.2,2.7,2.8,c1,c2),X.t(0,0,-2.6);
   tz(0,0,.6,3.2,3.4, .3,-1.8,3,3.1,c1,c2);/* neck */
-  const S_=PB?.85:1;X.s(S_,S_,S_);
+  const S_=PB?1:1.2;X.s(S_,S_,S_);
   tz(0,.6,-1.4,3.6,3.1, .4,-3.9,2.8,2.6,c1,c2);/* skull, narrowing to the face */tz(0,2.4,-2.9,2.9,.75, 2.2,-4.25,2.55,.55,c1);/* brow */
   tz(0,-.2,-3.6,2,1.55, -.9,-6.5,1.45,1,mz);/* snout, sloping down */tz(0,-2,-3.7,1.6,.55, -1.95,-6,1.15,.4,F(PB?'#c4bcaa':'#4e3420'));/* lower jaw */
   tz(0,-.35,-6.35,.72,.42, -.5,-6.85,.55,.32,Bk);/* nose */
@@ -232,14 +232,14 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   X.pop();return 1}
  if(k==='wolf'&&(K0==='fox'||K0==='arcticfox')){const C=F('#7a7a80'),C2=F('#8a8a90'),Lt=F('#d8d8dc'),Sk=F(K0==='fox'?'#2a1e18':'#c8c2b8'),Bk=[.05,.04,.04];
   /* slim legs with dark "socks" (a fox) */
-  for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-1.5,-4.4,0],[1,-1,-1,1.5,-4.4,0],[-1,1,-1,-1.5,4.2,1],[1,1,1,1.5,4.2,1]]){X.push();X.t(x,7,z);legR(m,sx,sz2,d,1.2,7);
-   ty(-sx*.25,4.2,hind?.2:0,1,hind?2.3:1.7, 0,0,hind?.3:0,hind?1.35:1.1,hind?1.9:1.3,C,Lt);ty(0,0,hind?.3:0,hind?1.35:1.1,hind?1.9:1.3, 0,-3.4,hind?.8:0,.7,.8,C);ty(0,-3.3,hind?.8:0,.68,.78, 0,-7,0,.55,.7,Sk);X.pop()}
+  for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-1.45,-3.8,0],[1,-1,-1,1.45,-3.8,0],[-1,1,-1,-1.45,3.4,1],[1,1,1,1.45,3.4,1]]){X.push();X.t(x,7.6,z);legR(m,sx,sz2,d,1.2,7.6);
+   ty(-sx*.25,4.2,hind?.2:0,1,hind?2.3:1.7, 0,0,hind?.3:0,hind?1.35:1.1,hind?1.9:1.3,C,Lt);ty(0,0,hind?.3:0,hind?1.35:1.1,hind?1.9:1.3, 0,-3.4,hind?.8:0,.7,.8,C);ty(0,-3.3,hind?.8:0,.68,.78, 0,-7.6,0,.55,.7,Sk);X.pop()}
   /* body: narrow and long, white underneath */
-  tz(0,10.2,-1,2.3,2.5, 10,-6.6,2,2.3,C,Lt);tz(0,10.2,-1,2.3,2.4, 10.5,5.6,1.9,2,C,Lt);tz(0,9.6,-6.4,1.7,1.9, 9.8,-7.2,1.3,1.5,Lt);/* white bib */
+  tz(0,10.8,-1.2,2.2,2.4, 10.4,-5.8,2.1,2.7,C,Lt);/* deep chest */tz(0,10.9,-1.2,2.2,2.2, 11.1,4.8,1.9,2,C,Lt);/* tucked waist to the hips */tz(0,9.9,-5.6,1.7,2, 10.1,-6.4,1.3,1.6,Lt);/* white bib */
   /* big bushy tail with a white tip */
-  X.push();X.t(0,10.8,5.4);X.r(0,.3+Math.sin(now/300+sd_)*(mv?.12:.05));tz(0,0,0,.8,.8, -.2,3,1.6,1.5,C2);tz(0,-.2,3,1.6,1.5, -.3,6.4,1.3,1.2,C2);tz(0,-.3,6.4,1.3,1.2, -.3,8,.5,.5,Lt);X.pop();
+  X.push();X.t(0,11.4,4.6);X.r(0,.3+Math.sin(now/300+sd_)*(mv?.12:.05));tz(0,0,0,.8,.8, -.2,3,1.6,1.5,C2);tz(0,-.2,3,1.6,1.5, -.3,6.4,1.3,1.2,C2);tz(0,-.3,6.4,1.3,1.2, -.3,8,.5,.5,Lt);X.pop();
   /* head: wide cheeks, a short neat snout, big pointed ears, eyes either side of the snout */
-  X.push();X.t(0,11.6,-6.6);X.r(0,-.05-grazing*1);
+  X.push();X.t(0,11.8,-5.8);X.r(0,-.12-grazing*1);X.s(1.2,1.2,1.2);
   tz(0,-.2,.8,1.5,1.9, .4,-1.4,1.4,1.7,C);/* neck */
   tz(0,.8,-1.1,2.3,1.8, .6,-3.2,1.7,1.4,C,Lt);tz(0,2.2,-2.2,1.8,.4, 2,-3.3,1.5,.3,C2);/* skull, brow */tz(0,0,-1.3,2.5,.95, -.1,-3,1.75,.7,Lt);/* white cheek ruff */
   tz(0,.35,-3,1.05,.8, -.05,-5.5,.62,.5,C);tz(0,-.55,-3.1,.85,.3, -.6,-5.1,.5,.2,Lt);/* snout sloping down, white jaw */tz(0,.15,-5.45,.38,.3, .05,-5.85,.3,.24,Bk);/* nose */
