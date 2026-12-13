@@ -5,7 +5,8 @@
    Models come from models/*.js (window.MODELDATA): interleaved triangles [x,y,z, nx,ny,nz, u,v], feet at y=0,
    height 1, front facing +Z. Add one to VIEW below to place it.
    Rigged models come as a whole .glb (models/<name>.js holds it as base64): skinned on the GPU, animations sampled each
-   frame. G cycles their animation (idle → walking → running); walking and running take them round a circle.
+   frame. G steps each one through its own animations (its idles, then walking, then running); walking and running
+   take them round a circle. The same model can be listed twice (VIEW anim: picks the animation it starts on).
    ====================================================================== */
 (function(){
 const VIEW=[
@@ -13,6 +14,9 @@ const VIEW=[
  {id:'ranger_flat',n:'Ranger — flat colours',h:1.8},
  {id:'wanderer',n:'Hooded Wanderer — hand-painted',h:1.8},
  {id:'frostbound',n:'Frostbound Elder — rigged',h:1.8,x:7.5,walkR:3},
+ {id:'wintersage',n:'Winter Sage — rigged',h:1.8,x:13.5,walkR:3},
+ {id:'arcticelder',n:'Arctic Elder — idle A',h:1.8,x:19.5,walkR:3,anim:'Idle_4'},
+ {id:'arcticelder',n:'Arctic Elder — idle B',h:1.8,x:25.5,walkR:3,anim:'Idle_7'},
 ];
 const cvs=document.getElementById('gl'),ov=document.getElementById('ov'),g2=ov.getContext('2d');
 const gl=cvs.getContext('webgl2',{antialias:true});if(!gl){document.body.innerHTML='<p style="color:#fff;padding:20px">WebGL2 is needed.</p>';return}
@@ -109,20 +113,22 @@ function load(D){if(D.glb)return loadGLB(D.glb);const M={n:D.n,ready:0};const bi
  const img=new Image();img.onload=()=>{M.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,M.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
   if(D.flat){gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)}else{gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);M.ready=1};img.src=D.tex;return M}
-const SHOW=VIEW.filter(v=>window.MODELDATA&&MODELDATA[v.id]).map((v,i,a)=>Object.assign({},v,{x:v.x!=null?v.x:(i-(a.filter(q=>q.x==null).length-1)/2)*3,z:0,yaw:Math.PI,M:load(MODELDATA[v.id]),ai:0,at:0,th:0,cx:v.x||0,cz:-(v.walkR||0)}));
+const LOADED={},loadOnce=id=>LOADED[id]||(LOADED[id]=load(MODELDATA[id]));
+const SHOW=VIEW.filter(v=>window.MODELDATA&&MODELDATA[v.id]).map((v,i,a)=>Object.assign({},v,{x:v.x!=null?v.x:(i-(a.filter(q=>q.x==null).length-1)/2)*3,z:0,yaw:Math.PI,M:loadOnce(v.id),ai:0,at:0,th:0,cx:v.x||0,cz:-(v.walkR||0)}));
 /* ---------- camera ---------- */
 const C={x:0,y:1.7,z:6,yaw:0,pitch:-.08,spd:4};const K={};let LOCK=false,LT=0;
 const LIGHTS=[{n:'Day',sun:[.45,.8,.4],sc:[.72,.66,.56],amb:[.5,.5,.55],top:[.32,.52,.82],hor:[.72,.8,.86],fog:[.72,.8,.86]},
  {n:'Evening',sun:[.8,.22,.3],sc:[.9,.55,.33],amb:[.4,.36,.42],top:[.26,.32,.55],hor:[.95,.66,.45],fog:[.82,.62,.5]},
  {n:'Night',sun:[-.3,.6,.4],sc:[.28,.34,.5],amb:[.16,.18,.28],top:[.03,.05,.12],hor:[.1,.13,.22],fog:[.08,.1,.17]}];
-addEventListener('keydown',e=>{K[e.code]=1;if(e.code==='KeyL')LT=(LT+1)%LIGHTS.length;if(e.code==='KeyG')for(const m of SHOW)if(m.M.anims&&m.M.anims.length){m.ai=(m.ai+1)%ANIMS.length;m.at=0}if(/^Digit[1-9]$/.test(e.code)){const m=SHOW[+e.code.slice(5)-1];if(m)frame(m)}if(e.code==='KeyF'){let b=null,bd=1e9;for(const m of SHOW){const d=Math.hypot(m.x-C.x,m.z-C.z);if(d<bd){bd=d;b=m}}if(b)frame(b)}if(e.code==='Space')e.preventDefault()});
+addEventListener('keydown',e=>{K[e.code]=1;if(e.code==='KeyL')LT=(LT+1)%LIGHTS.length;if(e.code==='KeyG')for(const m of SHOW)if(m.M.anims&&m.M.anims.length){m.ai=(m.ai+1)%animList(m).length;m.at=0}if(/^Digit[1-9]$/.test(e.code)){const m=SHOW[+e.code.slice(5)-1];if(m)frame(m)}if(e.code==='KeyF'){let b=null,bd=1e9;for(const m of SHOW){const d=Math.hypot(m.x-C.x,m.z-C.z);if(d<bd){bd=d;b=m}}if(b)frame(b)}if(e.code==='Space')e.preventDefault()});
 addEventListener('keyup',e=>{K[e.code]=0});
 cvs.addEventListener('click',()=>cvs.requestPointerLock());document.addEventListener('pointerlockchange',()=>{LOCK=document.pointerLockElement===cvs});
 addEventListener('mousemove',e=>{if(!LOCK)return;C.yaw-=e.movementX*.0025;C.pitch=Math.max(-1.5,Math.min(1.5,C.pitch-e.movementY*.0025))});
 addEventListener('wheel',e=>{C.spd=Math.max(.5,Math.min(40,C.spd*(e.deltaY>0?.85:1.18)))},{passive:true});
-/* idle → walking → running, matched by name to whatever the model has */
-const ANIMS=[{k:/idle/i,sp:0},{k:/walk/i,sp:1.35},{k:/run/i,sp:3.6}];
-const animOf=m=>{const w=ANIMS[m.ai];return m.M.anims.find(a=>w.k.test(a.name))||m.M.anims[0]};
+/* each rigged model cycles through its own animations with G: its idles first, then walking, then running */
+const ANIMSP=a=>/run/i.test(a.name)?3.6:/walk/i.test(a.name)?1.35:0;
+const animList=m=>{if(!m._al){const A=m.M.anims.slice().sort((a,b)=>ANIMSP(a)-ANIMSP(b));m._al=A;const k=m.anim?A.findIndex(a=>a.name===m.anim):0;m.ai=k<0?0:k}return m._al};
+const animOf=m=>{const A=animList(m);return A[m.ai%A.length]};
 function frame(m){const d=m.h*1.6;C.x=m.x;C.z=m.z+d;C.y=m.h*.6;C.yaw=0;C.pitch=-.05}
 /* ---------- matrices ---------- */
 const persp=(f,a,n,fa)=>{const t=1/Math.tan(f/2);return[t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0]};
@@ -152,9 +158,9 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  for(const m of SHOW){if(!m.M.ready||m.M.joints)continue;gl.bindTexture(gl.TEXTURE_2D,m.M.tex);gl.uniform3fv(PM.u.uPos,[m.x,GH(m.x,m.z),m.z]);gl.uniform2fv(PM.u.uRot,[Math.cos(m.yaw),Math.sin(m.yaw)]);gl.uniform1f(PM.u.uScale,m.h);gl.bindVertexArray(m.M.vao);gl.drawArrays(gl.TRIANGLES,0,m.M.n)}
  /* rigged models: advance the animation, walk the circle, pose and draw */
  gl.useProgram(PK.p);com(PK);gl.uniform1i(PK.u.uTex,0);
- for(const m of SHOW){const M=m.M;if(!M.ready||!M.joints)continue;const sp=ANIMS[m.ai].sp,R=m.walkR||0;m.at+=dt;
+ for(const m of SHOW){const M=m.M;if(!M.ready||!M.joints)continue;const an=animOf(m),sp=ANIMSP(an),R=m.walkR||0;m.at+=dt;
   if(sp&&R){m.th+=sp/R*dt;m.x=m.cx+Math.sin(m.th)*R;m.z=m.cz+Math.cos(m.th)*R;m.yaw=m.th-Math.PI/2}
-  pose(M,animOf(m),m.at);gl.uniformMatrix4fv(PK.u['uJ[0]'],false,M.ji);gl.bindTexture(gl.TEXTURE_2D,M.tex);
+  pose(M,an,m.at);gl.uniformMatrix4fv(PK.u['uJ[0]'],false,M.ji);gl.bindTexture(gl.TEXTURE_2D,M.tex);
   gl.uniform3fv(PK.u.uPos,[m.x,GH(m.x,m.z)-M.y0*m.h/M.h,m.z]);gl.uniform2fv(PK.u.uRot,[Math.cos(m.yaw),Math.sin(m.yaw)]);gl.uniform1f(PK.u.uScale,m.h/M.h);gl.bindVertexArray(M.vao);gl.drawArrays(gl.TRIANGLES,0,M.n)}
  /* labels */
  const W=ov.width,H=ov.height,r=W/innerWidth;g2.clearRect(0,0,W,H);g2.font=`${15*r}px 'RS',sans-serif`;g2.textAlign='center';
