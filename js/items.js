@@ -168,7 +168,7 @@ NEWMDL.hcow=function(m,now,F,A,k,ls,mv){const G=F('#b8622a'),G2=F('#9a4e1e'),G3=
 /* ===== footprints as ground decals in the 3D pass, so hills, trees and buildings hide them ===== */
 let PDEC=null,DBUF=null,DVAO=null;
 function drawDecals(){if(typeof DEC==='undefined')return;DEC.length=0;
- /* fresh tracks from live animals: much more visible */DECA=window.__FPA||.42;const f=fwd();for(let i=PRINTS.length-1;i>=0;i--){const q=PRINTS[i];const dx=q[0]-CAM.x,dz=q[2]-CAM.z;if(dx*dx+dz*dz>30*30||dx*f.x+dz*f.z<-1)continue;livePrint(q[0],q[1]+.04,q[2],q[3],q[5],q[4])}
+ /* fresh tracks from live animals: much more visible */const FA=window.__FPA||.42,nowD=Date.now(),sk=typeof SLAY!=='undefined'&&SLAY&&SLAY.k;const f=fwd();for(let i=PRINTS.length-1;i>=0;i--){const q=PRINTS[i];const dx=q[0]-CAM.x,dz=q[2]-CAM.z;if(dx*dx+dz*dz>30*30||dx*f.x+dz*f.z<-1)continue;/* tracks fade as they age: crisp when fresh, gone after 2 minutes (your contract animal's last 10) */const life=q[5]===sk?600000:120000,age=nowD-(q[6]||0);if(age>=life)continue;DECA=FA*Math.pow(1-age/life,.8);livePrint(q[0],q[1]+.04,q[2],q[3],q[5],q[4])}
  trailChunks();if(!DEC.length&&!(typeof BLOOD!=='undefined'&&BLOOD.length)&&PDEC)return;
  if(!PDEC){PDEC=prog(`#version 300 es
 in vec4 aP;uniform mat4 uVP;out float vA;void main(){gl_Position=uVP*vec4(aP.xyz,1.);vA=aP.w;}`,`#version 300 es

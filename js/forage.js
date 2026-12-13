@@ -239,7 +239,7 @@ function goalRoute(m,gx,gz){if(!routeBudget())return null;const Gd=routeGrid(m);
   if(!S||now-S.t>2000){if(S&&Math.hypot(m.x-S.x,m.z-S.z)<1){m._grN=(now-(m._grT||0)<20000?(m._grN||0):0)+1;m._grT=now;if(m._grN>=2){/* this goal can't be reached: choose another instead of trying it again */const g_=m.eco&&m.eco.g;if(g_){g_.wp=null;g_.tr=null}m._act=null;m._eat=null;m._grN=0;m._gs=null;m._hc=null;return null}/* stuck: look further ahead than the next step */const gx=m.x+(r[0]-m.x)*6,gz=m.z+(r[1]-m.z)*6;const G2=goalRoute(m,gx,gz);if(G2){G2.until=now+8000;m._gr=G2;m._gs=null;return r}}m._gs={x:m.x,z:m.z,t:now}}
   return r}}
 /* footprints fade away: ordinary tracks after 4 minutes, your contract animal's after 20 */
-setInterval(()=>{if(typeof PRINTS==='undefined')return;const now=Date.now(),sk=typeof SLAY!=='undefined'&&SLAY&&SLAY.k;let n=0;for(let i=0;i<PRINTS.length;i++){const q=PRINTS[i];const age=now-(q[6]||0);if(age<(q[5]===sk?1200000:240000))PRINTS[n++]=q}if(n!==PRINTS.length){PRINTS.length=n;try{printsDirty=1}catch(e){}}},5000);
+setInterval(()=>{if(typeof PRINTS==='undefined')return;const now=Date.now(),sk=typeof SLAY!=='undefined'&&SLAY&&SLAY.k;let n=0;for(let i=0;i<PRINTS.length;i++){const q=PRINTS[i];const age=now-(q[6]||0);if(age<(q[5]===sk?600000:120000))PRINTS[n++]=q}if(n!==PRINTS.length){PRINTS.length=n;try{printsDirty=1}catch(e){}}},5000);
 /* /spawn moose 2 — spawn at a given size */
 {const _sc=spawnCmd;window.spawnCmd=spawnCmd=function(arg){const mt=/^(.*?)\s+(\d*\.?\d+)x?$/.exec((arg||'').trim());if(!mt||mt[1]==='all')return _sc(arg);
   const s=Math.max(.3,Math.min(3,parseFloat(mt[2])));const k=findAnimal(mt[1]);const before=new Set(ECO.groups);_sc(mt[1]);const g=ECO.groups.find(q=>!before.has(q)&&q.mem.some(m=>m.k===k));
