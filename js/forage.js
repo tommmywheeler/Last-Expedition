@@ -449,5 +449,15 @@ function wxCondFor(L){const hr=typeof hourNow==='function'?hourNow():12;if(L<2.5
   const ghost=(m._ghost||0)>now;if(ghost){m.stall=0;m.kvx=m.kvx&&Math.abs(m.kvx)>3?0:m.kvx;m.kvz=m.kvz&&Math.abs(m.kvz)>3?0:m.kvz}
   window.__noTrunk=ghost;try{_mf8(m,dt)}finally{window.__noTrunk=false}
   if(!dt)return;const want=(m.spd||0)*dt,moved=Math.hypot(m.x-ox,m.z-oz);
-  if(want>.01&&moved<want*.3){m._gst=(m._gst||0)+dt;if(m._gst>.3){m._gst=0;let near=false;try{near=_tnear(m)}catch(e){}if(near||ghost)m._ghost=now+4000}}else m._gst=Math.max(0,(m._gst||0)-dt)}}
+  if(want>.01&&moved<want*.3){m._gst=(m._gst||0)+dt;if(m._gst>.15){m._gst=0;let near=false;try{near=_tnear(m)}catch(e){}if(near||ghost)m._ghost=now+4000}}else m._gst=Math.max(0,(m._gst||0)-dt)}}
 function _tnear(m){const r=(typeof mobSize==='function'?mobSize(m):1)*.5+1.2;window.__noTrunk=false;for(const t of trunksNear(m.x,m.z))if(Math.hypot(t.x-m.x,t.z-m.z)<t.r+r)return true;return false}
+/* TWO TREES TOO CLOSE — the moment an animal touches two trunks at once (a gap too narrow for its body), it doesn't
+   wait to stall: both trunks stop pushing it (no more being bounced between them) and it turns away, picking the
+   side nearer where it was heading, and walks that way for a second and a half before carrying on. */
+{const _mf9=mobFrame;window.mobFrame=mobFrame=function(m,dt){if(!m.alive||m.aq||!ANIM[m.k]||m.flyer||m.fish||!dt)return _mf9(m,dt);const now=performance.now();
+  if((m._ghost||0)<now&&(m.spd||0)>.2&&!(m._det&&now<m._det.until)){const r=(typeof mobSize==='function'?mobSize(m):1)*.35+.25;let hit=[];
+   try{for(const t of trunksNear(m.x,m.z))if(Math.hypot(t.x-m.x,t.z-m.z)<t.r+r+.35)hit.push(t)}catch(e){}
+   if(hit.length>=2){const mx=(hit[0].x+hit[1].x)/2,mz=(hit[0].z+hit[1].z)/2,away=Math.atan2(m.x-mx,m.z-mz),head=Math.atan2(-Math.sin(m.yaw),-Math.cos(m.yaw));
+    const opts=[away+1.1,away-1.1];const dA=a=>Math.abs(((a-head+Math.PI*3)%(Math.PI*2))-Math.PI);const a=dA(opts[0])<dA(opts[1])?opts[0]:opts[1];
+    m._det={a,until:now+1500};m._ghost=now+1500;m.kvx=m.kvz=0;m.stall=0}}
+  return _mf9(m,dt)}}
