@@ -593,3 +593,22 @@ let FIRE_LAST=0;
     X.push();X.t(Math.cos(a)*rr,.07,Math.sin(a)*rr);X.r(1,t*.6+i);X.r(0,.13*Math.sin(t*3.3+i*1.9));X.r(2,.1*Math.sin(t*2.7+i));
     box(-w,0,-w,w,h*.5,w,FIREC.o,1);box(-w*.66,h*.35,-w*.66,w*.66,h*.82,w*.66,FIREC.y,1);box(-w*.3,h*.75,-w*.3,w*.3,h,w*.3,FIREC.t,1);X.pop()}
    /* sparks */if(d<30&&typeof part==='function'&&Math.random()<dt*2.5)part(fx+(Math.random()-.5)*.3,fy+.5,fz+(Math.random()-.5)*.3,(Math.random()-.5)*.01,.018+Math.random()*.012,(Math.random()-.5)*.01,Math.random()<.5?'#ffb040':'#ff7020',60+Math.random()*50,.026,1,-.0002)}}}catch(e){}return r}}
+
+/* PERFORMANCE METER (bottom-right, above the version): how hard the computer is working, updated twice a second.
+   fps    — pictures drawn per second (60 is smooth)
+   CPU    — share of each frame the game spends thinking + preparing the picture (100% = no time to spare)
+   memory — how much memory the game is holding (Chrome only)
+   Toggle with /perf or the Settings checkbox. */
+{let on=true;try{on=localStorage.getItem('eb_perf')!=='0'}catch(e){}window.PERFON=on;
+ const el=document.createElement('div');el.id='perfm';el.style.cssText="position:fixed;right:8px;bottom:22px;z-index:30;pointer-events:none;font-family:'RSSmall','RS',monospace;font-size:14px;text-align:right;text-shadow:1px 1px 0 #000;line-height:1.2";document.body.appendChild(el);
+ let work=0,frames=0,t0=performance.now();
+ const _fr=frame;window.frame=frame=function(now){const a=performance.now();_fr(now);work+=performance.now()-a;frames++};
+ const col=(v,g,r)=>v<g?'#9be37a':v<r?'#f0c75a':'#ff6a5a';
+ setInterval(()=>{const now=performance.now(),dt=now-t0;el.style.display=PERFON?'':'none';if(!PERFON||!frames){work=0;frames=0;t0=now;return}
+  const fps=frames*1000/dt,cpu=Math.min(100,work/dt*100),mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):null;
+  el.innerHTML=`<span style="color:${col(-fps,-55,-30)}">${Math.round(fps)} fps</span> · <span style="color:${col(cpu,50,85)}">CPU ${Math.round(cpu)}%</span>`+(mem!==null?` · <span style="color:${col(mem,600,1200)}">${mem} MB</span>`:'');
+  work=0;frames=0;t0=now},500);
+ const _rc=runCommand;window.runCommand=runCommand=function(t){if((t||'').trim().toLowerCase()==='/perf'){PERFON=!PERFON;try{localStorage.setItem('eb_perf',PERFON?'1':'0')}catch(e){}const r=document.querySelector('#perfRow input');if(r)r.checked=PERFON;try{msg(PERFON?'Performance meter on.':'Performance meter off.')}catch(e){}return}return _rc(t)};
+ const _pt=pauseTab;window.pauseTab=pauseTab=function(t){_pt(t);if(t!=='settings')return;try{const host=document.querySelector('#pausew .pbody');if(!host||host.querySelector('#perfRow'))return;const d=document.createElement('div');d.id='perfRow';d.style.cssText='margin:10px 0;display:flex;gap:10px;align-items:center;cursor:pointer';
+  d.innerHTML=`<input type="checkbox" ${PERFON?'checked':''} style="width:18px;height:18px;cursor:pointer"><span>Show performance meter (fps · CPU · memory) — or /perf</span>`;const cb=d.querySelector('input');d.onclick=e=>{if(e.target!==cb)cb.checked=!cb.checked;PERFON=cb.checked;try{localStorage.setItem('eb_perf',PERFON?'1':'0')}catch(x){}};
+  const ref=host.querySelector('#flatRow')||host.querySelector('#aaRow')||host.querySelector('h3.ph');if(ref)host.insertBefore(d,ref);else host.appendChild(d)}catch(e){}}}
