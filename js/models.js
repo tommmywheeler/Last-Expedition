@@ -139,28 +139,51 @@ function humanoid(o,x,y,z,yaw,ph,mv,sw,flash,pose){const k=PXU*(o.sc||1);X.reset
 let PAL=null;
 /* ===== better models for the plainest animals (bears, polar bear, boar, beaver, musk ox, wolverine).
    They keep the same colour keys (so recoloured cousins like the spectacled bear or peccary still work) and the same overall size. ===== */
+/* animals that only borrow a body (capybara on the boar, monkeys on the bear…) keep the old shape until they get their own */
+const NEWB_SKIP=new Set(['capybara','tapir','anteater','howler','capuchin','coati','manedwolf','andeanfox']);
 function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_=(m.sd??(m.sd=Math.random()*997));
+ if(NEWB_SKIP.has(K0))return 0;
  const legs=(pts,h,w,col,hoof,K)=>{for(const[sx,sz2,d,x,z,ww]of pts){X.push();X.t(x,h,z);legR(m,sx,sz2,d,K||1,h);const W_=ww||w;box(-W_,-h*.55,-W_,W_,0,W_,col);box(-W_*.85,-h,-W_*.85,W_*.85,-h*.55,W_*.85,col);if(hoof)box(-W_*.95,-h,-W_*1.15,W_*.95,-h+Math.max(.8,h*.12),W_*.95,hoof);X.pop()}};
  const P4=(fx,fz,bx,bz)=>[[-1,-1,1,-fx,-fz],[1,-1,-1,fx,-fz],[-1,1,-1,-bx,bz],[1,1,1,bx,bz]];
  const grazing=GZ(m,(!(m.spd>.4)&&now-(m.drink||0)<400||!(m.spd>.4)&&Math.sin(now/650+sd_)>.6)?1:0);
- if(k==='bear'||k==='polar'){const PB=k==='polar',c1=F(PB?'#e6e2d4':'#6a4a2a'),c2=F(PB?'#d4cebe':'#5a3a1e'),c3=F(PB?'#f2efe6':shade(PAL&&PAL['#6a4a2a']||'#6a4a2a',.1)),mz=F(PB?'#d8d2c2':'#8a6a4a'),Bk=[.05,.05,.05],sz=PB?1.6:1.35;X.s(sz,sz,sz);
-  /* thick legs with big dark paws */
-  for(const[sx,sz2,d,x,z]of P4(3.3,5.2,3.4,5.4)){X.push();X.t(x,9.5,z);legR(m,sx,sz2,d,1,9.5);box(-2.1,-6,-2.1,2.1,0,2.1,c1);box(-1.8,-9,-1.9,1.8,-6,1.9,c2);box(-2,-9.5,-2.6,2,-8.2,2,F(PB?'#bdb6a4':'#3e2814'));X.pop()}
-  /* body: barrel, rounded rump, belly fur; grizzly gets the shoulder hump, polar a long low back */
-  box(-5,8.5,-6.5,5,16.5,4,c1);box(-4.6,9,3.5,4.6,15.8,8.6,c1);box(-3.8,10,8.4,3.8,14.6,9.4,c2);box(-4.4,7.8,-5.5,4.4,9,6.5,c2);
-  box(-5.25,10,-6,-5,15.5,6,c2);box(5,10,-6,5.25,15.5,6,c2);
-  if(PB){box(-3.4,11,-10.5,3.4,16,-5.5,c1)}else{box(-4.2,16,-6.5,4.2,18.6,-.5,c3);box(-3,18.4,-5.5,3,19.4,-2,c3)}
-  box(-1,13.5,9.2,1,15.2,10.4,c2);/* stubby tail */
-  /* head */X.push();X.t(0,PB?14:14.5,PB?-10.5:-7);X.r(0,grazing*.45+(PB?.12:0));const hs=PB?.85:1;X.s(hs,hs,hs);
-  box(-3.4,-2.6,-5.4,3.4,3.4,0,c1);box(-3,2.8,-4.6,3,3.9,-.8,c3);/* brow */box(-2,-2.6,-8.6,2,.8,-5.2,mz);/* muzzle */box(-1.2,-.4,-8.9,1.2,.9,-8.4,Bk);/* nose */box(-1.4,-2.6,-8.4,1.4,-2,-5.4,F(PB?'#c8c0ae':'#5a4028'));/* jaw */
-  box(-2.7,1,-5.5,-1.4,2,-5.3,Bk);box(1.4,1,-5.5,2.7,2,-5.3,Bk);/* eyes */
-  for(const s of[-1,1]){box(s*2.2-1.1,3.2,-2.2,s*2.2+1.1,5.2,-.6,c2);box(s*2.2-.5,3.6,-2.3,s*2.2+.5,4.6,-2.1,F(PB?'#a89e8c':'#3a2414'))}/* round ears */
+ if(k==='bear'||k==='polar'){const PB=k==='polar',SPEC=K0==='specbear',h1=PAL&&PAL['#6a4a2a']||'#6a4a2a',c1=F(PB?'#e6e2d4':'#6a4a2a'),c2=F(PB?'#d6d0bf':'#5a3a1e'),c3=F(PB?'#f0ece2':shade(h1,.12)),mz=F(PB?'#dcd6c6':'#8a6a4a'),pw=F(PB?'#b8b0a0':'#2e2014'),Bk=[.04,.04,.04],sz=PB?1.45:1.3;X.s(sz,sz,sz);
+  /* legs: thick, slightly bowed, with broad dark paws. Polar bears stand taller at the back */
+  const LG=[[-1,-1,1,-3.2,-5.6,PB?10:9.5,2.1],[1,-1,-1,3.2,-5.6,PB?10:9.5,2.1],[-1,1,-1,-3.3,5.4,PB?11:9.5,2.4],[1,1,1,3.3,5.4,PB?11:9.5,2.4]];
+  for(const[sx,sz2,d,x,z,h,w]of LG){X.push();X.t(x,h,z);legR(m,sx,sz2,d,1,h);box(-w,-h*.5,-w,w,.5,w,c1);box(-w*.82,-h+.8,-w*.8,w*.82,-h*.5,w*.8,c2);box(-w*.95,-h,-w*1.3,w*.95,-h+1.1,w*.9,pw);X.pop()}
+  /* body in three angled pieces: big shoulders (with a hump on a grizzly), a back sloping down to the rump, and a rounded rump */
+  const top=PB?0:1;X.push();X.t(0,PB?13.2:13.6,-4.2);box(-5,-4.6,-4,5,4.6,4,c1);box(-5.3,-4,-3.6,5.3,3.6,3.4,c2);if(!PB){X.push();X.t(0,4.2,.4);box(-4.2,-.8,-3.4,4.2,1.8,2.8,c1);box(-3.2,1.6,-2.6,3.2,2.6,1.6,c3);X.pop()}X.pop();
+  X.push();X.t(0,PB?13.6:13,1.6);X.r(0,PB?.06:-.1);box(-4.7,-4.3,-3.4,4.7,3.9+top*.3,3.4,c1);X.pop();
+  X.push();X.t(0,PB?14:12.6,6.2);X.r(0,.35);box(-4.3,-3.8,-2.8,4.3,3.4,2.4,c1);X.pop();box(-1,13.6,8.4,1,15,9.6,c2);/* stubby tail */
+  for(let i=0;i<6;i++){const z=-7+i*2.4;box(-4.2,8.2-(i%2)*.5,z,4.2,9.4,z+2,c2)}/* shaggy belly fringe */
+  /* head: low and forward on a thick neck, with a tapered snout angled down a little */
+  X.push();X.t(0,PB?14.6:13.8,PB?-8.6:-7.6);X.r(0,(PB?-.12:-.15)-grazing*.5);
+  if(PB){X.push();X.r(0,.2);box(-2.6,-2.6,-4.5,2.6,2.6,1,c1);X.pop();X.t(0,.4,-4.2)}else box(-2.9,-2.9,-2.4,2.9,2.9,1,c1);
+  const hs=PB?.82:1;X.s(hs,hs,hs);box(-3.1,-2.4,-5.6,3.1,2.7,-1.6,c1);X.push();X.t(0,2.6,-3.6);X.r(0,.2);box(-2.6,-1,-2,2.6,1.2,2.2,c1);X.pop();/* skull, sloped forehead */
+  X.push();X.t(0,-.7,-5.4);X.r(0,-.12);box(-1.75,-1.6,-3.6,1.75,1.35,.2,mz);box(-1.1,.25,-3.9,1.1,1.25,-3.3,Bk);box(-1.4,-1.7,-3.2,1.4,-1.1,0,F(PB?'#c4bcaa':'#4a3220'));X.pop();/* snout, nose, jaw */
+  for(const s of[-1,1]){box(s*2.15-.55,.7,-5.75,s*2.15+.55,1.5,-5.55,Bk);if(SPEC)box(s*2.15-1.1,.1,-5.7,s*2.15+1.1,2.1,-5.62,cc('#d8c8a0'));/* eyes (spectacled bears get their pale rings) */
+   X.push();X.t(s*2.3,2.6,-2.6);X.r(2,s*-.2);box(-1.1,0,-.7,1.1,1.9,.7,c2);box(-.5,.4,-.75,.5,1.4,-.65,F(PB?'#a89e8c':'#2e1c10'));X.pop()}/* round ears */
+  X.pop();return 1}
+ if(k==='wolf'&&K0!=='wolverine'){const C=F('#7a7a80'),C2=F('#8a8a90'),Lt=F('#d8d8dc'),Lg=F('#6a6a70'),Dk=F('#5a5a60'),Bk=[.04,.04,.04],att=now-m.anim<300?-1.6:0;
+  /* long legs, slim at the bottom; hind legs angled at the hock */
+  for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-1.9,-4.6,0],[1,-1,-1,1.9,-4.6,0],[-1,1,-1,-1.8,4.8,1],[1,1,1,1.8,4.8,1]]){X.push();X.t(x,8.6,z);legR(m,sx,sz2,d,1.2,8.6);
+   if(hind){box(-1.3,-4.2,-1.4,1.3,.4,1.6,C);X.push();X.t(0,-4,.8);X.r(0,.25);box(-.75,-4.6,-.75,.75,0,.75,Lg);X.pop()}else{box(-1.1,-4.4,-1.1,1.1,.4,1.1,C);box(-.75,-8.6,-.75,.75,-4.2,.75,Lg)}box(-.9,-8.6,-1.5,.9,-7.8,.7,Dk);X.pop()}
+  /* deep chest, tucked waist, a ruff over the shoulders */
+  X.push();X.t(0,11.6,-3.4);box(-2.6,-3.4,-3.2,2.6,3,3.2,C);box(-2.9,-.6,-3.6,2.9,3.6,1.8,C2);box(-2,-3.6,-3.4,2,-1,-1,Lt);X.pop();
+  X.push();X.t(0,12,2.4);X.r(0,-.05);box(-2.2,-2,-2.6,2.2,2.4,2.8,C);box(-1.6,-2.2,-2.4,1.6,-1.6,2.4,Lt);X.pop();
+  X.push();X.t(0,12,5.6);box(-2.3,-2.6,-1.2,2.3,2.4,1.8,C);X.pop();
+  /* bushy tail hanging down, pale tip */
+  X.push();X.t(0,13,7);X.r(0,1.05+Math.sin(now/260+sd_)*(mv?.12:.05));box(-1.1,-1.1,0,1.1,1.1,3,C);box(-1.4,-1.4,3,1.4,1.3,6.4,C2);box(-1.1,-1.1,6.4,1.1,1,7.6,Lt);X.pop();
+  /* head on an angled neck: flat skull, long muzzle, pointed ears, amber eyes */
+  X.push();X.t(0,13.6,-6.2+att);X.r(0,-.3-grazing*1.1);box(-1.8,-2,-3,1.8,2.2,.6,C2);X.t(0,.6,-2.6);X.r(0,.4+grazing*.3);
+  box(-2.3,-1.6,-3.4,2.3,2,0,C);box(-2.5,-1.8,-1.6,2.5,1.4,.6,C2);/* skull and cheek ruff */
+  box(-1.15,-1.3,-6.6,1.15,.6,-3.2,C);box(-1,-1.5,-6.4,1,-.9,-3.3,Lt);box(-.55,-.1,-6.8,.55,.7,-6.4,Bk);/* muzzle, pale jaw, nose */
+  for(const s of[-1,1]){box(s*1.35-.45,.5,-3.5,s*1.35+.45,1.1,-3.3,[1,.8,.3],1);X.push();X.t(s*1.3,1.9,-1.4);X.r(2,s*-.15);box(-.8,0,-.45,.8,1.2,.45,Dk);box(-.55,1.2,-.4,.55,2.2,.4,Dk);box(-.25,2.2,-.3,.25,2.8,.3,Dk);X.pop()}
   X.pop();return 1}
  if(k==='boar'&&K0==='beaver'){const c1=F('#4a3628'),c2=F('#3a2a1e'),T=F('#2a2018'),Bk=[.05,.05,.05];X.s(.85,.85,.85);
   for(const[sx,sz2,d,x,z]of P4(2.8,3.5,3.2,4)){X.push();X.t(x,3,z);legR(m,sx,sz2,d,.8,3);box(-1.1,-3,-1.1,1.1,0,1.1,c2);box(-1.3,-3,-1.8,1.3,-2.3,1.1,T);X.pop()}
   box(-4.6,2.2,-5,4.6,9.5,5.5,c1);box(-4,8.8,-4,4,10.6,4.6,c1);box(-4,1.8,-4,4,2.6,5,c2);/* round, low body */
   X.push();X.t(0,3.6,5.2);X.r(0,-.12+(mv?Math.sin(now/160)*.12:0));box(-2.8,-.6,0,2.8,.7,8.5,T);box(-2.1,-.65,8.5,2.1,.65,9.4,T);for(let i=0;i<3;i++)box(-2.85,.7,1.5+i*2.4,2.85,.78,2.4+i*2.4,F('#1e1812'));X.pop();/* flat scaly paddle tail */
-  X.push();X.t(0,6.5,-5);X.r(0,grazing*.4);box(-2.8,-2.4,-4.2,2.8,2.6,0,c1);box(-1.9,-2.4,-5.6,1.9,.6,-4,c2);box(-.7,-.1,-5.8,.7,.7,-5.5,Bk);box(-1,-3.6,-5.4,1,-2.4,-4.9,F('#e07a1e'));/* orange teeth */
+  X.push();X.t(0,6.5,-5);X.r(0,-grazing*.4);box(-2.8,-2.4,-4.2,2.8,2.6,0,c1);box(-1.9,-2.4,-5.6,1.9,.6,-4,c2);box(-.7,-.1,-5.8,.7,.7,-5.5,Bk);box(-1,-3.6,-5.4,1,-2.4,-4.9,F('#e07a1e'));/* orange teeth */
    box(-2.2,1,-4.3,-1.2,1.8,-4.1,Bk);box(1.2,1,-4.3,2.2,1.8,-4.1,Bk);box(-2.8,2.2,-1.6,-1.8,3.2,-.6,c2);box(1.8,2.2,-1.6,2.8,3.2,-.6,c2);X.pop();return 1}
  if(k==='boar'){const c1=F('#4a3628'),c2=F('#3a2a1e'),R=F('#2a1a10'),Bk=[.05,.05,.05];X.s(.85,.85,.85);
   /* slim legs and dark hooves on a heavy, wedge-shaped body: tall at the shoulders, low at the rump */
@@ -168,7 +191,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   box(-4,7.2,-8,4,16.4,0,c1);box(-3.6,7.4,0,3.6,14.6,7,c1);box(-3,8.4,6.8,3,13.4,8,c2);box(-3.4,6.8,-6.5,3.4,7.6,5.5,c2);
   for(let i=0;i<6;i++){const z=-7.5+i*2.3,h=i<3?18:16.6-(i-3)*.6;box(-.6,i<3?16.2:14.4,z,.6,h,z+1.9,R)}/* bristly ridge down the back */
   X.push();X.t(0,14,7.8);X.r(0,.25+(mv?Math.sin(now/120)*.3:Math.sin(now/700)*.15));box(-.3,-4.5,0,.3,0,.6,c2);box(-.6,-5.6,-.2,.6,-4.5,.8,R);X.pop();/* thin tail with a tuft */
-  X.push();X.t(0,13,-8);X.r(0,.35+grazing*.45);box(-3,-3.6,-5,3,3.4,0,c1);box(-2.2,-3.6,-8.6,2.2,.4,-5,c1);box(-1.9,-3.4,-9.2,1.9,.2,-8.6,F('#5a3a2e'));/* snout and disc */box(-1.2,-2,-9.3,-.4,-1,-9.15,Bk);box(.4,-2,-9.3,1.2,-1,-9.15,Bk);
+  X.push();X.t(0,13,-8);X.r(0,.35-grazing*.6);box(-3,-3.6,-5,3,3.4,0,c1);box(-2.2,-3.6,-8.6,2.2,.4,-5,c1);box(-1.9,-3.4,-9.2,1.9,.2,-8.6,F('#5a3a2e'));/* snout and disc */box(-1.2,-2,-9.3,-.4,-1,-9.15,Bk);box(.4,-2,-9.3,1.2,-1,-9.15,Bk);
    for(const s of[-1,1]){X.push();X.t(s*2.1,-2.4,-7.2);X.r(2,s*.25);box(-.3,0,-.3,.3,2.4,.3,cc('#f0ead8'));X.t(0,2.4,0);X.r(0,.6);box(-.28,0,-.28,.28,1.2,.28,cc('#f0ead8'));X.pop();/* curved tusks */
     box(s*1.9-.5,.8,-5.1,s*1.9+.5,1.6,-4.9,Bk);X.push();X.t(s*2.2,3,-1.6);X.r(2,s*-.35);X.r(0,-.3);box(-.9,0,-.3,.9,3,.3,R);X.pop()}/* eyes, pointed ears */
    X.pop();return 1}
@@ -177,7 +200,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   for(const[sx,sz2,d,x,z]of P4(3.6,5.6,3.6,6)){X.push();X.t(x,9,z);legR(m,sx,sz2,d,.9,9);box(-1.8,-5,-1.8,1.8,0,1.8,C);box(-1.6,-9,-1.6,1.6,-5,1.6,St);box(-1.7,-9,-1.9,1.7,-8.2,1.7,Bk);X.pop()}
   box(-6,9,-9,6,19,8,C);box(-6.6,6,-8.5,6.6,12,7.5,C2);/* skirt */for(let i=0;i<7;i++){const z=-8+i*2.4;box(-6.8,4.6+((i*3)%2),z,-6.2,7,z+2,C2);box(6.2,4.6+((i*5)%2),z,6.8,7,z+2,C2)}
   box(-4.4,19,-7,4.4,22,-1,C);box(-3.6,21.6,-6,3.6,22.6,-2,Sd);box(-4.6,18.8,-1,4.6,19.4,5,Sd);box(-1,15,8,1,17.6,9,C2);
-  X.push();X.t(0,15,-9);X.r(0,.35+grazing*.5);box(-3.2,-4,-6,3.2,3.6,0,C);box(-2.4,-5.4,-7.6,2.4,.4,-5.4,C);box(-2,-2.4,-7.9,2,-.4,-7.6,F('#4a3a30'));box(-1.6,-6.6,-6,1.6,-4,-3,C2);/* long beard */
+  X.push();X.t(0,15,-9);X.r(0,.35-grazing*.6);box(-3.2,-4,-6,3.2,3.6,0,C);box(-2.4,-5.4,-7.6,2.4,.4,-5.4,C);box(-2,-2.4,-7.9,2,-.4,-7.6,F('#4a3a30'));box(-1.6,-6.6,-6,1.6,-4,-3,C2);/* long beard */
    box(-2.6,.4,-6.1,-1.6,1.2,-5.9,Bk);box(1.6,.4,-6.1,2.6,1.2,-5.9,Bk);box(-3.4,3.2,-4.4,3.4,4.6,-1.6,Hn);/* horn boss */
    for(const s of[-1,1]){X.push();X.t(s*3.2,3.8,-3);box(s>0?0:-1.8,-1,-.9,s>0?1.8:0,.6,.9,Hn);X.t(s*1.8,-.4,0);X.r(2,s*.9);box(s>0?0:-.8,-3.6,-.7,s>0?.8:0,0,.7,Hn);X.t(0,-3.6,0);X.r(2,s*-1.6);box(s>0?0:-.6,-2.2,-.55,s>0?.6:0,0,.55,Hn);X.pop()}X.pop();return 1}
  if(k==='wolf'&&K0==='wolverine'){const C=F('#7a7a80'),C2=F('#8a8a90'),Sb=F('#d8d8dc'),Dk=F('#1e1612'),Bk=[.05,.05,.05];
@@ -185,7 +208,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   for(const[sx,sz2,d,x,z]of P4(2.6,4.4,2.8,4.6)){X.push();X.t(x,5,z);legR(m,sx,sz2,d,1.1,5);box(-1.4,-5,-1.4,1.4,0,1.4,Dk);box(-1.5,-5,-2.1,1.5,-4.2,1.4,Bk);X.pop()}
   box(-3.8,4.6,-6.5,3.8,11.2,6.5,C);box(-3.4,10.8,-5,3.4,12,5,C);box(-3.95,7,-5.8,-3.8,8.6,6,Sb);box(3.8,7,-5.8,3.95,8.6,6,Sb);box(-3.2,4.2,-5,3.2,4.8,5.5,Dk);
   X.push();X.t(0,9,6.4);X.r(0,.45+(mv?Math.sin(now/140)*.15:0));box(-1.5,-1.4,0,1.5,1.6,5.5,C2);box(-1.1,-1,5.5,1.1,1.2,6.6,Dk);X.pop();
-  X.push();X.t(0,9,-6.5);X.r(0,grazing*.35);box(-2.8,-2.4,-4.2,2.8,2.8,0,C);box(-1.6,-2.4,-6.4,1.6,.2,-4,Dk);box(-.7,-.6,-6.6,.7,.3,-6.3,Bk);box(-2.9,0,-4.3,2.9,1.6,-2.2,F('#2a2018'));/* dark mask */
+  X.push();X.t(0,9,-6.5);X.r(0,-grazing*.35);box(-2.8,-2.4,-4.2,2.8,2.8,0,C);box(-1.6,-2.4,-6.4,1.6,.2,-4,Dk);box(-.7,-.6,-6.6,.7,.3,-6.3,Bk);box(-2.9,0,-4.3,2.9,1.6,-2.2,F('#2a2018'));/* dark mask */
    box(-2.1,.4,-4.35,-1.1,1.2,-4.25,[.9,.7,.25],1);box(1.1,.4,-4.35,2.1,1.2,-4.25,[.9,.7,.25],1);box(-2.8,2.4,-1.6,-1.6,3.6,-.4,C);box(1.6,2.4,-1.6,2.8,3.6,-.4,C);X.pop();return 1}
  return 0}
 function animal(m,now,flash){const k=PXU*(m.grow||1),F=c=>flash?[1,.35,.3]:cc(PAL&&PAL[c]||c),ph=m.ph,mv=m.spd?1:0,ls=Math.sin(ph)*.7*mv;X.reset();X.t(m.x,m.y,m.z);X.r(1,m.yaw);if(m.lie){X.t(0,.05,0);X.r(2,1.5);X.t(0,-.35*(m.k==='moose'?1.6:1),0)}
