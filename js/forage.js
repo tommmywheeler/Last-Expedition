@@ -529,3 +529,13 @@ function trimBehind(r,x,z){if(!r||!r.path)return r;const P_=r.path;let k=0;while
 
 /* fleeing is back to the original: straight away from the threat, steered round water and cliffs by the look-ahead (the route planner and heatmap steering are switched off). */
 window.FLEE_SIMPLE=true;
+
+/* KEEP AN EYE ON THE DANGER — a fleeing animal keeps checking where the threat is and runs from where it is NOW, not
+   where it was when it bolted: if you chase it or cut across in front, it swerves away from you; a hunted animal
+   runs from the nearest of its hunters. Getting close again also keeps it running for longer. */
+{const _em15=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const now=performance.now();
+  if((m.fleeT||0)>now&&m.alive&&!m.tgt&&!m.cub){const g=m.eco&&m.eco.g;let th=null,d=1e9;
+   const hm=g&&g.hunter&&g.hunter.mem;if(hm)for(const q of hm){if(!q.alive)continue;const dd=Math.hypot(q.x-m.x,q.z-m.z);if(dd<d){d=dd;th=q}}
+   if(!P.dead&&!P.invis){const dpl=Math.hypot(P.x-m.x,P.z-m.z);if(dpl<Math.min(d,30)){d=dpl;th=P}}
+   if(th){m.panX=th.x;m.panZ=th.z;if(d<20)m.fleeT=Math.max(m.fleeT,now+5000)}}
+  return _em15(m,dt,dp)}}

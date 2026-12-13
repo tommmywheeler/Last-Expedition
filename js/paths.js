@@ -24,7 +24,7 @@ function pwInit(){if(PW.ready)return;if(typeof loadVeins==='function')loadVeins(
    shipped in js/paths_bake.js. In play, the land beside a trail is just stamped from those numbers as it's made: no
    searching, no flood fills, no stutter. (If the world ever changes, the bake no longer matches and it's all worked out live.)
    ====================================================================== */
-const PB_VER='pb11';
+const PB_VER='pb15';
 function pbSig(){try{return(typeof planSig==='function'?planSig():'')+'|'+PB_VER+'|'+ATRAILS.length}catch(e){return null}}
 const b64e=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)};
 const b64d=str=>{const s=atob(str),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
@@ -35,6 +35,7 @@ window.pwBake=function(){pwInit();/* work out everything, everywhere */let guard
  for(let q=0;q<ATRAILS.length&&guard<200000;q++,guard++){const T=ATRAILS[q];for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}
  /* tidy, re-level what changed (which can re-route and leave new ends), and tidy again until it settles */for(let it=0;it<5;it++){const n0=ATRAILS.length,st=tidyTrails();for(let q=n0;q<ATRAILS.length;q++){const T=ATRAILS[q];if(!T._graded&&!T.dead){for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}}if(!st.joined&&!st.trimmed&&!st.removed&&ATRAILS.length===n0)break}
  finalPrune();
+ fillGaps();
  for(let q=0;q<ATRAILS.length;q++)processTrail(ATRAILS[q]);
  throughBranches();
  detourBodies();
@@ -360,3 +361,27 @@ function detourBodies(){const bodies=[];for(const p of(PW.pondList||[]))bodies.p
     try{for(const s_ of(DRINK.list||[]))if(s_.T===T&&s_.j>i)s_.j+=3}catch(e){}indexTrailGrid(T);i+=3;break}if(T.pts.length>4000)break}
   if(changed){T._graded=0;T._dq=null;T.cum=null;T._rr=T._wr=9;T.links=null;try{for(let i=0;i<T.pts.length+8;i++)PW.segDone.delete(T.id*100000+i)}catch(e){}}}
  for(const U of ATRAILS)U.links=null;console.log('detour-bodies',n);return n}
+
+/* Big empty patches between trails feel wrong: find the emptiest open land (well away from any trail), and lay a new
+   trail diagonally across it, from a trail on one side to a trail on the other, over walkable ground. Repeat until no
+   patch is more than ~150 m from a trail (or nothing more can be done). */
+function fillGaps(){const R=5000,G=40,nx=Math.ceil(2*R/G);const D=new Float32Array(nx*nx).fill(1e9);let made=0;const ST={edge:0,nopair:0,nopath:0,wet:0,long:0};
+ const nearTrail=(x,z,lim)=>{const cx=Math.floor(x/ATC),cz=Math.floor(z/ATC),rr=Math.ceil(lim/ATC);let best=null;for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const Gs=ATGRID.get((cx+a)*100003+cz+b);if(!Gs)continue;for(const[ax,az,bx,bz,U]of Gs){if(U.dead||U.kind==='road')continue;const ex=bx-ax,ez=bz-az,l2=ex*ex+ez*ez||1;let t=((x-ax)*ex+(z-az)*ez)/l2;t=t<0?0:t>1?1:t;const px=ax+ex*t,pz=az+ez*t,d=Math.hypot(x-px,z-pz);if(d<=lim&&(!best||d<best.d))best={U,x:px,z:pz,d}}}return best};
+ const land=(x,z)=>{try{const c=baseCol(Math.floor(x),Math.floor(z));return c.h>=SEA&&!(typeof nearTown==='function'&&nearTown(x,z,40))}catch(e){return false}};
+ const score=()=>{for(let j=0;j<nx;j++)for(let i=0;i<nx;i++){const x=-R+i*G+G/2,z=-R+j*G+G/2;if(Math.abs(x)>4600||Math.abs(z)>4600||!land(x,z)){D[j*nx+i]=-1;continue}const n=nearTrail(x,z,320);D[j*nx+i]=n?n.d:320}};score();
+ const bad=new Set();
+ for(let it=0;it<1500&&made<220;it++){let bi=-1,bv=120;for(let k=0;k<D.length;k++)if(D[k]>bv&&!bad.has(k)){bv=D[k];bi=k}if(bi<0)break;{const x_=-R+(bi%nx)*G+G/2,z_=-R+Math.floor(bi/nx)*G+G/2;if(Math.abs(x_)>4600||Math.abs(z_)>4600){bad.add(bi);ST.edge++;continue}}
+  const cx=-R+(bi%nx)*G+G/2,cz=-R+Math.floor(bi/nx)*G+G/2;
+  /* look out in 8 directions for the nearest trail each way, then pick the best opposite pair, preferring diagonals */
+  const hits=[];for(let a=0;a<8;a++){const ang=a/8*Math.PI*2+Math.PI/8,ux=Math.sin(ang),uz=Math.cos(ang);let h=null;for(let r=40;r<=650&&!h;r+=20){const x=cx+ux*r,z=cz+uz*r;const n=nearTrail(x,z,18);if(n)h={x:n.x,z:n.z,r,U:n.U}}hits.push(h)}
+  let pair=null,pv=1e9;for(let a=0;a<8;a++)for(let c=a+3;c<=a+5;c++){const A=hits[a],B=hits[c%8];if(!A||!B||A.U===B.U&&Math.hypot(A.x-B.x,A.z-B.z)<200)continue;const v=A.r+B.r+(c-a===4?0:60);if(v<pv){pv=v;pair=[A,B]}}
+  if(!pair){bad.add(bi);ST.nopair++;continue}const[A,B]=pair;let path=null;try{const p1=slopePath(A.x,A.z,cx,cz,50),p2=p1&&slopePath(cx,cz,B.x,B.z,50);if(p1&&p2)path=p1.concat(p2.slice(1))}catch(e){}
+  if(!path){/* gentle enough to go straight across? */const L0=Math.hypot(B.x-A.x,B.z-A.z),n_=Math.ceil(L0/4);let ok=true,prev=null;const pp=[];for(let i=0;i<=n_;i++){const x=A.x+(B.x-A.x)*i/n_,z=A.z+(B.z-A.z)*i/n_;if(!land(x,z)){ok=false;break}const h=baseCol(Math.floor(x),Math.floor(z)).h;if(prev!=null&&Math.abs(h-prev)>2.2){ok=false;break}prev=h;if(i%3===0||i===n_)pp.push([x,z])}if(ok)path=pp}
+  if(!path||path.length<2){bad.add(bi);ST.nopath++;continue}let L=0,wet=false;for(let i=1;i<path.length;i++){L+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);if(!land(path[i][0],path[i][1]))wet=true}
+  if(wet||L>pv*1.8+80){bad.add(bi);if(wet)ST.wet++;else ST.long++;continue}
+  const pts=[[A.x,A.z]].concat(path.slice(1,-1).map(q=>[q[0],q[1]]),[[B.x,B.z]]);const src=A.U;
+  const T={pts,kind:'prey',zid:src.zid,id:ATRAILS.length,spk:null,sz:'m',sp:src.sp,w0:src.w0,_par:src.id};ATRAILS.push(T);indexTrailGrid(T);A.U.links=null;B.U.links=null;made++;
+  /* refresh the emptiness map round the new trail */for(let j=0;j<nx;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(D[k]<0)continue;const x=-R+i*G+G/2,z=-R+j*G+G/2;if(Math.abs(x-cx)>700||Math.abs(z-cz)>700)continue;const n=nearTrail(x,z,320);D[k]=n?n.d:320}}
+ for(const U of ATRAILS)U.links=null;
+ for(let q=0;q<ATRAILS.length;q++){const T=ATRAILS[q];if(!T._graded&&!T.dead){for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}}
+ console.log('fill-gaps',made,JSON.stringify(ST));return made}
