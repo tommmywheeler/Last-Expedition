@@ -270,7 +270,11 @@ function wadeEscape(m){if(!WADERS.has(m.k)||m.cub)return false;const h=hunterOf(
 function inWater(x,z){try{const c=col(Math.floor(x),Math.floor(z));return c.h<SEA&&!c.ford&&!(typeof iceAt==='function'&&iceAt(x,z))}catch(e){return false}}
 {const _em11=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em11(m,dt,dp);const g=m.eco&&m.eco.g,now=performance.now();if(!g)return r;
   /* the wader stands in the water while the hunters are about */
-  if(inWater(m.x,m.z)&&wadeEscape(m)){m.fleeT=Math.max(m.fleeT||0,now+3000);const h=hunterOf(m);if(h){m.yaw=Math.atan2(-(h.x-m.x),-(h.z-m.z))}return[m.x,m.z,0]}
+  if(inWater(m.x,m.z)&&wadeEscape(m)){const h=hunterOf(m);const dep=(x,z)=>{try{const c=col(Math.floor(x),Math.floor(z));return c.h<SEA&&!c.ford&&!c.cold?SEA-c.h:0}catch(e){return 0}};
+   const want=Math.min(1.5,(typeof mobH==='function'?mobH(m):2)*.5),here=dep(m.x,m.z);m.fleeT=0;
+   /* wade on out, slowly, until it's chest-deep — then it knows it's safe, and stands */
+   if(here<want-.15){let best=null,bs=-1e9;for(let i=0;i<12;i++){const a=i/12*Math.PI*2,px=m.x+Math.sin(a)*2.5,pz=m.z+Math.cos(a)*2.5,d=dep(px,pz);if(d<=here+.05||d>1.6)continue;const sc=d*3+(h?Math.hypot(px-h.x,pz-h.z)*.1:0);if(sc>bs){bs=sc;best=[px,pz]}}if(best)return[best[0],best[1],.35]}
+   m.spd=0;if(h){const ty=Math.atan2(-(h.x-m.x),-(h.z-m.z));m.yaw+=(((ty-m.yaw+Math.PI*3)%(Math.PI*2))-Math.PI)*Math.min(1,dt*2)}return[m.x,m.z,0]}
   /* cold-shy hunters stop at the water's edge */
   if(g.state==='hunt'&&COLDSHY(m.k)&&g.prey&&g.prey.alive&&inWater(g.prey.x,g.prey.z)){
    const L=g.mem.find(q=>q.alive)===m;if(L){g._ww=(g._ww||0)+dt;if(g._ww>10+((g.id||1)%7)*2){g.state='travel';g.wp=null;g.huntT=0;g._ww=0;const pg=g.prey.eco&&g.prey.eco.g;if(pg){pg.hunter=null;pg.state='graze';pg.t=25}
