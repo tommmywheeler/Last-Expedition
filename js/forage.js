@@ -467,3 +467,19 @@ function _tnear(m){const r=(typeof mobSize==='function'?mobSize(m):1)*.5+1.2;win
     const opts=[away+1.1,away-1.1];const dA=a=>Math.abs(((a-head+Math.PI*3)%(Math.PI*2))-Math.PI);const a=dA(opts[0])<dA(opts[1])?opts[0]:opts[1];
     m._det={a,until:now+1500};m._ghost=now+1500;m.kvx=m.kvz=0;m.stall=0}}
   return _mf9(m,dt)}}
+
+/* ======================================================================
+   FLEE BY INSTINCT, WITH A GLANCE AHEAD — a fleeing animal runs straight away from whatever scared it (the arrow, the
+   wolf, you), like it always did. It only bends that line when it can see trouble: before committing it glances
+   ~25 m down its path; if that runs into water, a cliff or a red (dead-end) patch, it veers by the smallest angle that
+   clears it — 20°, 40°, … up to 100° — and keeps veering to the same side for a few seconds so it doesn't zig-zag.
+   Only if it's properly boxed in does the route planner take over.
+   ====================================================================== */
+{const _em13=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em13(m,dt,dp);if(!r||!isWildLand(m)||m.tgt||m.cub)return r;const now=performance.now();
+  if(!((m.fleeT||0)>now))return r;if(wadeEscape(m)||inWater(m.x,m.z))return r;if(now-(m._tw||0)<600)return r;
+  const fx=m.panX??P.x,fz=m.panZ??P.z,a0=Math.atan2(m.x-fx,m.z-fz);
+  if(m._fs&&now<m._fs.until&&Math.abs(((m._fs.a0-a0+Math.PI*3)%(Math.PI*2))-Math.PI)<.5){const a=m._fs.a;if(runClear(m.x,m.z,Math.sin(a),Math.cos(a),14)>=12)return[m.x+Math.sin(a)*9,m.z+Math.cos(a)*9,r[2]||1.6]}
+  const side=m._fs?m._fs.side:(Math.random()<.5?1:-1);const order=[0];for(const d of[20,40,60,80,100])order.push(d*side,-d*side);
+  for(const deg of order){const a=a0+deg*Math.PI/180,sx=Math.sin(a),sz=Math.cos(a);const run=runClear(m.x,m.z,sx,sz,25);if(run<18)continue;const hv=heatAt(m.x+sx*18,m.z+sz*18);if(hv!=null&&hv<.25&&deg!==0&&Math.abs(deg)<100)continue;if(hv!=null&&hv<.25&&deg===0)continue;
+   if(deg!==0)m._fs={a,a0,side:deg>0?1:-1,until:now+3500};else m._fs=null;m._fr=null;return[m.x+sx*9,m.z+sz*9,r[2]||1.6]}
+  return r/* boxed in: the planner's route */}}
