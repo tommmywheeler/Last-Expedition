@@ -60,8 +60,8 @@ function load(D){const M={n:D.n,ready:0};const bin=atob(D.v),u8=new Uint8Array(b
 const SHOW=VIEW.filter(v=>window.MODELDATA&&MODELDATA[v.id]).map((v,i,a)=>Object.assign({},v,{x:(i-(a.length-1)/2)*3,z:0,yaw:Math.PI,M:load(MODELDATA[v.id])}));
 /* ---------- camera ---------- */
 const C={x:0,y:1.7,z:6,yaw:0,pitch:-.08,spd:4};const K={};let LOCK=false,LT=0;
-const LIGHTS=[{n:'Day',sun:[.45,.8,.4],sc:[1.0,.92,.78],amb:[.52,.55,.62],top:[.32,.52,.82],hor:[.72,.8,.86],fog:[.72,.8,.86]},
- {n:'Evening',sun:[.8,.22,.3],sc:[1.15,.7,.42],amb:[.42,.38,.46],top:[.26,.32,.55],hor:[.95,.66,.45],fog:[.82,.62,.5]},
+const LIGHTS=[{n:'Day',sun:[.45,.8,.4],sc:[.72,.66,.56],amb:[.5,.5,.55],top:[.32,.52,.82],hor:[.72,.8,.86],fog:[.72,.8,.86]},
+ {n:'Evening',sun:[.8,.22,.3],sc:[.9,.55,.33],amb:[.4,.36,.42],top:[.26,.32,.55],hor:[.95,.66,.45],fog:[.82,.62,.5]},
  {n:'Night',sun:[-.3,.6,.4],sc:[.28,.34,.5],amb:[.16,.18,.28],top:[.03,.05,.12],hor:[.1,.13,.22],fog:[.08,.1,.17]}];
 addEventListener('keydown',e=>{K[e.code]=1;if(e.code==='KeyL')LT=(LT+1)%LIGHTS.length;if(/^Digit[1-9]$/.test(e.code)){const m=SHOW[+e.code.slice(5)-1];if(m)frame(m)}if(e.code==='KeyF'){let b=null,bd=1e9;for(const m of SHOW){const d=Math.hypot(m.x-C.x,m.z-C.z);if(d<bd){bd=d;b=m}}if(b)frame(b)}if(e.code==='Space')e.preventDefault()});
 addEventListener('keyup',e=>{K[e.code]=0});
