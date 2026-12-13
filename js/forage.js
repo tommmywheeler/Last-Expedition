@@ -102,10 +102,12 @@ function clearAhead(m,ux,uz,L){let h0;try{h0=Math.max(SEA,col(Math.floor(m.x),Ma
 {const _em=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em(m,dt,dp);if(!r||m.flyer||m.fish)return r;const now=performance.now();const g=m.eco&&m.eco.g;
   const running=(m.fleeT||0)>now||(g&&(g.state==='hunt'||g.state==='flee'||g.state==='fight'));if(!running||now-(m._tw||0)<600)return r;
   const dx=r[0]-m.x,dz=r[1]-m.z,L=Math.hypot(dx,dz);if(L<1.5)return r;const ux=dx/L,uz=dz/L,look=Math.min(6,L);
-  if(m._st&&now<m._st.until){const a=m._st.a;const vx=Math.sin(a),vz=Math.cos(a);if(clearAhead(m,vx,vz,look)&&!clearAhead(m,ux,uz,look))return[m.x+vx*6,m.z+vz*6,r[2]]}
-  if(clearAhead(m,ux,uz,look)){m._st=null;return r}
-  const base=Math.atan2(ux,uz),pref=m._st?m._st.side:(Math.random()<.5?1:-1);
-  for(const da of[.35,.7,1.05,1.4,1.75,2.1])for(const sd of[pref,-pref]){const a=base+da*sd,vx=Math.sin(a),vz=Math.cos(a);if(clearAhead(m,vx,vz,look)){m._st={a,side:sd,until:now+900};return[m.x+vx*6,m.z+vz*6,r[2]]}}
+  /* committed to a way round: keep to it while it's clear (1.5 s), never flip-flopping between sides */
+  if(m._st&&now<m._st.until){const a=m._st.a;const vx=Math.sin(a),vz=Math.cos(a);if(clearAhead(m,vx,vz,look))return[m.x+vx*6,m.z+vz*6,r[2]]}
+  if(clearAhead(m,ux,uz,look)&&!(m._st&&now<m._st.until)){m._st=null;return r}
+  const base=Math.atan2(ux,uz);let pref=m._st&&now<m._st.until+1500?m._st.side:0;
+  if(!pref){/* pick the side with more room */const room=sd=>{let n=0;for(const da of[.5,1,1.5])if(clearAhead(m,Math.sin(base+da*sd),Math.cos(base+da*sd),look))n++;return n};pref=room(1)>=room(-1)?1:-1}
+  for(const sd of[pref,-pref])for(const da of[.35,.7,1.05,1.4,1.75,2.1,2.45,2.8]){const a=base+da*sd,vx=Math.sin(a),vz=Math.cos(a);if(clearAhead(m,vx,vz,look)){m._st={a,side:sd,until:now+1500};return[m.x+vx*6,m.z+vz*6,r[2]]}}
   /* nowhere to go */return null}}
 
 /* ======================================================================
@@ -180,7 +182,7 @@ const isWildLand=m=>m&&ANIM[m.k]&&!m.flyer&&!m.fish&&!ANIM[m.k].aq&&!m.boss;
 window.freeAt=freeAt=function(m,x,z,h0){let c;try{c=col(Math.floor(x),Math.floor(z))}catch(e){return false}if(c.h<SEA&&!c.ford&&!iceAt(x,z))return false;return Math.abs(Math.max(c.h,SEA)-h0)<=1.6};
 function runClear(x,z,ux,uz,L){let prev;try{prev=Math.max(SEA,col(Math.floor(x),Math.floor(z)).h)}catch(e){return 0}let s=1;
   for(;s<=L;s+=1){const px=x+ux*s,pz=z+uz*s;let c;try{c=col(Math.floor(px),Math.floor(pz))}catch(e){break}if(c.h<SEA&&!c.ford&&!(typeof iceAt==='function'&&iceAt(px,pz)))break;const hh=Math.max(SEA,c.h);if(Math.abs(hh-prev)>1.2)break;prev=hh}return s-1}
-{const _em9=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em9(m,dt,dp);if(!r||!isWildLand(m)||m.tgt)return r;const now=performance.now();
+{const _em9=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em9(m,dt,dp);if(window.FLEE_SIMPLE&&!(r&&isWildLand(m)&&wadeEscape(m)))return r;if(!r||!isWildLand(m)||m.tgt)return r;const now=performance.now();
   if(!((m.fleeT||0)>now)){m._fr=null;return r}if(now-(m._tw||0)<600)return r;
   const fx=m.panX??P.x,fz=m.panZ??P.z;let F=m._fr;
   /* progress check */const pr=m._frp;if(!pr||now-pr.t>1200){if(pr&&F&&Math.hypot(m.x-pr.x,m.z-pr.z)<1.2)F=null;m._frp={x:m.x,z:m.z,t:now}}
@@ -334,7 +336,7 @@ function heatAt(x,z){const tx=Math.floor(x/HT),tz=Math.floor(z/HT),key=tx*100003
 function heatNow(tx,tz){const key=tx*100003+tz;let t=HEAT.tiles.get(key);if(!t){t=heatTile(tx,tz);HEAT.tiles.set(key,t);if(HEAT.tiles.size>400){const k0=HEAT.tiles.keys().next().value;HEAT.tiles.delete(k0)}}return t}
 /* work through the queue a tile at a time, and warm the tiles round the player */
 setInterval(()=>{if(typeof P==='undefined')return;let n=0;const t0=performance.now();while(HEAT.queue.length&&performance.now()-t0<12){const[tx,tz]=HEAT.queue.shift();heatNow(tx,tz);n++}
-  if(!n){const ptx=Math.floor(P.x/HT),ptz=Math.floor(P.z/HT);for(let r=0;r<=2&&!n;r++)for(let a=-r;a<=r&&!n;a++)for(let b=-r;b<=r&&!n;b++){if(Math.max(Math.abs(a),Math.abs(b))!==r)continue;if(!HEAT.tiles.has((ptx+a)*100003+ptz+b)){heatNow(ptx+a,ptz+b);n++}}}},120);
+  if(!n&&HEAT.show){const ptx=Math.floor(P.x/HT),ptz=Math.floor(P.z/HT);for(let r=0;r<=2&&!n;r++)for(let a=-r;a<=r&&!n;a++)for(let b=-r;b<=r&&!n;b++){if(Math.max(Math.abs(a),Math.abs(b))!==r)continue;if(!HEAT.tiles.has((ptx+a)*100003+ptz+b)){heatNow(ptx+a,ptz+b);n++}}}},120);
 const heatCol=v=>{const r=v<.5?224:Math.round(224-(v-.5)*2*176),g=v<.5?Math.round(48+v*2*112):Math.round(160+(v-.5)*2*32),b=v<.5?32:Math.round(32+(v-.5)*2*32);return`rgb(${r},${g},${b})`};
 /* the flee planner leans hard towards green */
 {const _fr=fleeRoute;window.fleeRoute=fleeRoute=function(m,fx,fz){const W=wadeEscape(m);if(W)return _fr(m,fx,fz);if(!routeBudget())return null;RBUD++;
@@ -475,7 +477,7 @@ function _tnear(m){const r=(typeof mobSize==='function'?mobSize(m):1)*.5+1.2;win
    clears it — 20°, 40°, … up to 100° — and keeps veering to the same side for a few seconds so it doesn't zig-zag.
    Only if it's properly boxed in does the route planner take over.
    ====================================================================== */
-{const _em13=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em13(m,dt,dp);if(!r||!isWildLand(m)||m.tgt||m.cub)return r;const now=performance.now();
+{const _em13=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em13(m,dt,dp);if(window.FLEE_SIMPLE)return r;if(!r||!isWildLand(m)||m.tgt||m.cub)return r;const now=performance.now();
   if(!((m.fleeT||0)>now))return r;if(wadeEscape(m)||inWater(m.x,m.z))return r;if(now-(m._tw||0)<600)return r;
   const fx=m.panX??P.x,fz=m.panZ??P.z,a0=Math.atan2(m.x-fx,m.z-fz);
   if(m._fs&&now<m._fs.until&&Math.abs(((m._fs.a0-a0+Math.PI*3)%(Math.PI*2))-Math.PI)<.5){const a=m._fs.a;if(runClear(m.x,m.z,Math.sin(a),Math.cos(a),14)>=12)return[m.x+Math.sin(a)*9,m.z+Math.cos(a)*9,r[2]||1.6]}
@@ -515,7 +517,7 @@ function onFord(x,z){try{if(typeof CARVE==='undefined')return false;const k=Math
   if((m._det&&now<m._det.until)||m.foe||m.tgt||inWater(m.x,m.z))return(m._hc=null,r);
   const mode=g&&g.tw&&now-(m._tw||0)<600?g.tw.mode:'';if(mode==='standoff'||mode==='drinkAt')return(m._hc=null,r);
   if(g&&g.state==='hunt'&&g.prey&&Math.hypot(g.prey.x-m.x,g.prey.z-m.z)<6)return(m._hc=null,r);
-  const a=Math.atan2(dx,dz),H=m._hc;const urgent=(m.fleeT||0)>now||(g&&(g.state==='hunt'||g.state==='flee'));
+  if((m.fleeT||0)>now)return(m._hc=null,r);const a=Math.atan2(dx,dz),H=m._hc;const urgent=(m.fleeT||0)>now||(g&&(g.state==='hunt'||g.state==='flee'));
   if(H){const diff=Math.abs(((a-H.a+Math.PI*3)%(Math.PI*2))-Math.PI);
    if(diff>1.75&&now-H.t<(urgent?1000:2500)&&Math.hypot(H.tx-m.x,H.tz-m.z)>2)return[H.tx,H.tz,r[2]];
    if(diff>.6){m._hc={a,t:now,tx:r[0],tz:r[1]}}else{H.a=a;H.tx=r[0];H.tz=r[1]}}
@@ -524,3 +526,6 @@ function onFord(x,z){try{if(typeof CARVE==='undefined')return false;const k=Math
 
 /* a route that starts by doubling back: drop the points behind the animal (it cuts across to the first one ahead) */
 function trimBehind(r,x,z){if(!r||!r.path)return r;const P_=r.path;let k=0;while(k+1<P_.length&&Math.hypot(P_[k+1][0]-x,P_[k+1][1]-z)<=Math.hypot(P_[k+1][0]-P_[k][0],P_[k+1][1]-P_[k][1])+1)k++;if(k)r.path=P_.slice(k);return r}
+
+/* fleeing is back to the original: straight away from the threat, steered round water and cliffs by the look-ahead (the route planner and heatmap steering are switched off). */
+window.FLEE_SIMPLE=true;
