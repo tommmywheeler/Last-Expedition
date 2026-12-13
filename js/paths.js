@@ -234,7 +234,7 @@ function twLeadTarget(g,m,now,dt){const W=g.tw;const thirsty=g.mem.some(q=>q.ali
   case'rest':{if(now>W.until)W.mode='trail';return null}
   case'explore':{const t=follow(.4);if(t)return t;if(!W.until)W.until=now+6000+Math.random()*8000;if(now<W.until)return null;W.mode='return';W.route=[W.back];W.ri=0;return null}
   case'return':{const t=follow(.5);if(t)return t;if(W.toMain){W.toMain=0;const n=joinTrail(m,60,true);if(n){W.T=n.T;W.j=nearIdx(n.T,n.x,n.z);const P_=n.T.pts;W.dir=W.j<=0?1:W.j>=P_.length-1?-1:(Math.random()<.5?1:-1)}}W.mode='trail';return null}
-  case'drink':{const t=follow(thirsty?1.45:.8);if(t)return t;W.mode='drinkAt';W.until=now+30000;return null}
+  case'drink':{const t=follow(thirsty?1.05:.75);if(t)return t;W.mode='drinkAt';W.until=now+30000;return null}
   case'drinkAt':{if(now>W.until||g.mem.every(q=>!q.alive||(q.thirst??100)>95)){W.mode='return';W.nextDrink=now+60000;W.toMain=1;
      /* back up the water branch the way it came, all the way to the main trail — never on down some other branch */const B=W.spot&&W.spot.T;if(B&&B.branch){W.route=B.pts.slice().reverse().map(q=>[q[0],q[1]]);W.ri=0}else{const n=joinTrail(m,60,true);W.route=n?[[n.x,n.z]]:[];W.ri=0}}return null}}
  return null}
