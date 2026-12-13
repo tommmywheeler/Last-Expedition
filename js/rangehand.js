@@ -921,7 +921,7 @@ setTimeout(()=>{for(const[k,gp]of GIANTP){const[x,z]=k.split(',').map(Number);fo
 
 /* body motion on top of the leg cycle: a bob when walking, a bounding gallop when running, a lunge (or, for bears, rearing up) when attacking, slow breathing at rest */
 function animPose(m,now,A){const sz=(typeof mobSize==='function'?mobSize(m):1)||1,sp=m.spd||0,ph=m.ph||0,run=sp>(MSPD[m.k]||3)*1.15;let y=0,z=0,p=0;m.__lsK=1;
- if(sp>.1){if(run){y=Math.abs(Math.sin(ph))*.09*sz;p=Math.sin(ph*2)*.07;m.__lsK=1.45}else{y=Math.abs(Math.sin(ph))*.025*sz;p=Math.sin(ph*2)*.02}}
+ if(sp>.1){if(run){y=Math.abs(Math.sin(ph))*.14*sz;p=Math.sin(ph*2)*.08;m.__lsK=1.45}else{y=Math.abs(Math.sin(ph))*.06*sz;p=Math.sin(ph*2)*.035}}
  else y=Math.sin(now/700+(m.home?m.home.x:0))*.008*sz;
  const at=now-(m.anim||-1e9);if(at<480){const t=Math.sin(at/480*Math.PI);if(A&&(A.bear||A.base==='bear'||A.base==='polar')){p+=t*.55;y+=t*.25*sz}else{z-=t*.35*sz;p-=t*.22;y+=t*.04*sz}}
  if(m.wind>0){p+=.08}return{y,z,p}}

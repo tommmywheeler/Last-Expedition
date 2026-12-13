@@ -618,7 +618,7 @@ let FIRE_LAST=0;
  const sdOf=m=>(m.sd??(m.sd=Math.random()*997));
  /* cats: lynx, puma, ocelot, jaguar */
  NEWMDL.cat=function(m,now,F,A,k,ls,mv){const C=F(A.c1),L=F(A.c2),Dk=F('#2a1e12'),LX=m.k==='lynx',g=gzOf(m,now),att=now-m.anim<350?-1.6:0;
-  quadLegs(m,{h:8,fx:1.8,fz:4.6,hx:1.95,hz:4.6,fr:legF(8,1.35,.78,.78),hr:legH(8,1.5,.82,.8,1.3),sd:600},[C,C,C,C,L],1.2);
+  quadLegs(m,{h:6.8,fx:1.8,fz:4.6,hx:1.95,hz:4.6,fr:legF(6.8,1.35,.78,.78),hr:legH(6.8,1.5,.82,.8,1.2),sd:600},[C,C,C,C,L],1.2);X.t(0,-1.2,0);
   lpBody([[-7.6,11.6,2.2,2.5],[-6,11.4,2.9,3.2],[-2.6,11.6,2.7,2.9],[1,11.6,2.5,2.6],[4.4,11.9,2.9,2.8],[6.6,12,2.4,2.3],[7.6,12.1,1.2,1.2]],C,[0,12.1,8.1],L);
   if(A.spots)for(let i=0;i<16;i++){const z=-5.6+(i>>1)*1.5+(i%2)*.7,y=11.6+((i*7)%5-2)*.45,s=i%2?1:-1,x=s*2.45;tz(x,y,z+.35,.32,.3, y,z-.35,.32,.26,Dk)}
   X.push();X.t(0,12.8,7.8);X.r(0,LX?.2:.35+Math.sin(now/320+sdOf(m))*(mv?.1:.05));
@@ -642,28 +642,27 @@ let FIRE_LAST=0;
  /* cattle: big and square, patchy coat, pink muzzle */
  const cowM=(m,now,F,o)=>{const W=F(o.c1),W2=F(o.c2||o.c1),Hf=[.08,.07,.06],g=gzOf(m,now,o.per);
   quadLegs(m,{h:8.2,fx:3.4,fz:5.6,hx:3.5,hz:5.8,fr:legF(8.2,2,1.15,1.1),hr:legH(8.2,2.2,1.2,1.1,1.1),sd:o.sd},[W,W,W,o.sock?F(o.sock):W2,Hf],1);
-  X.t(0,-1.4,0);lpBody([[-8.8,15.2,3,3.4],[-6.8,15.4,4.8,5.1],[-2.6,15.6,5,5.1],[1.6,15.4,5,4.9],[5.6,15.6,5,4.9],[8,15.8,3.7,3.7],[9.1,15.8,1.5,1.5]],W,[0,15.8,9.7],W2);
+  X.t(0,-1.4,0);{const pt=o.patch?F(o.patch):null,r=Math.floor(sdOf(m)*13);lpBody([[-8.8,15.2,3,3.4],[-6.8,15.4,4.8,5.1],[-2.6,15.6,5,5.1],[1.6,15.4,5,4.9],[5.6,15.6,5,4.9],[8,15.8,3.7,3.7],[9.1,15.8,1.5,1.5]],pt?(sg,i)=>(i>=1&&i<=7&&sg>=1&&sg<=4&&((sg*4+i*3+r)%5<2))?pt:W:W,[0,15.8,9.7],W2)}/* black patches are part of the coat (no flicker) */
   if(o.body)o.body(W,W2);
   X.push();X.t(0,16.4,9.4);X.r(0,.12+Math.sin(now/600+sdOf(m))*.1);tz(0,0,0,.35,.35,-7,.4,.28,.28,W2);tz(0,-7,.4,.55,.7,-8.6,.5,.4,.4,F(o.tuft||'#2a2420'));X.pop();
   X.push();X.t(0,17.4,-9);X.r(0,-.3-g*.95);tz(0,-.4,1.4,2.6,3,0,-1.2,2.4,2.7,W);
   boxHead({w:2.5,h:2.4,len:3,y:.2,col:W,bel:W2,sn:{w:1.85,h:1.3,len:1.5,y:-1.1,col:F(o.mz||'#e8b0a8'),taper:.9},nose:F(o.nose||'#c08080'),eye:{x:1.35,y:.55,s:.88},
    ear:s=>{tz(s*3,.9,-1.5,.95,.35, .75,-2,.6,.25,W2)},extra:o.head});X.pop()};
  const _nb=NEWB;window.NEWB=NEWB=function(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k;
-  if(m.k==='cow'&&K0!=='muskox'){cowM(m,now,F,{c1:'#f0ece4',c2:'#d8d2c8',mz:'#e8b0a8',sd:700,
-    body:(W)=>{const P=F('#262626'),r=sdOf(m);for(let i=0;i<5;i++){const z=-6+i*3+((r*(i+1))%2),y=15.4+((r*(i+3))%3-1)*1.2,s=(i+Math.floor(r))%2?1:-1;tz(s*4.75,y,z+1.2,.42,1.4,y,z-1.4,.42,1.2,P)}tz(0,20.5,-3,2.2,.2,20.6,1,2,.2,P)},
+  if(m.k==='cow'&&K0!=='muskox'){cowM(m,now,F,{c1:'#f0ece4',c2:'#d8d2c8',mz:'#e8b0a8',sd:700,patch:'#262626',
     head:()=>{const Hn=F('#e8e0c8');for(const s of[-1,1]){X.push();X.t(s*1.7,2.4,-1.4);X.r(2,s*-.6);ty(0,1.1,0,.25,.25,0,0,0,.35,.35,Hn);X.pop()}tz(0,.6,-2.95,1.1,.9,.6,-3.05,1,.8,F('#262626'))}});return 1}
   return _nb.apply(this,arguments)};
  /* highland cattle: long ginger coat, a fringe over the eyes, wide upswept horns */
  NEWMDL.hcow=function(m,now,F,A,k,ls,mv){cowM(m,now,F,{c1:'#b8622a',c2:'#9a4e1e',mz:'#c88a6a',nose:'#3a2418',sock:'#7a3e18',tuft:'#6a3414',sd:720,per:1100,
-   body:(W,W2)=>{for(let i=0;i<9;i++){const z=-8+i*2;for(const s of[-1,1])lpLoft([lpJ([s*4.6,12.6,z],.6,1.3,5,730+i),lpJ([s*5,10.2,z+.2],.5,1.15,5,740+i)],W2,false,[s*5.1,9.6,z+.3])}lpLoft([lpJ([0,20.2,-6],3.6,.9,8,750),lpJ([0,20.8,-1],3.8,1,8,751),lpJ([0,20.4,4],3.4,.8,8,752)],F('#d08040'),true,true)},
+   body:(W,W2)=>{for(let i=0;i<9;i++){const z=-8+i*2;for(const s of[-1,1])lpLoft([lpJY([s*4.6,12.6,z],.55,1.3,5,730+i),lpJY([s*5,10.2,z+.2],.45,1.15,5,740+i)],W2,false,[s*5.1,9.6,z+.3])}lpLoft([lpJ([0,20.2,-6],3.6,.9,8,750),lpJ([0,20.8,-1],3.8,1,8,751),lpJ([0,20.4,4],3.4,.8,8,752)],F('#d08040'),true,true)},
    head:()=>{const Hn=F('#e8dcc0'),Hk=F('#3a2a1a');tz(0,1.7,-2.6,2.7,1.2, 1.2,-3.6,2.5,1.05,F('#d08040'));/* fringe over the eyes */
     for(const s of[-1,1]){X.push();X.t(s*2.4,2.2,-1.2);box(s>0?0:-3.4,-.5,-.55,s>0?3.4:0,.5,.55,Hn);X.t(s*3.4,0,0);X.r(2,-s*.9);box(s>0?0:-2.2,-.4,-.45,s>0?2.2:0,.4,.45,Hn);X.t(s*2.1,0,0);box(s>0?0:-.8,-.28,-.32,s>0?.8:0,.28,.32,Hk);X.pop()}}})};
  /* mountain goat: shaggy white, a hump, beard, short black horns */
  NEWMDL.mgoat=function(m,now,F,A,k,ls,mv){const W=F('#f4f1e8'),W2=F('#e0dbce'),Bk=F('#1c1a18'),g=gzOf(m,now);
-  quadLegs(m,{h:7.8,fx:2.4,fz:5,hx:2.4,hz:5,fr:legF(7.8,1.6,.95,.85),hr:legH(7.8,1.75,1,.85,1.1),sd:760},[W,W,W,W2,Bk],1);X.t(0,-1.2,0);
+  quadLegs(m,{h:6.8,fx:2.4,fz:5,hx:2.4,hz:5,fr:legF(6.8,1.6,.95,.85),hr:legH(6.8,1.75,1,.85,1),sd:760},[W,W,W,W2,Bk],1);X.t(0,-2.2,0);
   lpBody([[-8,13.4,2.6,3],[-6.2,13.8,3.9,4.4],[-2.4,13.6,3.8,4],[1.6,13.4,3.6,3.8],[5,13.6,3.6,3.6],[7.2,13.6,2.6,2.6],[8.1,13.6,1.2,1.2]],W,[0,13.6,8.6],W2);
   lpLoft([lpJ([0,17.6,-7],2.4,.8,6,770),lpJ([0,18.4,-4.4],3,1.2,6,771),lpJ([0,17.6,-1.6],2,.6,6,772)],W,true,true);/* shoulder hump */
-  for(let i=0;i<7;i++){const z=-6.6+i*2.2;for(const s of[-1,1])lpLoft([lpJ([s*3.3,11.2,z],.55,1.2,5,780+i),lpJ([s*3.6,9.4,z+.2],.45,1.05,5,790+i)],W2,false,[s*3.6,8.9,z+.3])}/* shaggy skirt */
+  for(let i=0;i<7;i++){const z=-6.6+i*2.2;for(const s of[-1,1])lpLoft([lpJY([s*3.3,11.2,z],.5,1.2,5,780+i),lpJY([s*3.6,9.4,z+.2],.4,1.05,5,790+i)],W2,false,[s*3.6,8.9,z+.3])}/* shaggy skirt */
   tz(0,15.4,8.2,.7,.7,15.2,9,.5,.5,W);
   X.push();X.t(0,16,-8.2);X.r(0,-.25-g*.9);
   boxHead({w:1.75,h:1.85,len:2.6,y:.2,col:W,bel:W2,sn:{w:1.15,h:1,len:1.6,y:-.75,col:W,taper:.82,drop:.3},nose:Bk,eye:{x:1,y:.35,s:.8},
@@ -688,3 +687,10 @@ let FIRE_LAST=0;
   X.s(1.22,1.22,1.22);boxHead({w:1.4,h:1.6,len:2,y:0,col:C,bel:C2,sn:{w:1.15,h:1.25,len:3.2,y:-.55,col:C,taper:.85,drop:.4},nose:C2,eye:{x:.85,y:.45,s:.75},
    ear:s=>lpEar([s*.85,1.5,-.4],.4,.25,[s*1.1,3,-.2],C),extra:()=>{tz(0,1.4,-1.9,.6,.4,1.2,-2.3,.5,.3,Mn)}});X.pop()};
 }
+
+/* ===== walking feels alive: the body bobs (feet stay planted — legs take up the bob), rocks side to side and pitches with each step ===== */
+{const gaitY=(m,sz)=>{const sp=m.spd||0,ph=m.ph||0,run=sp>(MSPD[m.k]||3)*1.15;return sp>.1?Math.abs(Math.sin(ph))*(run?.14:.06)*sz:0};
+ const roll=m=>(m.spd||0)>.1?Math.sin(m.ph||0)*.035:0;
+ const _nb2=NEWB;window.NEWB=NEWB=function(m,now,F,mv,ls){const o=Object.getPrototypeOf(m)||m,sz=(typeof mobSize==='function'?mobSize(o):1)||1,k=PXU*(m.grow||1);
+  window.__BOBL=gaitY(o.k?o:m,sz)/k;X.r(2,roll(m));try{return _nb2.apply(this,arguments)}finally{window.__BOBL=0}};
+ for(const key of Object.keys(NEWMDL)){const f=NEWMDL[key];NEWMDL[key]=function(m,now,F,A,k,ls,mv){const sz=(typeof mobSize==='function'?mobSize(m):1)||1;window.__BOBL=gaitY(m,sz)/k;X.r(2,roll(m));try{return f.apply(this,arguments)}finally{window.__BOBL=0}}}}

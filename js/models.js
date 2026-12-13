@@ -147,8 +147,8 @@ const lpRZ=(c,rx,ry,n=6,ph=0)=>{const r=[];for(let i=0;i<n;i++){const a=i/n*TAU+
 /* ring across the y axis (legs, necks): centre, half-width rx, half-depth rz */
 const lpRY=(c,rx,rz,n=5,ph=0)=>{const r=[];for(let i=0;i<n;i++){const a=i/n*TAU+ph;r.push([c[0]+Math.cos(a)*rx,c[1],c[2]+Math.sin(a)*rz])}r.c=c;return r};
 /* join rings into a tube; cols: one colour or one per segment; caps: point [x,y,z] or true (flat) at each end */
-function lpLoft(R,cols,capA,capB,bel){const n=R[0].length;const col=i=>Array.isArray(cols[0])?cols[Math.min(i,cols.length-1)]:cols;
- for(let s=0;s<R.length-1;s++){const A=R[s],B=R[s+1],ctr=[(A.c[0]+B.c[0])/2,(A.c[1]+B.c[1])/2,(A.c[2]+B.c[2])/2];for(let i=0;i<n;i++){const j=(i+1)%n,jt=((i*7+s*3)%3-1)*.045;lpTri(A[i],A[j],B[j],col(s),ctr,bel,jt);lpTri(A[i],B[j],B[i],col(s),ctr,bel,jt)}}
+function lpLoft(R,cols,capA,capB,bel){const n=R[0].length;const col=i=>typeof cols==='function'?cols(i,0):Array.isArray(cols[0])?cols[Math.min(i,cols.length-1)]:cols;
+ for(let s=0;s<R.length-1;s++){const A=R[s],B=R[s+1],ctr=[(A.c[0]+B.c[0])/2,(A.c[1]+B.c[1])/2,(A.c[2]+B.c[2])/2];for(let i=0;i<n;i++){const j=(i+1)%n,jt=((i*7+s*3)%3-1)*.045,cc_=typeof cols==='function'?cols(s,i):col(s);lpTri(A[i],A[j],B[j],cc_,ctr,bel,jt);lpTri(A[i],B[j],B[i],cc_,ctr,bel,jt)}}
  const cap=(Rg,p,c,inner)=>{if(!p)return;const tip=p===true?Rg.c:p;const ctr=inner.c;for(let i=0;i<n;i++)lpTri(Rg[i],Rg[(i+1)%n],tip,c,ctr,bel,0)};
  if(capA)cap(R[0],capA,col(0),R[1]||R[0]);if(capB)cap(R[R.length-1],capB,col(R.length-2),R[R.length-2]||R[0])}
 /* a small pyramid (ears, tusks, horns tips): base ring + apex */
@@ -174,7 +174,7 @@ window.EYEV=window.EYEV||16;
 /* a jointed leg: rings from the hip down. The walk cycle (legR) gives the knee bend; the leg folds at ring ki (knee) and the
    foot tilts back the other way at ring ai (ankle/wrist), so a step lifts and folds the lower leg and plants the foot flat. */
 function legLoft(R,cols,ki,ai){const L=(typeof LEGK!=='undefined')?LEGK:null,b=L?L.b:0,col=i=>Array.isArray(cols[0])?cols[Math.min(i,cols.length-1)]:cols;
- const seg=(a,z)=>lpLoft(R.slice(a,z+1),R.slice(a,z).map((_,i)=>col(a+i)),false,z===R.length-1);
+ const seg=(a,z)=>{lpLoft(R.slice(a,z+1),R.slice(a,z).map((_,i)=>col(a+i)),false,z===R.length-1);for(const j of[ki,ai])if(j>=a&&j<=z){const r=R[j],c=r.c,k=1.12,up=r.map(q=>[c[0]+(q[0]-c[0])*k,q[1]+.55,c[2]+(q[2]-c[2])*k]),dn=r.map(q=>[c[0]+(q[0]-c[0])*k,q[1]-.55,c[2]+(q[2]-c[2])*k]);up.c=[c[0],c[1]+.55,c[2]];dn.c=[c[0],c[1]-.55,c[2]];lpLoft([up,dn],col(j-1),true,true)}};
  seg(0,ki);X.push();const ky=R[ki].c[1],kz=R[ki].c[2];X.t(0,ky,kz);X.r(0,b);X.t(0,-ky,-kz);seg(ki,ai);
  const ay=R[ai].c[1],az=R[ai].c[2];X.t(0,ay,az);X.r(0,-b*.7);X.t(0,-ay,-az);seg(ai,R.length-1);X.pop()}
 /* shared kit for the low-poly animals: slightly irregular rings, jointed legs, option-6 square eyes */
@@ -182,7 +182,7 @@ const lpJ=(c,rx,ry,n,sd)=>{const r=lpRZ(c,rx,ry,n,-Math.PI/2);r.forEach((q,i)=>{
 const lpJY=(c,rx,rz,n,sd)=>{const r=lpRY(c,rx,rz,n,.3);r.forEach((q,i)=>{const f=1+(((i*53+sd*29)%13)/13-.5)*.12;q[0]=c[0]+(q[0]-c[0])*f;q[2]=c[2]+(q[2]-c[2])*f});return r};
 const lpBody=(B,col,cap,bel,n=9)=>lpLoft(B.map(([z,y,rx,ry],i)=>lpJ([0,y,z],rx,ry,n,i+20)),col,false,cap,bel);
 /* leg spec: rings [[y,z,rx,rz],…] from inside the body down to the foot; ki = knee ring, ai = ankle ring */
-function lpLegQ(m,x,z,h,sx,sz2,d,K,R,cols,ki,ai,sd){X.push();X.t(x,h,z);legR(m,sx,sz2,d,K,h);legLoft(R.map(([y,zz,rx,rz],i)=>lpJY([-sx*(i?0:.3),y,zz],rx,rz,7,sd+i)),cols,ki,ai);X.pop()}
+function lpLegQ(m,x,z,h,sx,sz2,d,K,R,cols,ki,ai,sd){X.push();X.t(x,h-(window.__BOBL||0),z);legR(m,sx,sz2,d,K*.75,h);legLoft(R.map(([y,zz,rx,rz],i)=>lpJY([-sx*(i?0:.3),y,zz],rx,rz,7,sd+i)),cols,ki,ai);X.pop()}
 function lpEye6(s,x,y,z,yaw,sc,col){X.push();X.t(s*x,y,z);X.r(1,s*yaw);X.s(sc,sc,sc);const Q=(w,h,c,dz,ox=0,oy=0)=>{X.push();X.t(ox,oy,0);eyeH(w*1.414,c,dz,4,h*1.414,Math.PI/4);X.pop()};Q(.36,.33,col||[.06,.045,.04],.03);Q(.1,.1,[.86,.84,.8],.05,-s*.13,.12);X.pop()}
 /* a pointed ear: base ring → tip */
 function lpEar(base,rx,rz,tip,col,n=4){lpLoft([lpRY(base,rx,rz,n,.785),lpRY([base[0]+(tip[0]-base[0])*.55,base[1]+(tip[1]-base[1])*.55,base[2]+(tip[2]-base[2])*.55],rx*.7,rz*.75,n,.785)],col,true,tip)}
@@ -244,12 +244,12 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   else if(TP)boxHead({w:2.3,h:2.4,len:2.8,col:c1,bel:c2,sn:{w:1.3,h:1.1,len:2.4,y:-.6,col:c1,taper:.75,drop:.6},nose:c3,eye:{x:1.25,y:.7,s:.65},ear:s=>{lpEar([s*1.6,2.1,-.8],.7,.35,[s*2,3.4,-.6],c1);tz(s*2,3.3,-.65,.3,.12,3.3,-.75,.25,.1,F('#e8e0d0'))}});
   else boxHead({w:2.5,h:2.6,len:3.4,col:c1,bel:c2,sn:{w:2,h:1.7,len:1.4,y:-.9,col:c2,taper:.92},nose:c3,eye:{x:1.4,y:.9,s:.7},ear:s=>earRound(c2,c3,.55)(s,2.5,2.6)});
   X.pop();return 1}
- if(k==='bear'||k==='polar'){const PB=k==='polar',SPEC=K0==='specbear',c1=F(PB?'#e8e4d6':'#6a4a2a'),c2=F(PB?'#d6d0c0':'#5a3c22'),c3=F(PB?'#cfc8b6':'#4a321c'),mz=F(PB?'#efe9dc':'#c8a878'),inr=F(PB?'#9a9282':'#2e1e12'),Bk=[.05,.04,.04],sz=PB?1.35:1.3;X.s(sz,sz,sz);
+ if(k==='bear'||k==='polar'){const PB=k==='polar',SPEC=K0==='specbear',c1=F(PB?'#e8e4d6':'#6a4a2a'),c2=F(PB?'#d6d0c0':'#5a3c22'),c3=F(PB?'#cfc8b6':'#4a321c'),mz=SPEC?cc('#e8dcb8'):F(PB?'#efe9dc':'#c8a878'),inr=F(PB?'#9a9282':'#2e1e12'),Bk=[.05,.04,.04],sz=PB?1.35:1.3;X.s(sz,sz,sz);
   /* rings with a little irregularity, so the facets catch the light unevenly like a hand-made low-poly model */
   const J=(c,rx,ry,n,sd)=>{const r=lpRZ(c,rx,ry,n,-Math.PI/2);r.forEach((q,i)=>{const f=1+(((i*73+sd*37)%17)/17-.5)*.12;q[0]=c[0]+(q[0]-c[0])*f;q[1]=c[1]+(q[1]-c[1])*f});return r};
   const JY=(c,rx,rz,n,sd)=>{const r=lpRY(c,rx,rz,n,.3);r.forEach((q,i)=>{const f=1+(((i*53+sd*29)%13)/13-.5)*.12;q[0]=c[0]+(q[0]-c[0])*f;q[2]=c[2]+(q[2]-c[2])*f});return r};
   /* thick legs that start deep inside the body and flare into big paws */
-  for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-3.4,-5,0],[1,-1,-1,3.4,-5,0],[-1,1,-1,-3.5,4.6,1],[1,1,1,3.5,4.6,1]]){const h=PB?8.2:7.4;X.push();X.t(x,h,z);legR(m,sx,sz2,d,1,h);
+  for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-3.4,-5,0],[1,-1,-1,3.4,-5,0],[-1,1,-1,-3.5,4.6,1],[1,1,1,3.5,4.6,1]]){const h=PB?8.2:7.4;X.push();X.t(x,h-(window.__BOBL||0),z);legR(m,sx,sz2,d,1,h);
    legLoft(hind?[JY([-sx*.4,5,.3],2.9,3.8,7,1),JY([0,1,.6],3,3.4,7,2),JY([0,-3.6,.7],2.3,2.4,7,3),JY([0,-h+2,.1],2,2.1,7,4),JY([0,-h+.9,-.5],2.3,2.9,7,5),JY([0,-h,-.7],2.35,3,7,6)]
     :[JY([-sx*.4,5,0],2.5,3,7,7),JY([0,1,0],2.7,2.9,7,8),JY([0,-3.6,-.1],2.2,2.3,7,9),JY([0,-h+2,-.1],2,2.1,7,10),JY([0,-h+.9,-.6],2.3,2.8,7,11),JY([0,-h,-.8],2.35,2.95,7,12)],[c1,c1,c2,c2,c3],2,3);X.pop()}
   /* body: one rounded, faceted mass, highest at the shoulders */
@@ -266,7 +266,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
     else if(V===2){X.t(s*1.7,1,-4.42);X.r(1,s*.4);if(SPEC)eyeH(.62,cc('#e8d8b0'),.01,8);eyeH(.32,[.06,.045,.04],.03,8,.36);eyeH(.08,[.85,.82,.78],.05,5)}
     else if(V===3){X.t(s*1.7,1,-4.42);X.r(1,s*.4);eyeH(.44,SPEC?cc('#e8d8b0'):F(PB?'#5a5048':'#2a1a0e'),.02,8,.4);eyeH(.24,[.04,.03,.03],.04,8,.27)}
     else if(V===4){X.t(s*1.75,1.05,-4.4);X.r(1,s*.4);eyeH(.62,SPEC?cc('#e8d8b0'):c3,.015,7,.52);eyeH(.27,[.05,.04,.03],.035,8,.3);eyeH(.07,[.8,.78,.74],.05,5)}
-    else if(V>=11&&V<=16){X.t(s*1.7,1,-4.42);X.r(1,s*.4);const Q=(w,h,col,dz,ox=0,oy=0)=>{X.push();X.t(ox,oy,0);eyeH(w*1.414,col,dz,4,h*1.414,Math.PI/4);X.pop()},E=[.06,.045,.04],G=[.86,.84,.8];if(SPEC)Q(.6,.6,cc('#e8d8b0'),.01);
+    else if(V>=11&&V<=16){X.t(s*1.7,1,-4.42);X.r(1,s*.4);const Q=(w,h,col,dz,ox=0,oy=0)=>{X.push();X.t(ox,oy,0);eyeH(w*1.414,col,dz,4,h*1.414,Math.PI/4);X.pop()},E=[.06,.045,.04],G=[.86,.84,.8];
      if(V===11)Q(.27,.27,E,.03);
      else if(V===12){Q(.28,.28,E,.03);Q(.08,.08,G,.05,-s*.09,.1)}
      else if(V===13){Q(.21,.32,E,.03);Q(.07,.09,G,.05,-s*.06,.13)}
@@ -279,7 +279,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   X.pop();return 1}
  if(k==='wolf'&&K0!=='wolverine'){const FX=K0==='fox'||K0==='arcticfox'||K0==='andeanfox'||K0==='coati',C=F('#7a7a80'),C2=F('#8a8a90'),Lt=F('#d8d8dc'),Sk=F(K0==='fox'?'#2a1e18':K0==='arcticfox'?'#d8d2c8':'#5e5e64'),Bk=[.05,.04,.04];
   /* canids: wolf, red fox, arctic fox. A fox is lower and longer-tailed with big ears and dark socks */
-  const h=K0==='manedwolf'?11:FX?7:8.2;X.t(0,h-8.2,0);/* body height follows leg length; legs hang from a fixed hip so feet meet the ground */
+  const h=K0==='manedwolf'?10:FX?6.2:7.2;X.t(0,h-8.2,0);/* body height follows leg length; legs hang from a fixed hip so feet meet the ground */
   for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-1.7,-4.2,0],[1,-1,-1,1.7,-4.2,0],[-1,1,-1,-1.95,4.4,1],[1,1,1,1.95,4.4,1]])
    lpLegQ(m,x,z,8.2,sx,sz2,d,1.2,hind?[[4,.2,1.8,2.8],[.4,.5,1.7,2.2],[-h*.45,1.5,.8,.95],[-h+.9,.4,.55,.6],[-h+.3,-.1,.65,.95],[-h,-.15,.6,.9]]:[[4,0,1.3,1.9],[.6,0,1.2,1.5],[-h*.45,-.1,.75,.85],[-h+.9,0,.55,.6],[-h+.3,-.4,.65,.95],[-h,-.45,.6,.9]],FX?[C,C,C,Sk,Sk]:[C,C,C,C,Sk],2,3,hind?60:70);
   lpBody([[-7.8,12.2,2.2,2.6],[-6,11.7,3,3.6],[-2.8,11.8,2.9,3.2],[.8,12,2.5,2.5],[4,12.1,3,2.8],[6,12.2,2.6,2.4],[7.2,12.4,1.4,1.4]],C,[0,12.5,7.8],Lt);
@@ -344,9 +344,10 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
  if(k==='cow'&&K0==='muskox'){const C=F('#3a2a1e'),C2=F('#2a1e16'),Sd=F('#8a6e4e'),St=F('#c8b89a'),Hn=F('#d8ccb0'),Hf=[.06,.05,.04];const h=8;
   for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-3.4,-5.4,0],[1,-1,-1,3.4,-5.4,0],[-1,1,-1,-3.4,5.6,1],[1,1,1,3.4,5.6,1]])
    lpLegQ(m,x,z,h,sx,sz2,d,.9,hind?[[5,.2,2.2,3],[.3,.4,1.9,2.2],[-h*.45,1,1.1,1.2],[-h+.9,.2,.9,.95],[-h+.3,0,1,1.15],[-h,-.05,.95,1.1]]:[[5,0,2,2.6],[.5,0,1.8,2],[-h*.45,-.1,1.1,1.2],[-h+.9,0,.9,.95],[-h+.3,-.3,1,1.15],[-h,-.35,.95,1.1]],[C,C,St,St,Hf],2,3,hind?240:250);
+  X.t(0,-1.4,0);/* shorter legs: body sits lower */
   lpBody([[-9,15,3,3.6],[-6.6,16,5.4,5.6],[-2.6,16.4,6,6],[1.6,15.8,6,5.6],[5.6,15.4,5.4,5.2],[8,15.2,3.6,3.6],[9,15.2,1.4,1.4]],C,[0,15.2,9.6],C2);
-  for(let i=0;i<9;i++){const z=-8+i*2,L=4.6+((i*5)%3)*.5;for(const sd of[-1,1])lpLoft([lpJ([sd*5.2,12.8,z],.7,1.35,5,260+i),lpJ([sd*5.7,12.8-L,z+.2],.55,1.2,5,280+i)],C2,false,[sd*5.7,12.8-L-.7,z+.3])}
-  for(let i=0;i<4;i++){const x=-3+i*2;lpLoft([lpJ([x,12.2,-8.6],1.3,.7,5,290+i),lpJ([x,7.4,-8.8],1,.45,5,295+i)],C2,false,[x,6.6,-8.9])}/* long shaggy fringe hanging from the flanks and chest */
+  for(let i=0;i<9;i++){const z=-8+i*2,L=4.6+((i*5)%3)*.5;for(const sd of[-1,1])lpLoft([lpJY([sd*5.1,12.8,z],.6,1.35,5,260+i),lpJY([sd*5.6,12.8-L,z+.2],.45,1.15,5,280+i)],C2,false,[sd*5.6,12.8-L-.7,z+.3])}
+  for(let i=0;i<4;i++){const x=-3+i*2;lpLoft([lpJY([x,12.2,-8.6],1.3,.6,5,290+i),lpJY([x,7.4,-8.8],1,.45,5,295+i)],C2,false,[x,6.6,-8.9])}/* long shaggy fringe hanging from the flanks and chest */
   lpLoft([lpJ([0,21,-4.4],3.4,1.2,8,266),lpJ([0,21.6,-1.6],3.6,1.2,8,267),lpJ([0,21,1.6],2.6,.8,8,268)],Sd,true,true);/* pale saddle over the hump */
   X.push();X.t(0,14.4,-9.4);X.r(0,-.4-grazing*.5);
   boxHead({w:2.8,h:2.8,len:3.2,col:C,bel:C2,sn:{w:1.65,h:1.35,len:1.8,y:-1.1,col:F('#4a3a30'),taper:.88},nose:F('#2a2018'),eye:{x:1.6,y:.3,s:.8}});
