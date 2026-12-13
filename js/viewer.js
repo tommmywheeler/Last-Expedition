@@ -9,6 +9,7 @@
 const VIEW=[
  {id:'ranger',n:'Ranger — Meshy texture',h:1.8},
  {id:'ranger_flat',n:'Ranger — flat colours',h:1.8},
+ {id:'wanderer',n:'Hooded Wanderer — hand-painted',h:1.8},
 ];
 const cvs=document.getElementById('gl'),ov=document.getElementById('ov'),g2=ov.getContext('2d');
 const gl=cvs.getContext('webgl2',{antialias:true});if(!gl){document.body.innerHTML='<p style="color:#fff;padding:20px">WebGL2 is needed.</p>';return}
