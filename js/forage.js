@@ -68,3 +68,23 @@ setInterval(()=>{if(typeof P==='undefined'||(typeof PAUSED!=='undefined'&&PAUSED
    const mates=g?g.mem.filter(q=>q.alive):[m];for(const q of mates){q.fleeT=now+t;q.panX=from.x;q.panZ=from.z;SPOOK.last.set(q,now)}}}
  /* fish */try{for(const s of SHOALS)for(const f of s.mem){for(const m of land){if(mobSize(m)<.9)continue;if(Math.abs(m.x-f.x)<4&&Math.abs(m.z-f.z)<4&&(now-(m.drink||-1e9)<600||(m.spd||0)>.5)){f.fleeT=now+2500;break}}}}catch(e){}
 },350);
+
+/* ======================================================================
+   TRUE-TO-LIFE SPEED — when an animal really runs (fleeing, chasing, charging, fighting) it now goes about as fast as the
+   real animal can, scaled to the game (real top speed × 0.45; you sprint at 6.4 m/s). A grizzly that ambles about can
+   charge faster than you can run; wolves run you down; deer, hares and horses outrun nearly everything; a bear can't catch
+   a deer. Walking and grazing speeds are unchanged.
+   Real top speeds used (km/h): wolf 60, grizzly/brown bear 56, black bear 48, polar 40, sun bear 40, spectacled bear 48,
+   moose 56, deer 70, reindeer 78, marsh deer 55, horse 70, cattle 50, musk ox 50, goat/sheep 48, guanaco 56, vicuña 47,
+   boar 48, peccary 35, tapir 40, capybara 35, fox 50, arctic fox 45, Andean fox 50, maned wolf 55, lynx 70, puma 70,
+   jaguar 80, ocelot 61, wolverine 48, hare 70, viscacha 40, coati 30, anteater 48, beaver 8.
+   ====================================================================== */
+const TOPKMH={wolf:60,grizzly:56,brownbear:56,blackbear:48,polar:40,sunbear:40,specbear:48,moose:56,deer:70,reindeer:78,marshdeer:55,horse:70,hcattle:50,cow:40,muskox:50,goat:48,sheep:48,guanaco:56,vicuna:47,boar:48,peccary:35,tapir:40,capybara:35,fox:50,arcticfox:45,andeanfox:50,manedwolf:55,lynx:70,puma:70,jaguar:80,ocelot:61,wolverine:48,hare:70,viscacha:40,coati:30,anteater:48,beaver:8};
+const topSpeed=k=>TOPKMH[k]?TOPKMH[k]/3.6*.45:null;
+{const _mf=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z;_mf(m,dt);if(!m.alive||m.flyer||m.fish||m.cub||!dt)return;const top=topSpeed(m.k);if(!top)return;const now=performance.now();const g=m.eco&&m.eco.g;
+  const running=(m.fleeT||0)>now||m.tgt||m.chg||(g&&(g.state==='hunt'||g.state==='flee'||g.state==='fight'))||m.foe;if(!running)return;
+  const dx=m.x-ox,dz=m.z-oz,d=Math.hypot(dx,dz);if(d<1e-4)return;const v=d/dt;
+  /* cubs and the young can't go flat out */const want=top*(m.cub?.75:1)*(m.grow&&m.grow<1?.85:1);
+  let k=1;if(v>want*1.05)k=want/v;else if(v>want*.25&&v<want*.92)k=Math.min(2.6,want/v);if(Math.abs(k-1)<.03)return;
+  const nx=ox+dx*k,nz=oz+dz*k;try{const c=col(Math.floor(nx),Math.floor(nz));if(c.h<SEA&&!c.ford&&!(typeof iceAt==='function'&&iceAt(nx,nz)))return}catch(e){return}
+  m.x=nx;m.z=nz;m.spd=want;try{const th=typeof terrH==='function'?terrH(m.x,m.z):NaN;if(!isNaN(th)&&Math.abs(th-m.y)<2)m.y=th}catch(e){}}}
