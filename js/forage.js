@@ -155,7 +155,8 @@ window.strength=strength=function(g){let s=0;for(const q of g.mem)if(q.alive&&!q
 /* fights only between equals: when a fight starts, if one side is much smaller it breaks off and flees */
 setInterval(()=>{if(typeof PAUSED!=='undefined'&&PAUSED)return;const now=performance.now();
   for(const g of ECO.groups){if(g.state!=='fight'){g._fchk=0;continue}if(g._fchk)continue;const me=g.mem.find(q=>q.alive&&!q.cub&&q.foe&&q.foe.alive);if(!me)continue;const og=me.foe.eco&&me.foe.eco.g;if(!og)continue;
-   g._fchk=1;og._fchk=1;const sa=strength(g),sb=strength(og);const ratio=Math.min(sa,sb)/Math.max(sa,sb,1);if(ratio>=.7)continue;
+   g._fchk=1;og._fchk=1;if(predVsPrey(g,og)||predVsPrey(og,g)){const[hg,pg]=predVsPrey(g,og)?[g,og]:[og,g];huntWeakest(hg,pg,now);continue}
+   const sa=strength(g),sb=strength(og);const ratio=Math.min(sa,sb)/Math.max(sa,sb,1);if(ratio>=.7)continue;
    const weak=sa<sb?g:og,strong=weak===g?og:g,big=strong.mem.find(q=>q.alive&&!q.cub)||me.foe;
    for(const G of[weak,strong]){G.state='travel';G.wp=null;G.t=0;for(const q of G.mem)q.foe=null}
    weak._danger={x:big.x,z:big.z,until:now+90000};for(const q of weak.mem)if(q.alive){q.fleeT=now+9000+Math.random()*4000;q.panX=big.x;q.panZ=big.z;q.calm=0}
@@ -174,22 +175,130 @@ setInterval(()=>{if(typeof PAUSED!=='undefined'&&PAUSED)return;const now=perform
 const GHOSTB=[];for(let b=10;b<22;b++)GHOSTB.push(b);GHOSTB.push(DEADLOG,STUMP,BARRIER,CACTUS);
 const isWildLand=m=>m&&ANIM[m.k]&&!m.flyer&&!m.fish&&!ANIM[m.k].aq&&!m.boss;
 {const _me2=moveEnt;window.moveEnt=moveEnt=function(m,dx,dz,r,h,noStep){if(!isWildLand(m))return _me2.apply(this,arguments);
-  const was=GHOSTB.map(b=>NATB[b]);for(const b of GHOSTB)NATB[b]=1;try{return _me2.call(this,m,dx,dz,Math.min(r,.4),Math.min(h,1.2),noStep)}finally{GHOSTB.forEach((b,i)=>NATB[b]=was[i])}}}
+  const was=GHOSTB.map(b=>NATB[b]);for(const b of GHOSTB)NATB[b]=1;try{return _me2.call(this,m,dx,dz,Math.min(r,.4),Math.min(h,1.2),noStep||(typeof canWade==='function'&&canWade(m)))}finally{GHOSTB.forEach((b,i)=>NATB[b]=was[i])}}}
 /* the unstick helper no longer treats trunks as walls */
 window.freeAt=freeAt=function(m,x,z,h0){let c;try{c=col(Math.floor(x),Math.floor(z))}catch(e){return false}if(c.h<SEA&&!c.ford&&!iceAt(x,z))return false;return Math.abs(Math.max(c.h,SEA)-h0)<=1.6};
 function runClear(x,z,ux,uz,L){let prev;try{prev=Math.max(SEA,col(Math.floor(x),Math.floor(z)).h)}catch(e){return 0}let s=1;
   for(;s<=L;s+=1){const px=x+ux*s,pz=z+uz*s;let c;try{c=col(Math.floor(px),Math.floor(pz))}catch(e){break}if(c.h<SEA&&!c.ford&&!(typeof iceAt==='function'&&iceAt(px,pz)))break;const hh=Math.max(SEA,c.h);if(Math.abs(hh-prev)>1.2)break;prev=hh}return s-1}
-function planFlee(m,fx,fz){const away=Math.atan2(m.x-fx,m.z-fz);let best=null,bs=-1e9;
-  for(let k=0;k<16;k++){const a=away+(k<8?k:k-16)/16*Math.PI*2;const run=runClear(m.x,m.z,Math.sin(a),Math.cos(a),30);
-   const dd=Math.cos(a-away);if(dd<-.2)continue;/* never back towards the threat */const sc=Math.min(run,30)/30*2.2+dd*1.6+Math.random()*.15;if(sc>bs){bs=sc;best={a,run}}}
-  if(best&&best.run>=12){const L=Math.min(best.run,28);return{pts:[[m.x+Math.sin(best.a)*L,m.z+Math.cos(best.a)*L]],i:0}}
-  /* boxed in: path round it */const tx=m.x+Math.sin(away)*30,tz=m.z+Math.cos(away)*30;let p=null;try{p=typeof slopePath==='function'?slopePath(m.x,m.z,tx,tz,12):null}catch(e){}
-  if(p&&p.length>1)return{pts:p.slice(1),i:0};if(best)return{pts:[[m.x+Math.sin(best.a)*Math.max(4,best.run),m.z+Math.cos(best.a)*Math.max(4,best.run)]],i:0};return null}
 {const _em9=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em9(m,dt,dp);if(!r||!isWildLand(m)||m.tgt)return r;const now=performance.now();
   if(!((m.fleeT||0)>now)){m._fr=null;return r}if(now-(m._tw||0)<600)return r;
   const fx=m.panX??P.x,fz=m.panZ??P.z;let F=m._fr;
   /* progress check */const pr=m._frp;if(!pr||now-pr.t>1200){if(pr&&F&&Math.hypot(m.x-pr.x,m.z-pr.z)<1.2)F=null;m._frp={x:m.x,z:m.z,t:now}}
   if(F&&(now>F.until||Math.hypot(F.fx-fx,F.fz-fz)>12))F=null;
-  if(!F){if((m._frN||0)>now)return r;m._frN=now+250;/* don't let many animals plan in one frame */F=planFlee(m,fx,fz);if(!F)return r;F.until=now+5000;F.fx=fx;F.fz=fz;m._fr=F}
+  if(!F){if((m._frN||0)>now)return r;m._frN=now+250;/* don't let many animals plan in one frame */F=fleeRoute(m,fx,fz);if(!F)return r;F.until=now+5000;F.fx=fx;F.fz=fz;m._fr=F}
   let q=F.pts[F.i];while(q&&Math.hypot(q[0]-m.x,q[1]-m.z)<2.2){F.i++;q=F.pts[F.i]}if(!q){m._fr=null;return r}
   return[q[0],q[1],r[2]]}}
+
+
+/* ======================================================================
+   SMARTER ROUTES — every animal reads the ground round it before it runs.
+   A quick flood-fill over a 2 m grid (about 56 m each way) finds every spot it can actually reach on foot (no deep
+   water, no step taller than it can climb). Then:
+   - FLEEING: it heads for a reachable spot on the far edge of that area (so the land carries on beyond it — no
+     peninsulas, no corners between two lakes), as far from the threat as possible, without running past the threat
+     if there's any other way. If the only way out is past the threat, it bolts past it. Coastline is avoided.
+   - STUCK on anything else (not moving for 2 s while trying to get somewhere): it floods the same way and walks the
+     real route to the reachable spot nearest its goal.
+   ====================================================================== */
+const RG=2,RR=28;/* cells each way: 28×2 m = 56 m */
+let RBUD=0,RBT=0;
+function routeGrid(m,wade){const N=RR*2+1,ox=Math.round(m.x/RG)*RG-RR*RG,oz=Math.round(m.z/RG)*RG-RR*RG;const H=new Float32Array(N*N),wet=new Uint8Array(N*N);
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=ox+i*RG,z=oz+j*RG;let c;try{c=col(Math.floor(x),Math.floor(z))}catch(e){H[j*N+i]=NaN;continue}
+   if(c.h<SEA&&!c.ford&&!(typeof iceAt==='function'&&iceAt(x,z))){wet[j*N+i]=1;if(wade&&c.h>=SEA-1.6&&!c.cold){H[j*N+i]=SEA;wet[j*N+i]=2}else H[j*N+i]=NaN}else H[j*N+i]=Math.max(SEA,c.h)}
+  return{N,ox,oz,H,wet}}
+function routeFlood(Gd,sx,sz,block){const{N,ox,oz,H}=Gd;const si=Math.max(0,Math.min(N-1,Math.round((sx-ox)/RG))),sj=Math.max(0,Math.min(N-1,Math.round((sz-oz)/RG)));
+  const from=new Int32Array(N*N).fill(-2),dist=new Float32Array(N*N);const s0=sj*N+si;from[s0]=-1;if(isNaN(H[s0]))H[s0]=H[s0]||SEA;const q=[s0];let qi=0;
+  while(qi<q.length){const k=q[qi++],i=k%N,j=(k-i)/N,h=H[k];for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=N||nj>=N)continue;const n=nj*N+ni;if(from[n]!==-2)continue;const hn=H[n];if(isNaN(hn)||Math.abs(hn-h)>1.3)continue;
+    if(di&&dj&&(isNaN(H[j*N+ni])||isNaN(H[nj*N+i])))continue;/* no cutting corners round water */
+    if(block&&block(ox+ni*RG,oz+nj*RG))continue;from[n]=k;dist[n]=dist[k]+(di&&dj?1.41:1)*RG;q.push(n)}}
+  return{from,dist,s0}}
+function routePts(Gd,F,k){const{N,ox,oz}=Gd;const out=[];for(;k>=0&&k!==F.s0;k=F.from[k]){const i=k%N;out.push([ox+i*RG,oz+(k-i)/N*RG])}out.reverse();const simp=[];for(let i=1;i<out.length;i+=2)simp.push(out[i]);if(out.length&&simp[simp.length-1]!==out[out.length-1])simp.push(out[out.length-1]);return simp}
+function nearWet(Gd,k){const{N,wet}=Gd;const i=k%N,j=(k-i)/N;let n=0;for(let dj=-2;dj<=2;dj++)for(let di=-2;di<=2;di++){const a=i+di,b=j+dj;if(a>=0&&b>=0&&a<N&&b<N&&wet[b*N+a])n++}return n}
+function routeBudget(){const now=performance.now();if(now-RBT>100){RBT=now;RBUD=3}return RBUD-->0}
+function fleeRoute(m,fx,fz){if(!routeBudget())return null;const wade=wadeEscape(m);const Gd=routeGrid(m,wade);
+  if(wade){/* a wading animal chased by wolves or cats heads for the nearest water deep enough to stand in */const F=routeFlood(Gd,m.x,m.z,null);let best=-1,bs=-1e9;const{N,ox,oz}=Gd;
+   for(let k=0;k<N*N;k++){if(F.from[k]===-2||Gd.wet[k]!==2)continue;const i=k%N;const x=ox+i*RG,z=oz+(k-i)/N*RG;let deep=0;try{deep=SEA-col(Math.floor(x),Math.floor(z)).h}catch(e){}if(deep<.5)continue;const sc=-F.dist[k]+deep*6+Math.hypot(x-fx,z-fz)*.3;if(sc>bs){bs=sc;best=k}}
+   if(best>=0&&F.dist[best]<45){const pts=routePts(Gd,F,best);if(pts.length)return{pts,i:0,water:1}}}const{N,ox,oz}=Gd;const d0=Math.hypot(m.x-fx,m.z-fz);
+  for(const br of[Math.min(7,d0*.7),0]){const F=routeFlood(Gd,m.x,m.z,br>0?(x,z)=>Math.hypot(x-fx,z-fz)<br:null);let best=-1,bs=-1e9;
+   for(let k=0;k<N*N;k++){if(F.from[k]===-2||k===F.s0)continue;const i=k%N,j=(k-i)/N;const x=ox+i*RG,z=oz+j*RG;const edge=Math.max(Math.abs(i-RR),Math.abs(j-RR))>=RR-1;
+    const sc=Math.hypot(x-fx,z-fz)-.25*F.dist[k]+(edge?25:0)-nearWet(Gd,k)*.6;if(sc>bs){bs=sc;best=k}}
+   if(best<0)continue;const k=best,i=k%N,j=(k-i)/N;const edge=Math.max(Math.abs(i-RR),Math.abs(j-RR))>=RR-1;if(!edge&&br>0)continue;/* hemmed in on this side: try going past */
+   const pts=routePts(Gd,F,best);if(pts.length)return{pts,i:0}}
+  return null}
+function goalRoute(m,gx,gz){if(!routeBudget())return null;const Gd=routeGrid(m);const{N,ox,oz}=Gd;const F=routeFlood(Gd,m.x,m.z,null);let best=-1,bs=-1e9;
+  for(let k=0;k<N*N;k++){if(F.from[k]===-2||k===F.s0)continue;const i=k%N;const x=ox+i*RG,z=oz+(k-i)/N*RG;const sc=-Math.hypot(x-gx,z-gz)-.15*F.dist[k];if(sc>bs){bs=sc;best=k}}
+  if(best<0)return null;const pts=routePts(Gd,F,best);return pts.length?{pts,i:0}:null}
+/* stuck while going somewhere (not fleeing): walk the real route */
+{const _em10=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em10(m,dt,dp);if(!isWildLand(m)||m.cub)return r;const now=performance.now();
+  if((m.fleeT||0)>now)return r;/* fleeing has its own planner */
+  const R=m._gr;if(R){if(now>R.until||!r){m._gr=null}else{let q=R.pts[R.i];while(q&&Math.hypot(q[0]-m.x,q[1]-m.z)<1.8){R.i++;q=R.pts[R.i]}if(q)return[q[0],q[1],Math.max(.6,r[2]||1)];m._gr=null}}
+  if(!r)return r;const far=Math.hypot(r[0]-m.x,r[1]-m.z)>2.5;const S=m._gs;
+  if(!far){m._gs=null;return r}
+  if(!S||now-S.t>2000){if(S&&Math.hypot(m.x-S.x,m.z-S.z)<1){/* stuck: look further ahead than the next step */const gx=m.x+(r[0]-m.x)*6,gz=m.z+(r[1]-m.z)*6;const G2=goalRoute(m,gx,gz);if(G2){G2.until=now+8000;m._gr=G2;m._gs=null;return r}}m._gs={x:m.x,z:m.z,t:now}}
+  return r}}
+/* footprints fade away: ordinary tracks after 4 minutes, your contract animal's after 20 */
+setInterval(()=>{if(typeof PRINTS==='undefined')return;const now=Date.now(),sk=typeof SLAY!=='undefined'&&SLAY&&SLAY.k;let n=0;for(let i=0;i<PRINTS.length;i++){const q=PRINTS[i];const age=now-(q[6]||0);if(age<(q[5]===sk?1200000:240000))PRINTS[n++]=q}if(n!==PRINTS.length){PRINTS.length=n;try{printsDirty=1}catch(e){}}},5000);
+/* /spawn moose 2 — spawn at a given size */
+{const _sc=spawnCmd;window.spawnCmd=spawnCmd=function(arg){const mt=/^(.*?)\s+(\d*\.?\d+)x?$/.exec((arg||'').trim());if(!mt||mt[1]==='all')return _sc(arg);
+  const s=Math.max(.3,Math.min(3,parseFloat(mt[2])));const k=findAnimal(mt[1]);const before=new Set(ECO.groups);_sc(mt[1]);const g=ECO.groups.find(q=>!before.has(q)&&q.mem.some(m=>m.k===k));
+  if(g){for(const m of g.mem)if(!m.cub){m.szK=m.grow=s;if(m.d&&m.d._base)m.hp=m.d.hp}const L=g.mem.find(q=>!q.cub);if(L)msg(`It's a ${s.toFixed(2)}× ${(L.d.n||'').toLowerCase()} — level ${L.d.lvl}.`,'#060')}}}
+
+/* PREDATORS PICK THE WEAKEST — when wolves (or a bear or big cat) square up to a herd, it becomes a real hunt:
+   the whole pack goes for one animal — a calf if there is one, otherwise the smallest/most hurt — and the herd runs.
+   Then it plays out: the pack may drag it down (a carcass they stay to feed on), the herd animal may break away
+   (the pack gives up after a long chase), or it may kick a wolf to death. Bites and kicks scale with size. */
+const PREDK=k=>!!(typeof PREY!=='undefined'&&PREY[k])||['canid','cat','bear'].includes(MEET_GROUP(k));
+function predVsPrey(a,b){const A=a.mem.find(q=>q.alive&&!q.cub),B=b.mem.find(q=>q.alive&&!q.cub);return!!(A&&B&&PREDK(A.k)&&!PREDK(B.k))}
+function pickWeak(m){const g=m.eco&&m.eco.g;if(!g)return m;let best=m,bs=1e9;for(const q of g.mem){if(!q.alive)continue;const sc=(q.cub?0:100)+(q.szK||q.grow||1)*40+q.hp/(q.d&&q.d.hp||1)*20;if(sc<bs){bs=sc;best=q}}return best}
+function huntWeakest(hg,pg,now){const any=pg.mem.find(q=>q.alive);if(!any)return;const pr=pickWeak(any);
+  for(const G of[hg,pg])for(const q of G.mem)q.foe=null;hg.state='hunt';hg.prey=pr;hg.huntT=0;hg.beh=null;pg.state='flee';pg.hunter=hg;pg.t=0;pg.beh=null;
+  for(const q of hg.mem)q.calm=0;for(const q of pg.mem){q.calm=0;if(q.alive)q.fleeT=now+12000;const h=hg.mem.find(z=>z.alive);if(h){q.panX=h.x;q.panZ=h.z}}
+  const h=hg.mem.find(q=>q.alive);if(h&&Math.hypot(h.x-P.x,h.z-P.z)<150)try{msg(`The ${hg.mem.filter(q=>q.alive).length>1?plural(ANIM[h.k].n.toLowerCase())+' single':ANIM[h.k].n.toLowerCase()+' singles'} out the ${pr.cub?'young':'smallest'} ${ANIM[pr.k].n.toLowerCase()}!`,'#a40')}catch(e){}}
+/* chases end one way or another — tell the player how it went */
+setInterval(()=>{for(const g of ECO.groups){const was=g._hs;g._hs=g.state;if(was!=='hunt'||g.state==='hunt')continue;const h=g.mem.find(q=>q.alive);if(!h||Math.hypot(h.x-P.x,h.z-P.z)>150)continue;const nm=ANIM[h.k]&&ANIM[h.k].n.toLowerCase();
+  try{if(g.state==='feed')msg(`The ${plural(nm)} have made a kill.`,'#a40');else msg(`The ${plural(nm)} give up — their prey got away.`,'#a40')}catch(e){}}},500);
+
+/* ======================================================================
+   INTO THE WATER — a moose, deer, horse or cow chased by wolves or big cats can wade out into a lake or river until
+   it's standing chest-deep. Wolves, lynx and pumas won't follow into the cold water: they pace the shore, and after a
+   while give up. (Bears and jaguars do swim, so this doesn't save you from them.)
+   ====================================================================== */
+const WADERS=new Set(['moose','deer','reindeer','marshdeer','elk','horse','hcattle','muskox','tapir','capybara','guanaco']);
+const COLDSHY=k=>['wolf','manedwolf','wolverine','fox','arcticfox','andeanfox','lynx','puma','ocelot'].includes(k);
+function hunterOf(m){const g=m.eco&&m.eco.g;const H=g&&g.hunter;return H&&H.state==='hunt'&&H.mem&&H.mem.find(q=>q.alive)}
+function wadeEscape(m){if(!WADERS.has(m.k)||m.cub)return false;const h=hunterOf(m);return!!(h&&COLDSHY(h.k))}
+function inWater(x,z){try{const c=col(Math.floor(x),Math.floor(z));return c.h<SEA&&!c.ford&&!(typeof iceAt==='function'&&iceAt(x,z))}catch(e){return false}}
+{const _em11=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em11(m,dt,dp);const g=m.eco&&m.eco.g,now=performance.now();if(!g)return r;
+  /* the wader stands in the water while the hunters are about */
+  if(inWater(m.x,m.z)&&wadeEscape(m)){m.fleeT=Math.max(m.fleeT||0,now+3000);const h=hunterOf(m);if(h){m.yaw=Math.atan2(-(h.x-m.x),-(h.z-m.z))}return[m.x,m.z,0]}
+  /* cold-shy hunters stop at the water's edge */
+  if(g.state==='hunt'&&COLDSHY(m.k)&&g.prey&&g.prey.alive&&inWater(g.prey.x,g.prey.z)){
+   const L=g.mem.find(q=>q.alive)===m;if(L){g._ww=(g._ww||0)+dt;if(g._ww>10+((g.id||1)%7)*2){g.state='travel';g.wp=null;g.huntT=0;g._ww=0;const pg=g.prey.eco&&g.prey.eco.g;if(pg){pg.hunter=null;pg.state='graze';pg.t=25}
+     if(Math.hypot(m.x-P.x,m.z-P.z)<150)try{msg(`The ${plural(ANIM[m.k].n.toLowerCase())} won't follow it into the cold water. They give up.`,'#a40')}catch(e){}g.prey=null;return null}}
+   const dx=g.prey.x-m.x,dz=g.prey.z-m.z,L2=Math.hypot(dx,dz)||1;let s=0;for(;s<L2;s+=.7)if(inWater(m.x+dx/L2*(s+1.2),m.z+dz/L2*(s+1.2)))break;
+   if(s<.7){/* at the edge: pace along it */const a=Math.atan2(dx,dz)+Math.sin(now/900+(m.ph||0))*1.3;const px=m.x+Math.sin(a+Math.PI/2)*2,pz=m.z+Math.cos(a+Math.PI/2)*2;return inWater(px,pz)?[m.x,m.z,0]:[px,pz,.35]}
+   return[m.x+dx/L2*s,m.z+dz/L2*s,r?r[2]:1]}
+  else if(g._ww)g._ww=0;
+  return r}}
+/* hunters never step into water they're shy of, whatever else asked them to */
+{const _mf3=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z,oy=m.y;_mf3(m,dt);if(!m.alive||!COLDSHY(m.k))return;const g=m.eco&&m.eco.g;if(!(g&&g.state==='hunt'))return;if(inWater(m.x,m.z)&&!inWater(ox,oz)){m.x=ox;m.z=oz;m.y=oy}}}
+
+/* ======================================================================
+   WALK, DON'T SPRINT — unless an animal is fleeing, hunting, fighting or charging, its ground speed is held to a
+   realistic walk (a trot when it's thirsty and heading for water, or catching up with its group). Wolves amble.
+   Game speeds are real speeds × .45 like the sprint table: walk ≈ 5–6 km/h, trot ≈ 9–10 km/h.
+   ====================================================================== */
+const WALKKMH={wolf:6,manedwolf:6,fox:5,arcticfox:5,andeanfox:5,grizzly:5,brownbear:5,blackbear:5,polar:5.5,sunbear:4,specbear:4.5,moose:6,deer:5.5,reindeer:6,marshdeer:5,horse:6.5,hcattle:4.5,cow:4,muskox:4.5,goat:4.5,sheep:4.5,boar:5,lynx:4.5,puma:5,jaguar:5,ocelot:4.5,wolverine:5.5,hare:4,beaver:2.5,capybara:3.5,tapir:4};
+{const _mf4=mobFrame;window.mobFrame=mobFrame=function(m,dt){const ox=m.x,oz=m.z;_mf4(m,dt);if(!m.alive||!dt||m.flyer||m.fish||m.aq||!ANIM[m.k]||m.kvx||m.kvz)return;const now=performance.now(),g=m.eco&&m.eco.g;
+  const running=(m.fleeT||0)>now||m.tgt||m.chg||(g&&(g.state==='hunt'||g.state==='flee'||g.state==='fight'))||m.foe;if(running)return;
+  const dx=m.x-ox,dz=m.z-oz,d=Math.hypot(dx,dz);if(d<1e-4)return;
+  const walk=(WALKKMH[m.k]||5)/3.6*.45*2.2;/* ×2.2: the game's walk reads right at about twice the literal figure */
+  const ld=g&&g.mem.find(q=>q.alive&&!q.cub);const gap=ld&&ld!==m?Math.hypot(ld.x-m.x,ld.z-m.z):0;
+  const trot=(g&&g.tw&&String(g.tw.mode).startsWith('drink'))||gap>7;const cap=walk*(trot?1.6:1)*(m.cub?1.25:1);
+  if(d/dt>cap*1.05){const k=cap*dt/d;m.x=ox+dx*k;m.z=oz+dz*k;m.spd=cap}}}
+
+/* /spawn always works, trail or no trail */{const _sa=spawnAt;window.spawnAt=spawnAt=function(){window.__forceSpawn=1;try{return _sa.apply(this,arguments)}finally{window.__forceSpawn=0}}}
+function canWade(m){if(!wadeEscape(m))return false;try{const c=col(Math.floor(m.x),Math.floor(m.z));return c.h>=SEA-1.6&&!c.cold}catch(e){return false}}
+function plural(n){return/wolf$/.test(n)?n.replace(/wolf$/,'wolves'):/(s|x)$/.test(n)?n:n+'s'}
+/* a wading animal stands down in the water, not on top of it */
+{const _mf5=mobFrame;window.mobFrame=mobFrame=function(m,dt){_mf5(m,dt);if(!m.alive||!WADERS.has(m.k)||m.cub)return;if(!inWater(m.x,m.z))return;try{const c=col(Math.floor(m.x),Math.floor(m.z));const want=Math.max(c.h+.05,SEA-(typeof mobH==='function'?mobH(m):1.6)*.5);m.y=want;m.ry=want}catch(e){}}}

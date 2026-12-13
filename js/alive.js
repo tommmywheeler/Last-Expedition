@@ -127,13 +127,13 @@ const SKY=[];
 function skySpawn(){let h=12;try{h=hourNow()}catch(e){}const c=col(Math.floor(P.x),Math.floor(P.z));if(c.b===BIO.JU)return;const dusk=h>17.5&&h<20.5,day=h>7&&h<17.5;if(!dusk&&!day)return;
  const a=Math.random()*TAU,dir=a+Math.PI+(Math.random()-.5)*.8,R=260;const k=dusk&&!c.cold&&Math.random()<.7?'star':'geese';
  const n=k==='star'?90+Math.floor(Math.random()*70):14+Math.floor(Math.random()*14);const f={k,x:P.x+Math.cos(a)*R,z:P.z+Math.sin(a)*R,y:SEA+(k==='star'?55:85)+Math.random()*20,dir,sp:k==='star'?7:11,b:[],t0:performance.now(),honk:0};
- for(let i=0;i<n;i++){if(k==='geese'){const row=Math.ceil(i/2),side=i===0?0:(i%2?1:-1);f.b.push({ox:-row*2.2,oz:side*row*1.6,oy:(Math.random()-.5)*.6,ph:Math.random()*6})}else f.b.push({ox:(Math.random()-.5)*30,oz:(Math.random()-.5)*30,oy:(Math.random()-.5)*10,ph:Math.random()*6,s:Math.random()*6})}SKY.push(f)}
+ for(let i=0;i<n;i++){if(k==='geese'){const row=Math.ceil(i/2),side=i===0?0:(i%2?1:-1);f.b.push({ox:-row*2.2*(.85+Math.random()*.3)-(Math.random()<.15?2+Math.random()*3:0),oz:side*row*1.6*(.75+Math.random()*.5)+(Math.random()-.5)*1.2,oy:(Math.random()-.5)*1.8,ph:Math.random()*6,s:Math.random()*6})}else f.b.push({ox:(Math.random()-.5)*30,oz:(Math.random()-.5)*30,oy:(Math.random()-.5)*10,ph:Math.random()*6,s:Math.random()*6})}SKY.push(f)}
 let SKYT=performance.now()+60000;
 function skyDraw(now,dt){if(now>SKYT){SKYT=now+(100+Math.random()*160)*1000;if(SKY.length<2)skySpawn()}
  for(let i=SKY.length-1;i>=0;i--){const f=SKY[i];f.x+=Math.cos(f.dir)*f.sp*dt;f.z+=Math.sin(f.dir)*f.sp*dt;const d=Math.hypot(f.x-P.x,f.z-P.z);if(d>420||now-f.t0>180000){SKY.splice(i,1);continue}
   if(f.k==='geese'&&!f.honk&&d<120){f.honk=1;try{playAt('geese',1.05,.35,f.x,f.z,200)}catch(e){}}
   const cd=Math.cos(f.dir),sd=Math.sin(f.dir),C=f.k==='geese'?[.22,.2,.18]:[.08,.08,.1],t=now/1000;
-  for(const b of f.b){let ox=b.ox,oz=b.oz,oy=b.oy;if(f.k==='star'){/* the cloud folds and turns */const w=t*.6+b.s;ox+=Math.sin(w)*8+Math.sin(t*.23+b.s*.3)*12;oz+=Math.cos(w*1.3)*8;oy+=Math.sin(w*.7)*5}
+  for(const b of f.b){let ox=b.ox,oz=b.oz,oy=b.oy;if(f.k==='star'){/* the cloud folds and turns */const w=t*.6+b.s;ox+=Math.sin(w)*8+Math.sin(t*.23+b.s*.3)*12;oz+=Math.cos(w*1.3)*8;oy+=Math.sin(w*.7)*5}else{/* geese drift in and out of the V */ox+=Math.sin(t*.37+b.ph)*.9+Math.sin(t*.11+b.s)*.6;oz+=Math.cos(t*.29+b.ph*1.7)*.8;oy+=Math.sin(t*.45+b.s)*.5}
    const x=f.x+ox*cd-oz*sd,z=f.z+ox*sd+oz*cd,y=f.y+oy;X.reset();X.t(x,y,z);X.r(1,-f.dir+Math.PI/2);const s=f.k==='geese'?1:.45,fl=Math.sin(t*(f.k==='geese'?5:12)+b.ph)*.6;X.s(s,s,s);
    box(-.08,-.06,-.35,.08,.06,.35,C);for(const sg of[-1,1]){X.push();X.r(2,sg*fl);box(sg>0?0:-.75,-.02,-.12,sg>0?.75:0,.02,.12,C);X.pop()}if(f.k==='geese'){box(-.04,0,-.7,.04,.06,-.35,C)}}}}
 {const _de=drawEntities;window.drawEntities=drawEntities=function(){const r=_de.apply(this,arguments);try{const now=performance.now();const dt=Math.min(.1,(now-(window.__skT||now))/1000);window.__skT=now;skyDraw(now,dt)}catch(e){console.error(e)}return r}}

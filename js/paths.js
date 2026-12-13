@@ -198,7 +198,7 @@ window.spotTrail=spotTrail=function(s){return s.T||null};
 window.tSpots=tSpots=function(T){if(!T.spots2){T.spots2=[]}if(T._sv!==(DRINK.list||[]).length){T._sv=(DRINK.list||[]).length;T.spots2=(DRINK.list||[]).filter(s=>s.T===T)}return T.spots2};
 
 /* ---------- 4: animals start out on or beside a trail ---------- */
-{const _eh=ecoHerd;window.ecoHerd=ecoHerd=function(k,n,x,z){const A=ANIM[k];if(A&&!A.aq&&!A.flyer&&!A.shore&&k!=='seal'&&typeof joinTrail==='function'){try{gradeAround(x,z,40);const t=joinTrail({x,z},160);if(t){x=Math.round(t.x+(Math.random()-.5)*3);z=Math.round(t.z+(Math.random()-.5)*3)}else if(!ANIM[k].legend)return null}catch(e){}}return _eh(k,n,x,z)}}
+{const _eh=ecoHerd;window.ecoHerd=ecoHerd=function(k,n,x,z){const A=ANIM[k];if(A&&!A.aq&&!A.flyer&&!A.shore&&k!=='seal'&&typeof joinTrail==='function'){try{gradeAround(x,z,40);const t=joinTrail({x,z},160);if(t){x=Math.round(t.x+(Math.random()-.5)*3);z=Math.round(t.z+(Math.random()-.5)*3)}else if(!ANIM[k].legend&&!window.__forceSpawn)return null}catch(e){}}return _eh(k,n,x,z)}}
 
 /* ======================================================================
    THE TRAIL WALKER — one calm, steady controller for herds going about their day.
@@ -251,7 +251,7 @@ function twSlot(W,i){const s=W.spot;if(!s)return null;const sl=s.slots&&s.slots.
   const c=W.crumbs,gap=Math.max(1.6,mobSize(lead)*1.6),k=Math.round(i*gap/.7);const p=c[Math.max(0,c.length-1-k)];const d=Math.hypot(p[0]-m.x,p[1]-m.z);
   if(d<.6||W.mode==='rest'||W.mode==='explore'&&W.until)return d>3?[p[0],p[1],.5]:null;/* keep pace with the leader, and a bit quicker to close a gap */const lf=Math.max(.58,W.lf||.6);return[p[0],p[1],d>5?lf*1.3:d>2.5?lf*1.1:lf]}}
 /* the controller's moods, for the labels (after spectate.js has loaded) */
-setTimeout(()=>{const _sd=specDoing;window.specDoing=specDoing=function(m){const g=m.eco&&m.eco.g;const now=performance.now();if(g&&g.tw&&now-(m._tw||0)<600&&m.alive&&!m._eat&&!m._act&&!(m._stare&&now<m._stare)){const md=g.tw.mode;
+setTimeout(function W(){if(typeof specDoing==="undefined")return setTimeout(W,50);const _sd=specDoing;window.specDoing=specDoing=function(m){const g=m.eco&&m.eco.g;const now=performance.now();if(g&&g.tw&&now-(m._tw||0)<600&&m.alive&&!m._eat&&!m._act&&!(m._stare&&now<m._stare)){const md=g.tw.mode;
   if(md==='drinkAt')return now-(m.drink||0)<800?'drinking':'going to drink';if(md==='return'&&g.tw.toMain)return'heading back to the main trail';return{join:'heading back to the trail',trail:'travelling (on a trail)',rest:'resting',explore:'wandering',return:'heading back to the trail',drink:'going to drink'}[md]||md}return _sd(m)}},0);
 
 
@@ -297,7 +297,7 @@ setInterval(()=>{if(typeof P==='undefined'||PAUSED)return;const now=performance.
    if(what==='giveway'){const o=twOffPoint(m);if(o){W.mode='explore';W.back=[m.x,m.z];W.route=[o];W.ri=0;W.until=0;W.giveway=now+12000;return[o[0],o[1],.5]}}
    W.mode='trail';return null}
   return _lt(g,m,now,dt)}}
-setTimeout(()=>{const _sd=specDoing;window.specDoing=specDoing=function(m){const g=m.eco&&m.eco.g,now=performance.now();if(g&&g.tw&&now-(m._tw||0)<600){const W=g.tw;
+setTimeout(function W(){if(typeof specDoing==="undefined")return setTimeout(W,50);const _sd=specDoing;window.specDoing=specDoing=function(m){const g=m.eco&&m.eco.g,now=performance.now();if(g&&g.tw&&now-(m._tw||0)<600){const W=g.tw;
   if(W.mode==='standoff'&&W.foe)return'facing off with a '+((ANIM[W.foe.k]||{}).n||W.foe.k).toLowerCase();if(W.retreat&&now<W.retreat)return'backing off';if(W.giveway&&now<W.giveway&&W.mode==='explore')return'giving way'}return _sd(m)}},50);
 
 /* ======================================================================
