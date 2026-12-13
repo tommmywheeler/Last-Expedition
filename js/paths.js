@@ -24,7 +24,7 @@ function pwInit(){if(PW.ready)return;if(typeof loadVeins==='function')loadVeins(
    shipped in js/paths_bake.js. In play, the land beside a trail is just stamped from those numbers as it's made: no
    searching, no flood fills, no stutter. (If the world ever changes, the bake no longer matches and it's all worked out live.)
    ====================================================================== */
-const PB_VER='pb4';
+const PB_VER='pb8';
 function pbSig(){try{return(typeof planSig==='function'?planSig():'')+'|'+PB_VER+'|'+ATRAILS.length}catch(e){return null}}
 const b64e=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)};
 const b64d=str=>{const s=atob(str),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
@@ -33,7 +33,8 @@ function rleDec(str,len){const u=b64d(str),dq=new Int8Array(len);let k=0;for(let
 function bakedDQ(T){if(T._dq)return T._dq;if(T._dqs){T._dq=rleDec(T._dqs[0],T._dqs[1]);T._dqs=null;return T._dq}return null}
 window.pwBake=function(){pwInit();/* work out everything, everywhere */let guard=0;
  for(let q=0;q<ATRAILS.length&&guard<200000;q++,guard++){const T=ATRAILS[q];for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}
- tidyTrails();
+ /* tidy, re-level what changed (which can re-route and leave new ends), and tidy again until it settles */for(let it=0;it<5;it++){const n0=ATRAILS.length,st=tidyTrails();for(let q=n0;q<ATRAILS.length;q++){const T=ATRAILS[q];if(!T._graded&&!T.dead){for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}}if(!st.joined&&!st.trimmed&&!st.removed&&ATRAILS.length===n0)break}
+ finalPrune();
  for(let q=0;q<ATRAILS.length;q++)processTrail(ATRAILS[q]);
  for(let q=0;q<ATRAILS.length;q++){const T=ATRAILS[q];if(!T._graded){for(let i=0;i+1<T.pts.length;i++)gradeSeg(T,i);gradeTrail(T)}}
  const r2=v=>Math.round(v*100)/100,rp=a=>a.map(q=>[r2(q[0]),r2(q[1])]);const T0=PW.n0;
@@ -210,8 +211,10 @@ window.tSpots=tSpots=function(T){if(!T.spots2){T.spots2=[]}if(T._sv!==(DRINK.lis
 const TW_SPECIAL=new Set(['wolfhunt','bearfish','bearfam','bearfight','wolves']);
 function twOK(g,m){const A=ANIM[m.k];return A&&!A.aq&&!A.flyer&&!A.shore&&!A.legend&&m.k!=='seal'&&!TW_SPECIAL.has(g.kind)&&!g.hunter&&(g.state==='travel'||g.state==='graze')&&!m.tgt&&!m.calm}
 function twLink(T,j){const L=tLinks(T).filter(l=>Math.abs(l.at-j)<=1);return L.length?L[Math.floor(Math.random()*L.length)]:null}
-function twStart(g,lead,now){const n=joinTrail(lead,160,true)||joinTrail(lead,160);if(!n)return false;const P_=n.T.pts,j=nearIdx(n.T,n.x,n.z);const dir=j<=0?1:j>=P_.length-1?-1:Math.random()<.5?1:-1;
- g.tw={mode:'join',T:n.T,j,dir,route:[[n.x,n.z]],ri:0,crumbs:[[lead.x,lead.z]],until:0,nextDrink:now+5000+Math.random()*10000,last:now};return true}
+function twStart(g,lead,now){let n=joinTrail(lead,160,true)||joinTrail(lead,160);const D=g._danger&&now<g._danger.until?g._danger:null;
+ if(D&&n&&Math.hypot(n.x-D.x,n.z-D.z)<70){/* not back towards whatever chased it off: the nearest bit of trail well away from it */let best=null;const cx=Math.floor(lead.x/ATC),cz=Math.floor(lead.z/ATC);for(let a=-5;a<=5;a++)for(let b=-5;b<=5;b++){const G=ATGRID.get((cx+a)*100003+cz+b);if(!G)continue;for(const[ax,az,bx,bz,T]of G){if(T.branch||T.dead||T.kind==='road')continue;for(const[px,pz]of[[ax,az],[(ax+bx)/2,(az+bz)/2],[bx,bz]]){const dd=Math.hypot(px-D.x,pz-D.z),dl=Math.hypot(px-lead.x,pz-lead.z);if(dd<70||dl>170)continue;const sc=dl-dd*.5;if(!best||sc<best.sc)best={sc,T,x:px,z:pz,d:dl}}}}if(best&&walkable(lead.x,lead.z,best.x,best.z))n=best}if(!n)return false;const P_=n.T.pts,j=nearIdx(n.T,n.x,n.z);const dir=j<=0?1:j>=P_.length-1?-1:Math.random()<.5?1:-1;
+ g.tw={mode:'join',T:n.T,j,dir,route:[[n.x,n.z]],ri:0,crumbs:[[lead.x,lead.z]],until:0,nextDrink:now+5000+Math.random()*10000,last:now};
+ if(D){const P2=n.T.pts,a2=P2[Math.max(0,j-1)],b2=P2[Math.min(P2.length-1,j+1)];g.tw.dir=Math.hypot(b2[0]-D.x,b2[1]-D.z)>=Math.hypot(a2[0]-D.x,a2[1]-D.z)?1:-1;if(j<=0)g.tw.dir=1;if(j>=P2.length-1)g.tw.dir=-1}return true}
 function twOffPoint(lead){/* somewhere to browse, a few steps off the trail, that can be walked to and back */for(let k=0;k<10;k++){const a=lead.yaw+(Math.random()<.5?1:-1)*(1.1+Math.random()*.9),r=6+Math.random()*9,x=lead.x-Math.sin(a)*r,z=lead.z-Math.cos(a)*r;
   if(!walkable(lead.x,lead.z,x,z))continue;let clear=true;try{for(let f=.25;f<=1&&clear;f+=.25){const px=lead.x+(x-lead.x)*f,pz=lead.z+(z-lead.z)*f;for(const t of trunksNear(px,pz))if(Math.hypot(t.x-px,t.z-pz)<t.r+1){clear=false;break}}}catch(e){}if(clear)return[x,z]}return null}
 function twLeadTarget(g,m,now,dt){const W=g.tw;const thirsty=g.mem.some(q=>q.alive&&(q.thirst??100)<35);
@@ -224,7 +227,7 @@ function twLeadTarget(g,m,now,dt){const W=g.tw;const thirsty=g.mem.some(q=>q.ali
   case'join':{const t=follow(.6);if(t)return t;W.mode='trail';return null}
   case'trail':{if(W.T.branch){/* walking a water branch without being thirsty: back to the main trail */W.mode='return';W.toMain=1;W.route=[W.T.pts[0]];W.ri=0;return null}const P_=W.T.pts;let p=P_[W.j];if(Math.hypot(p[0]-m.x,p[1]-m.z)<2){/* reached a point: on along the trail, sometimes down a side trail */const lk=Math.random()<.18?twLink(W.T,W.j):null;
      if(lk&&!lk.U.branch){W.T=lk.U;W.j=lk.uj;const n=lk.U.pts.length;W.dir=lk.uj<=0?1:lk.uj>=n-1?-1:Math.random()<.5?1:-1}
-     else{let nj=W.j+W.dir;if(nj<0||nj>=P_.length){const end=twLink(W.T,W.j);if(end&&!end.U.branch){W.T=end.U;W.j=end.uj;const n=end.U.pts.length;W.dir=end.uj<=0?1:end.uj>=n-1?-1:(Math.random()<.5?1:-1)}else{W.dir=-W.dir}nj=Math.max(0,Math.min(W.T.pts.length-1,W.j+W.dir))}W.j=nj}p=W.T.pts[W.j]}
+     else{const D=g._danger&&now<g._danger.until?g._danger:null;if(D){const nx_=W.T.pts[W.j+W.dir];if(nx_&&Math.hypot(nx_[0]-D.x,nx_[1]-D.z)<Math.hypot(m.x-D.x,m.z-D.z)&&Math.hypot(m.x-D.x,m.z-D.z)<150)W.dir=-W.dir}let nj=W.j+W.dir;if(nj<0||nj>=P_.length){const end=twLink(W.T,W.j);if(end&&!end.U.branch){W.T=end.U;W.j=end.uj;const n=end.U.pts.length;W.dir=end.uj<=0?1:end.uj>=n-1?-1:(Math.random()<.5?1:-1)}else{W.dir=-W.dir}nj=Math.max(0,Math.min(W.T.pts.length-1,W.j+W.dir))}W.j=nj}p=W.T.pts[W.j]}
    /* now and then: stop for a breather, or step off to browse */if(Math.random()<dt/80){W.mode='rest';W.until=now+8000+Math.random()*14000;return null}
    if(Math.random()<dt/100){const o=twOffPoint(m);if(o){W.mode='explore';W.back=[m.x,m.z];W.route=[o];W.ri=0;W.until=0;return[o[0],o[1],.4]}}
    return[p[0],p[1],.62]}
@@ -236,17 +239,17 @@ function twLeadTarget(g,m,now,dt){const W=g.tw;const thirsty=g.mem.some(q=>q.ali
      /* back up the water branch the way it came, all the way to the main trail — never on down some other branch */const B=W.spot&&W.spot.T;if(B&&B.branch){W.route=B.pts.slice().reverse().map(q=>[q[0],q[1]]);W.ri=0}else{const n=joinTrail(m,60,true);W.route=n?[[n.x,n.z]]:[];W.ri=0}}return null}}
  return null}
 function twSlot(W,i){const s=W.spot;if(!s)return null;const sl=s.slots&&s.slots.length?s.slots[i%s.slots.length]:[s.x,s.z],back=s.slots?Math.floor(i/s.slots.length)*2.4:0;return[sl[0]+(s.nx||0)*back,sl[1]+(s.nz||0)*back]}
-{const _em=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em(m,dt,dp);const g=m.eco&&m.eco.g;const now=performance.now();if(!g||(m.fleeT||0)>now||!twOK(g,m)){if(g&&g.tw)g.tw.off=now;return r}
+{const _em=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em(m,dt,dp);const g=m.eco&&m.eco.g;const now=performance.now();if(g&&g.state==='flee'&&g.hunter){const h=g.hunter.mem&&g.hunter.mem.find(q=>q.alive);if(h)g._danger={x:h.x,z:h.z,until:now+90000}}if(!g||(m.fleeT||0)>now||!twOK(g,m)){if(g&&g.tw)g.tw.off=now;return r}
   const live=g.mem.filter(q=>q.alive),lead=live[0];if(!lead)return r;
   if(!g.tw||(g.tw.off||0)>g.tw.last||now-g.tw.last>1500){if(!twStart(g,lead,now)){return r}}
   const W=g.tw;W.last=now;W.off=0;g.state='travel';g.beh='tw';g.bt=1e9;g.nextDrink=now+1e9;m._tw=now;
-  if(m===lead){const t=twLeadTarget(g,m,now,dt);const c=W.crumbs,lc=c[c.length-1];if(Math.hypot(m.x-lc[0],m.z-lc[1])>.7){c.push([m.x,m.z]);if(c.length>240)c.splice(0,40)}
+  if(m===lead){const t=twLeadTarget(g,m,now,dt);W.lf=t?t[2]:0;const c=W.crumbs,lc=c[c.length-1];if(Math.hypot(m.x-lc[0],m.z-lc[1])>.7){c.push([m.x,m.z]);if(c.length>240)c.splice(0,40)}
    if(W.mode==='drinkAt'){const sl=twSlot(W,0);if(sl&&Math.hypot(sl[0]-m.x,sl[1]-m.z)>.5)return[sl[0],sl[1],.4];m.yaw=Math.atan2(-(W.spot.wx-m.x),-(W.spot.wz-m.z));m.drink=now;m.thirst=Math.min(100,(m.thirst??100)+dt*8);return null}
    return t}
   /* followers: in the leader's footsteps, a couple of body lengths apart */const i=live.indexOf(m);
   if(W.mode==='drinkAt'){const sl=twSlot(W,i);if(sl){const d=Math.hypot(sl[0]-m.x,sl[1]-m.z);if(d>.5)return[sl[0],sl[1],d>6?.8:.45];m.yaw=Math.atan2(-(W.spot.wx-m.x),-(W.spot.wz-m.z));m.drink=now;m.thirst=Math.min(100,(m.thirst??100)+dt*8);return null}}
   const c=W.crumbs,gap=Math.max(1.6,mobSize(lead)*1.6),k=Math.round(i*gap/.7);const p=c[Math.max(0,c.length-1-k)];const d=Math.hypot(p[0]-m.x,p[1]-m.z);
-  if(d<.6||W.mode==='rest'||W.mode==='explore'&&W.until)return d>3?[p[0],p[1],.5]:null;return[p[0],p[1],d>5?.85:.58]}}
+  if(d<.6||W.mode==='rest'||W.mode==='explore'&&W.until)return d>3?[p[0],p[1],.5]:null;/* keep pace with the leader, and a bit quicker to close a gap */const lf=Math.max(.58,W.lf||.6);return[p[0],p[1],d>5?lf*1.3:d>2.5?lf*1.1:lf]}}
 /* the controller's moods, for the labels (after spectate.js has loaded) */
 setTimeout(()=>{const _sd=specDoing;window.specDoing=specDoing=function(m){const g=m.eco&&m.eco.g;const now=performance.now();if(g&&g.tw&&now-(m._tw||0)<600&&m.alive&&!m._eat&&!m._act&&!(m._stare&&now<m._stare)){const md=g.tw.mode;
   if(md==='drinkAt')return now-(m.drink||0)<800?'drinking':'going to drink';if(md==='return'&&g.tw.toMain)return'heading back to the main trail';return{join:'heading back to the trail',trail:'travelling (on a trail)',rest:'resting',explore:'wandering',return:'heading back to the trail',drink:'going to drink'}[md]||md}return _sd(m)}},0);
@@ -306,18 +309,25 @@ setTimeout(()=>{const _sd=specDoing;window.specDoing=specDoing=function(m){const
 function otherNear(x,z,R,T){const cx=Math.floor(x/ATC),cz=Math.floor(z/ATC),rr=Math.ceil(R/ATC);let best=null;
  for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const G=ATGRID.get((cx+a)*100003+cz+b);if(!G)continue;for(const[ax,az,bx,bz,U]of G){if(U===T||U.dead||U.kind==='road')continue;const ex=bx-ax,ez=bz-az,l2=ex*ex+ez*ez||1;let t=((x-ax)*ex+(z-az)*ez)/l2;t=t<0?0:t>1?1:t;const px=ax+ex*t,pz=az+ez*t,d=Math.hypot(x-px,z-pz);if(d<=R&&(!best||d<best.d))best={U,x:px,z:pz,d}}}return best}
 function trailLen(T){let L=0;for(let i=1;i<T.pts.length;i++)L+=Math.hypot(T.pts[i][0]-T.pts[i-1][0],T.pts[i][1]-T.pts[i-1][1]);return L}
-function endOK(x,z,T){if(otherNear(x,z,22,T))return true;try{for(const h of HOTSPOTS)if(Math.hypot(h.x-x,h.z-z)<30)return true}catch(e){}for(let a=0;a<12;a++)for(const r of[3,7,12]){const c=baseCol(Math.floor(x+Math.cos(a*.5236)*r),Math.floor(z+Math.sin(a*.5236)*r));if(c.h<SEA)return true}return false}
+function endOK(x,z,T){if(otherNear(x,z,10,T))return true;if(typeof nearTown==='function'&&nearTown(x,z,60))return true;try{for(const h of HOTSPOTS)if(Math.hypot(h.x-x,h.z-z)<30)return true}catch(e){}for(let a=0;a<12;a++)for(const r of[3,6,9]){const c=baseCol(Math.floor(x+Math.cos(a*.5236)*r),Math.floor(z+Math.sin(a*.5236)*r));if(c.h<SEA)return true}return false}
 function tidyTrails(){const stats={joined:0,trimmed:0,removed:0};const changed=new Set();
  for(let pass=0;pass<2;pass++)for(const T of ATRAILS.slice()){if(T.dead||T.branch||T.kind==='road'||T.pts.length<2)continue;
   for(const end of[0,1]){const P_=T.pts,ei=end?P_.length-1:0,[ex,ez]=P_[ei];if(endOK(ex,ez,T))continue;
-   /* 1: join it on to the nearest trail it can walk to */const tgt=otherNear(ex,ez,170,T);let done=false;
-   if(tgt){const path=slopePath(ex,ez,tgt.x,tgt.z,40);if(path&&path.length>=2){let L=0;for(let i=1;i<path.length;i++)L+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);if(L<tgt.d*2.4+20){unindexTrail(T);const add=path.slice(1).concat([[tgt.x,tgt.z]]);T.pts=end?P_.concat(add):add.reverse().concat(P_);T._pmod=1;indexTrailGrid(T);tgt.U.links=null;changed.add(T);stats.joined++;done=true}}}
+   /* 1: join it on to the nearest trail it can walk to */const tgt=otherNear(ex,ez,260,T);let done=false;
+   if(tgt){let path=slopePath(ex,ez,tgt.x,tgt.z,40);if(!path||path.length<2)path=slopePath(ex,ez,tgt.x,tgt.z,90);if(path&&path.length>=2){let L=0;for(let i=1;i<path.length;i++)L+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);if(L<tgt.d*3+40){unindexTrail(T);const add=path.slice(1).concat([[tgt.x,tgt.z]]);T.pts=end?P_.concat(add):add.reverse().concat(P_);T._pmod=1;indexTrailGrid(T);tgt.U.links=null;changed.add(T);stats.joined++;done=true}}}
    if(done)continue;
-   /* 2: trim a short spur back to its last junction */const n=T.pts.length;let k=-1,acc=0;for(let q=1;q<n;q++){const i=end?n-1-q:q,pi=end?i+1:i-1;acc+=Math.hypot(T.pts[i][0]-T.pts[pi][0],T.pts[i][1]-T.pts[pi][1]);if(acc>260)break;if(otherNear(T.pts[i][0],T.pts[i][1],8,T)){k=i;break}}
+   /* 2: trim a short spur back to its last junction */const n=T.pts.length;let k=-1,acc=0;for(let q=1;q<n;q++){const i=end?n-1-q:q,pi=end?i+1:i-1;acc+=Math.hypot(T.pts[i][0]-T.pts[pi][0],T.pts[i][1]-T.pts[pi][1]);if(otherNear(T.pts[i][0],T.pts[i][1],8,T)){k=i;break}}
    if(k>=0&&(end?k:n-1-k)>=1){unindexTrail(T);T.pts=end?T.pts.slice(0,k+1):T.pts.slice(k);T._pmod=1;indexTrailGrid(T);changed.add(T);stats.trimmed++;continue}
-   /* 3: a short scrap going nowhere at all goes */if(trailLen(T)<300&&!otherNear(T.pts[0][0],T.pts[0][1],22,T)&&!otherNear(T.pts[T.pts.length-1][0],T.pts[T.pts.length-1][1],22,T)){unindexTrail(T);T.dead=1;stats.removed++;break}}}
- for(const T of changed)if(!T.dead){T._graded=0;T._dq=null;T.cum=null;T._rr=T._wr=0;for(let i=0;i+1<T.pts.length;i++)PW.segDone.delete(T.id*100000+i);gradeTrail(T)}
+   /* 3: a trail with no junction anywhere along it that also dead-ends at the other end goes altogether */const oe=end?T.pts[0]:T.pts[T.pts.length-1];if(!endOK(oe[0],oe[1],T)||trailLen(T)<300){unindexTrail(T);T.dead=1;stats.removed++;break}}}
+ for(const T of changed)if(!T.dead){T._graded=0;T._dq=null;T.cum=null;T._rr=T._wr=9;for(let i=0;i+1<T.pts.length;i++)PW.segDone.delete(T.id*100000+i);gradeTrail(T)}
  for(const U of ATRAILS)U.links=null;console.log('tidy',JSON.stringify(stats));return stats}
 
 /* the player walks the trails without catching on every little terrace of the levelled ground (see the slope gate in ui.js) */
 window.onGraded=(x,z)=>PW.grad.has(PK(Math.floor(x),Math.floor(z)));
+
+/* the last word on loose ends: anything still stopping in the middle of nowhere is cut back to its last junction, or goes */
+function finalPrune(){let trim=0,rm=0;const changed=new Set();for(const T of ATRAILS.slice()){if(T.dead||T.branch||T.kind==='road')continue;
+  for(const end of[0,1]){if(T.dead)break;const P_=T.pts,e=end?P_[P_.length-1]:P_[0];if(endOK(e[0],e[1],T))continue;const n=P_.length;let k=-1;
+   for(let q=1;q<n;q++){const i=end?n-1-q:q;if(otherNear(P_[i][0],P_[i][1],8,T)){k=i;break}}
+   if(k>=0&&(end?k>=1:k<=n-2)){unindexTrail(T);T.pts=end?P_.slice(0,k+1):P_.slice(k);T._pmod=1;indexTrailGrid(T);changed.add(T);trim++}else{unindexTrail(T);T.dead=1;rm++}}}
+ for(const T of changed)if(!T.dead){T._graded=0;T._dq=null;T.cum=null;T._rr=T._wr=9;gradeTrail(T)}for(const U of ATRAILS)U.links=null;console.log('prune',trim,rm)}

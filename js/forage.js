@@ -59,12 +59,12 @@ setInterval(()=>{if(typeof P==='undefined'||(typeof PAUSED!=='undefined'&&PAUSED
  /* birds */try{for(const f of FLOCKS){const L=f.mem[0];if(!L||!L.fl||L.fl.st!=='perch'||Math.abs(L.x-P.x)>140||Math.abs(L.z-P.z)>140)continue;if(now-(f.alarm||0)<4000)continue;
    for(const m of land){const sz=mobSize(m),moving=(m.spd||0)>.4||(m.fleeT||0)>now,d=Math.hypot(m.x-L.x,m.z-L.z),R=isPred(m.k)?14:sz>1.3?11:sz>.8?7:0;if(R&&d<R&&(moving||isPred(m.k))){f.alarm=now;try{if(Math.hypot(L.x-P.x,L.z-P.z)<60)playAt('flutter',.9+Math.random()*.3,.5,L.x,L.z,60)}catch(e){}break}}}}catch(e){}
  /* grazers and predators */for(const m of land){const A=ANIM[m.k];if(A.legend||(m.fleeT||0)>now||m.tgt||m.cub)continue;const apex=isPred(m.k)&&!Object.values(PREY).some(l=>l.includes(m.k));if(apex)continue;const sz=mobSize(m);const g=m.eco&&m.eco.g;if(g&&(g.state==='fight'||g.state==='hunt'))continue;
-  if(now-(SPOOK.last.get(m)||0)<6000)continue;let from=null,why=0;
+  if(now-(SPOOK.last.get(m)||0)<15000)continue;let from=null,why=0;
   for(const o of land){if(o===m||o.eco&&g&&o.eco.g===g)continue;const d=Math.hypot(o.x-m.x,o.z-m.z);if(d>24)continue;
    /* a predator that would eat it */if(isPred(o.k)&&PREY[o.k].includes(m.k)&&d<(sz<.6?20:15)){from=o;why=1;break}
    /* someone bolting past: wary animals catch the panic */if((o.fleeT||0)>now&&d<11&&!isPred(o.k)&&!isPred(m.k)&&Math.random()<(sz<.7?.7:.4)){from=o;why=2;break}
    /* small things scatter from big ones barging through */if(sz<.55&&mobSize(o)>1.4&&(o.spd||0)>.6&&d<5){from=o;why=3;break}}
-  if(from){SPOOK.last.set(m,now);const t=why===1?3500+Math.random()*3000:why===2?2000+Math.random()*2000:1200+Math.random()*800;
+  if(from){SPOOK.last.set(m,now);const t=why===1?9000+Math.random()*5000:why===2?4000+Math.random()*3000:1500+Math.random()*1000;if(g&&why<3)g._danger={x:from.x,z:from.z,until:now+90000};
    const mates=g?g.mem.filter(q=>q.alive):[m];for(const q of mates){q.fleeT=now+t;q.panX=from.x;q.panZ=from.z;SPOOK.last.set(q,now)}}}
  /* fish */try{for(const s of SHOALS)for(const f of s.mem){for(const m of land){if(mobSize(m)<.9)continue;if(Math.abs(m.x-f.x)<4&&Math.abs(m.z-f.z)<4&&(now-(m.drink||-1e9)<600||(m.spd||0)>.5)){f.fleeT=now+2500;break}}}}catch(e){}
 },350);
@@ -85,6 +85,24 @@ const topSpeed=k=>TOPKMH[k]?TOPKMH[k]/3.6*.45:null;
   const running=(m.fleeT||0)>now||m.tgt||m.chg||(g&&(g.state==='hunt'||g.state==='flee'||g.state==='fight'))||m.foe;if(!running)return;
   const dx=m.x-ox,dz=m.z-oz,d=Math.hypot(dx,dz);if(d<1e-4)return;const v=d/dt;
   /* cubs and the young can't go flat out */const want=top*(m.cub?.75:1)*(m.grow&&m.grow<1?.85:1);
-  let k=1;if(v>want*1.05)k=want/v;else if(v>want*.25&&v<want*.92)k=Math.min(2.6,want/v);if(Math.abs(k-1)<.03)return;
+  /* pack members keep up with the one in front: a straggler gets the same top speed, plus a little to close the gap */const ld=g&&g.mem.find(q=>q.alive&&!q.cub);const gap=ld&&ld!==m?Math.hypot(ld.x-m.x,ld.z-m.z):0;const want2=gap>8?want*1.12:want;
+  let k=1;if(v>want2*1.05)k=want2/v;else if(v>.3&&v<want2*.92)k=Math.min(6,want2/v);if(Math.abs(k-1)<.03)return;
   const nx=ox+dx*k,nz=oz+dz*k;try{const c=col(Math.floor(nx),Math.floor(nz));if(c.h<SEA&&!c.ford&&!(typeof iceAt==='function'&&iceAt(nx,nz)))return}catch(e){return}
-  m.x=nx;m.z=nz;m.spd=want;try{const th=typeof terrH==='function'?terrH(m.x,m.z):NaN;if(!isNaN(th)&&Math.abs(th-m.y)<2)m.y=th}catch(e){}}}
+  m.x=nx;m.z=nz;m.spd=want2;try{const th=typeof terrH==='function'?terrH(m.x,m.z):NaN;if(!isNaN(th)&&Math.abs(th-m.y)<2)m.y=th}catch(e){}}}
+
+/* ======================================================================
+   SMARTER FEET — when an animal is running somewhere off the trails (chasing, fleeing, charging), it looks a few metres
+   ahead before it commits. If the straight line runs into water, up a cliff or off a drop, it picks the nearest heading
+   that's clear (trying either side, wider and wider), and sticks with that side for a moment so it doesn't dither.
+   A cornered animal with nowhere clear to go stands its ground rather than running into the lake.
+   ====================================================================== */
+function clearAhead(m,ux,uz,L){let h0;try{h0=Math.max(SEA,col(Math.floor(m.x),Math.floor(m.z)).h)}catch(e){return false}let prev=h0;
+ for(let s=1;s<=L;s+=1){const x=m.x+ux*s,z=m.z+uz*s;let c;try{c=col(Math.floor(x),Math.floor(z))}catch(e){return false}if(c.h<SEA&&!c.ford&&!(typeof iceAt==='function'&&iceAt(x,z)))return false;const h=Math.max(SEA,c.h);if(Math.abs(h-prev)>1.3)return false;prev=h}return true}
+{const _em=ecoMove;window.ecoMove=ecoMove=function(m,dt,dp){const r=_em(m,dt,dp);if(!r||m.flyer||m.fish)return r;const now=performance.now();const g=m.eco&&m.eco.g;
+  const running=(m.fleeT||0)>now||(g&&(g.state==='hunt'||g.state==='flee'||g.state==='fight'));if(!running||now-(m._tw||0)<600)return r;
+  const dx=r[0]-m.x,dz=r[1]-m.z,L=Math.hypot(dx,dz);if(L<1.5)return r;const ux=dx/L,uz=dz/L,look=Math.min(6,L);
+  if(m._st&&now<m._st.until){const a=m._st.a;const vx=Math.sin(a),vz=Math.cos(a);if(clearAhead(m,vx,vz,look)&&!clearAhead(m,ux,uz,look))return[m.x+vx*6,m.z+vz*6,r[2]]}
+  if(clearAhead(m,ux,uz,look)){m._st=null;return r}
+  const base=Math.atan2(ux,uz),pref=m._st?m._st.side:(Math.random()<.5?1:-1);
+  for(const da of[.35,.7,1.05,1.4,1.75,2.1])for(const sd of[pref,-pref]){const a=base+da*sd,vx=Math.sin(a),vz=Math.cos(a);if(clearAhead(m,vx,vz,look)){m._st={a,side:sd,until:now+900};return[m.x+vx*6,m.z+vz*6,r[2]]}}
+  /* nowhere to go */return null}}
