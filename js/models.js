@@ -171,6 +171,12 @@ function eyeF(x,y,z,w,h,col){tz(x,y,z+.06,w,h,y,z-.04,w,h,col);tz(x-w*.35,y+h*.3
 /* a flat eye facing forward (−z): a small polygon (n sides) at local origin, pushed out by dz */
 function eyeH(r,col,dz,n=6,ry,rot){const c=[0,0,-dz],P=[];for(let i=0;i<n;i++){const a=i/n*TAU+(rot??Math.PI/2);P.push([Math.cos(a)*r,Math.sin(a)*(ry||r),-dz])}for(let i=0;i<n;i++)lpTri(c,P[i],P[(i+1)%n],col,[0,0,1])}
 window.EYEV=window.EYEV||16;
+/* a jointed leg: rings from the hip down. The walk cycle (legR) gives the knee bend; the leg folds at ring ki (knee) and the
+   foot tilts back the other way at ring ai (ankle/wrist), so a step lifts and folds the lower leg and plants the foot flat. */
+function legLoft(R,cols,ki,ai){const L=(typeof LEGK!=='undefined')?LEGK:null,b=L?L.b:0,col=i=>Array.isArray(cols[0])?cols[Math.min(i,cols.length-1)]:cols;
+ const seg=(a,z)=>lpLoft(R.slice(a,z+1),R.slice(a,z).map((_,i)=>col(a+i)),false,z===R.length-1);
+ seg(0,ki);X.push();const ky=R[ki].c[1],kz=R[ki].c[2];X.t(0,ky,kz);X.r(0,b);X.t(0,-ky,-kz);seg(ki,ai);
+ const ay=R[ai].c[1],az=R[ai].c[2];X.t(0,ay,az);X.r(0,-b*.7);X.t(0,-ay,-az);seg(ai,R.length-1);X.pop()}
 /* animals that only borrow a body (capybara on the boar, monkeys on the bear…) keep the old shape until they get their own */
 const NEWB_SKIP=new Set(['capybara','tapir','anteater','howler','capuchin','coati','manedwolf','andeanfox']);
 function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_=(m.sd??(m.sd=Math.random()*997));
@@ -220,8 +226,8 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   const JY=(c,rx,rz,n,sd)=>{const r=lpRY(c,rx,rz,n,.3);r.forEach((q,i)=>{const f=1+(((i*53+sd*29)%13)/13-.5)*.12;q[0]=c[0]+(q[0]-c[0])*f;q[2]=c[2]+(q[2]-c[2])*f});return r};
   /* thick legs that start deep inside the body and flare into big paws */
   for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-3.4,-5,0],[1,-1,-1,3.4,-5,0],[-1,1,-1,-3.5,4.6,1],[1,1,1,3.5,4.6,1]]){const h=PB?8.2:7.4;X.push();X.t(x,h,z);legR(m,sx,sz2,d,1,h);
-   lpLoft(hind?[JY([-sx*.4,5,.3],2.9,3.8,7,1),JY([0,1,.6],3,3.4,7,2),JY([0,-3.6,.7],2.3,2.4,7,3),JY([0,-h+2,.1],2,2.1,7,4),JY([0,-h+.9,-.5],2.3,2.9,7,5),JY([0,-h,-.7],2.35,3,7,6)]
-    :[JY([-sx*.4,5,0],2.5,3,7,7),JY([0,1,0],2.7,2.9,7,8),JY([0,-3.6,-.1],2.2,2.3,7,9),JY([0,-h+2,-.1],2,2.1,7,10),JY([0,-h+.9,-.6],2.3,2.8,7,11),JY([0,-h,-.8],2.35,2.95,7,12)],[c1,c1,c2,c2,c3],false,true);X.pop()}
+   legLoft(hind?[JY([-sx*.4,5,.3],2.9,3.8,7,1),JY([0,1,.6],3,3.4,7,2),JY([0,-3.6,.7],2.3,2.4,7,3),JY([0,-h+2,.1],2,2.1,7,4),JY([0,-h+.9,-.5],2.3,2.9,7,5),JY([0,-h,-.7],2.35,3,7,6)]
+    :[JY([-sx*.4,5,0],2.5,3,7,7),JY([0,1,0],2.7,2.9,7,8),JY([0,-3.6,-.1],2.2,2.3,7,9),JY([0,-h+2,-.1],2,2.1,7,10),JY([0,-h+.9,-.6],2.3,2.8,7,11),JY([0,-h,-.8],2.35,2.95,7,12)],[c1,c1,c2,c2,c3],2,3);X.pop()}
   /* body: one rounded, faceted mass, highest at the shoulders */
   const BR=PB?[[-9.4,13.6,2.8,3],[-7.6,14,4.1,4.4],[-4.4,14.6,4.9,5.1],[-.8,14.6,5.1,5],[3,14.8,5,4.9],[6.4,14.8,4.4,4.4],[8.4,14.8,3,3.1]]:[[-9.2,13.2,2.8,3],[-7.6,13.7,4.3,4.6],[-4.4,14.6,5.2,5.5],[-.8,14.2,5.4,5.1],[3,13.8,5.3,4.9],[6.4,13.6,4.6,4.4],[8.4,13.6,3.2,3.2]];
   lpLoft(BR.map(([z,y,rx,ry],i)=>J([0,y-1.2,z],rx*1.12,ry,9,i+20)),c1,false,[0,PB?13.6:12.4,9.3],c2);
