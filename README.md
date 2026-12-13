@@ -1,9 +1,11 @@
-# Rangehand
+# The Last Expedition — model viewer
 
-A first-person survival hunting game set in the Far Reach, played in the browser on a custom WebGL2 engine.
+A test bed for the graphical overhaul: a 100 × 100 m patch of grass where imported models (made in Meshy) can be looked at from any angle. The full game lives in the Outdoor-Boys repo.
 
-Open `index.html` in a modern browser (Chrome, Edge, Firefox or Safari with WebGL2). No build step is needed. Some browsers block scripts on `file://`; if so, serve the folder, e.g. `python3 -m http.server`, and open http://localhost:8000.
+Open `index.html` in a browser with WebGL2 (or serve the folder: `python3 -m http.server`).
 
-- `index.html` – page and styles
-- `js/` – game code (world generation, rendering, animals, survival, UI) and precomputed data (`plan.js`, `veins.js`)
-- `icons/`, `fonts/` – artwork and type
+**Controls:** click to fly · WASD move · Space/E up · C/Q down · Shift fast · scroll changes speed · 1–9 jump to a model · F nearest model · L day/evening/night · Esc frees the mouse
+
+- `index.html` – the page
+- `js/viewer.js` – the viewer (models to show are listed in `VIEW` at the top)
+- `models/` – converted models: `ranger.js` (Meshy texture), `ranger_flat.js` (flat colours)
