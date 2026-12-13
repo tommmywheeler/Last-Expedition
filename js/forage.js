@@ -437,3 +437,17 @@ function wxCondFor(L){const hr=typeof hourNow==='function'?hourNow():12;if(L<2.5
   const d0=WX.per[0]&&WX.per[0].dir||0;WX.per[0]={c:C.c,lv:C.lv,dir:d0};WX.per[1]={c:N.c,lv:N.lv,dir:d0};WX.k=.5}}
 /* /weather — what it's doing here and why */
 {const _rc=runCommand;window.runCommand=runCommand=function(t){if((t||'').trim().toLowerCase()==='/weather'){const L=WX.Lf||wxLevel(P.x,P.z,P.y);try{msg(`Weather here: level ${Math.round(L)}/10 (${WX.cond}${WX.lv?' '+WX.lv:''}), heading for ${Math.round(wxLevel(P.x,P.z,P.y))}. ${Math.round(WX.temp)}°C, feels like ${Math.round(WX.feel)}°C.`,'#333')}catch(e){}return}return _rc.apply(this,arguments)}}
+
+/* ======================================================================
+   WALK THROUGH TREES WHEN STUCK — animals still step round trunks normally, but the moment one stalls (trying to
+   move, getting nowhere for about a third of a second with a trunk close by) it goes "ghost" for 4 seconds: every
+   trunk push, slide and side-kick is switched off for it and it simply walks through the tree. If it's still not
+   moving after that, the ghosting is extended. Cubs following their mother and animals on the trails get the same.
+   ====================================================================== */
+{const _tn=trunksNear;window.trunksNear=trunksNear=function(x,z){if(window.__noTrunk)return[];return _tn(x,z)}}
+{const _mf8=mobFrame;window.mobFrame=mobFrame=function(m,dt){if(!m.alive||m.aq||!ANIM[m.k]||m.flyer||m.fish)return _mf8(m,dt);const now=performance.now(),ox=m.x,oz=m.z;
+  const ghost=(m._ghost||0)>now;if(ghost){m.stall=0;m.kvx=m.kvx&&Math.abs(m.kvx)>3?0:m.kvx;m.kvz=m.kvz&&Math.abs(m.kvz)>3?0:m.kvz}
+  window.__noTrunk=ghost;try{_mf8(m,dt)}finally{window.__noTrunk=false}
+  if(!dt)return;const want=(m.spd||0)*dt,moved=Math.hypot(m.x-ox,m.z-oz);
+  if(want>.01&&moved<want*.3){m._gst=(m._gst||0)+dt;if(m._gst>.3){m._gst=0;let near=false;try{near=_tnear(m)}catch(e){}if(near||ghost)m._ghost=now+4000}}else m._gst=Math.max(0,(m._gst||0)-dt)}}
+function _tnear(m){const r=(typeof mobSize==='function'?mobSize(m):1)*.5+1.2;window.__noTrunk=false;for(const t of trunksNear(m.x,m.z))if(Math.hypot(t.x-m.x,t.z-m.z)<t.r+r)return true;return false}
