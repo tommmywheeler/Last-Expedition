@@ -614,8 +614,8 @@ let FIRE_LAST=0;
   const ref=host.querySelector('#flatRow')||host.querySelector('#aaRow')||host.querySelector('h3.ph');if(ref)host.insertBefore(d,ref);else host.appendChild(d)}catch(e){}}}
 
 /* ===== the low-poly style for the rest of the animals (cats, hares, cattle, highland cattle, goat, sheep, horse) ===== */
-{const gzOf=(m,now,per)=>GZ(m,(!(m.spd>.4)&&now-(m.drink||0)<400||!(m.spd>.4)&&Math.sin(now/(per||900)+(m.sd??(m.sd=Math.random()*997)))>.55)?1:0);
- const sdOf=m=>(m.sd??(m.sd=Math.random()*997));
+{const gzOf=(m,now,per)=>GZ(m,(!(m.spd>.4)&&now-(m.drink||0)<400||!(m.spd>.4)&&Math.sin(now/(per||900)+mobSeed(m))>.55)?1:0);
+ const sdOf=m=>mobSeed(m);
  /* cats: lynx, puma, ocelot, jaguar */
  NEWMDL.cat=function(m,now,F,A,k,ls,mv){const C=F(A.c1),L=F(A.c2),Dk=F('#2a1e12'),LX=m.k==='lynx',g=gzOf(m,now),att=now-m.anim<350?-1.6:0;
   quadLegs(m,{h:6.8,fx:1.8,fz:4.6,hx:1.95,hz:4.6,fr:legF(6.8,1.35,.78,.78),hr:legH(6.8,1.5,.82,.8,1.2),sd:600},[C,C,C,C,L],1.2);X.t(0,-1.2,0);
@@ -624,7 +624,7 @@ let FIRE_LAST=0;
   X.push();X.t(0,12.8,7.8);X.r(0,LX?.2:.35+Math.sin(now/320+sdOf(m))*(mv?.1:.05));
   if(LX)lpLoft([lpJ([0,0,0],.8,.8,6,620),lpJ([0,-.2,1.6],.75,.75,6,621)],[C],false,[0,-.25,2.3]),tz(0,-.25,2.1,.45,.45,-.25,2.5,.3,.3,Dk);
   else lpLoft([lpJ([0,0,0],.85,.85,6,622),lpJ([0,-1.6,2.8],.72,.72,6,623),lpJ([0,-3.2,5.4],.66,.66,6,624),lpJ([0,-3.6,8.2],.6,.6,6,625),lpJ([0,-2.9,10],.55,.55,6,626)],[C,C,C,A.spots?Dk:C],false,[0,-2.4,10.6]);X.pop();
-  X.push();X.t(0,12.6,-7.4+att);X.r(0,-.05-g*.9);
+  X.push();X.t(0,12.6,-7.4+att);headMove(m,now);X.r(0,-.05-g*.9);
   boxHead({w:2.3,h:2.05,len:2.6,y:.3,col:C,bel:L,sn:{w:1.15,h:.8,len:1.05,y:-.45,col:L,jaw:L,taper:.82},nose:F('#4a2a28'),eye:{x:1.08,y:.35,s:.9,col:[.5,.4,.08]},
    ear:s=>{lpEar([s*1.35,2.25,-1.1],.9,.45,[s*1.6,LX?3.9:3.4,-.9],C);lpEar([s*1.38,2.4,-1.32],.45,.12,[s*1.55,LX?3.4:3,-1.1],L);if(LX)lpEar([s*1.6,3.85,-.92],.12,.08,[s*1.7,5,-.85],Dk)},
    extra:()=>{if(LX)for(const s of[-1,1])lpLoft([lpJ([s*2,-.6,-1.6],.5,.75,5,630+s),lpJ([s*2.6,-1.3,-.9],.3,.45,5,632+s)],L,true,[s*3,-1.8,-.4])}});
@@ -635,7 +635,7 @@ let FIRE_LAST=0;
   for(const s of[-1,1]){lpLoft([lpJ([s*2,4.8,2.4],.9,2,6,640+s),lpJ([s*2.2,2.4,2.4],.9,1.8,6,642+s),lpJ([s*2.25,.9,2.2],.75,1.3,6,644+s)],C,true,true);/* haunches */
    tz(s*2.15,.45,3.2,.62,.42, .32,.2,.5,.3,C);/* long hind feet under the haunches */ty(s*1.2,3.2,-2,.55,.6, s*1.2,0,-2.3,.45,.52,C)}
   if(VS){X.push();X.t(0,4.2,4);X.r(0,.9);lpLoft([lpJ([0,0,0],.5,.5,5,650),lpJ([0,-.6,3.2],.45,.45,5,651)],[C],false,[0,-.7,3.8]);X.pop()}else tz(0,4.4,4.1,.8,.8,4.5,4.9,.6,.6,L);/* tail */
-  X.push();X.t(0,6,-2.9);X.r(0,mv?.1:-.05);
+  X.push();X.t(0,6,-2.9);headMove(m,now);X.r(0,mv?.1:-.05);
   boxHead({w:1.5,h:1.4,len:2.2,col:C,bel:L,sn:{w:.8,h:.6,len:.55,y:-.45,col:L,taper:.85},nose:F('#6a4a4a'),eye:{x:.82,y:.35,s:.62},
    ear:s=>{lpLoft([lpJ([s*.6,1.1,-.6],.45,.25,6,660+s),lpJ([s*.8,VS?2.4:3.4,-.25],.5,.24,6,662+s),lpJ([s*.85,VS?2.9:4.4,-.05],.34,.17,6,664+s)],C,true,[s*.9,VS?3.1:4.8,0]);if(!VS)tz(s*.86,4.6,.1,.2,.25,4.9,-.15,.14,.18,Dk)}});
   X.pop()};
@@ -645,7 +645,7 @@ let FIRE_LAST=0;
   X.t(0,-1.4,0);{const pt=o.patch?F(o.patch):null,r=Math.floor(sdOf(m)*13);lpBody([[-8.8,15.2,3,3.4],[-6.8,15.4,4.8,5.1],[-2.6,15.6,5,5.1],[1.6,15.4,5,4.9],[5.6,15.6,5,4.9],[8,15.8,3.7,3.7],[9.1,15.8,1.5,1.5]],pt?(sg,i)=>(i>=1&&i<=7&&sg>=1&&sg<=4&&((sg*4+i*3+r)%5<2))?pt:W:W,[0,15.8,9.7],W2)}/* black patches are part of the coat (no flicker) */
   if(o.body)o.body(W,W2);
   X.push();X.t(0,16.4,9.4);X.r(0,.12+Math.sin(now/600+sdOf(m))*.1);tz(0,0,0,.35,.35,-7,.4,.28,.28,W2);tz(0,-7,.4,.55,.7,-8.6,.5,.4,.4,F(o.tuft||'#2a2420'));X.pop();
-  X.push();X.t(0,17.4,-9);X.r(0,-.3-g*.95);tz(0,-.4,1.4,2.6,3,0,-1.2,2.4,2.7,W);
+  X.push();X.t(0,17.4,-9);headMove(m,now);X.r(0,-.3-g*.95);tz(0,-.4,1.4,2.6,3,0,-1.2,2.4,2.7,W);
   boxHead({w:2.5,h:2.4,len:3,y:.2,col:W,bel:W2,sn:{w:1.85,h:1.3,len:1.5,y:-1.1,col:F(o.mz||'#e8b0a8'),taper:.9},nose:F(o.nose||'#c08080'),eye:{x:1.35,y:.55,s:.88},
    ear:s=>{tz(s*3,.9,-1.5,.95,.35, .75,-2,.6,.25,W2)},extra:o.head});X.pop()};
  const _nb=NEWB;window.NEWB=NEWB=function(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k;
@@ -664,7 +664,7 @@ let FIRE_LAST=0;
   lpLoft([lpJ([0,17.6,-7],2.4,.8,6,770),lpJ([0,18.4,-4.4],3,1.2,6,771),lpJ([0,17.6,-1.6],2,.6,6,772)],W,true,true);/* shoulder hump */
   for(let i=0;i<7;i++){const z=-6.6+i*2.2;for(const s of[-1,1])lpLoft([lpJY([s*3.3,11.2,z],.5,1.2,5,780+i),lpJY([s*3.6,9.4,z+.2],.4,1.05,5,790+i)],W2,false,[s*3.6,8.9,z+.3])}/* shaggy skirt */
   tz(0,15.4,8.2,.7,.7,15.2,9,.5,.5,W);
-  X.push();X.t(0,16,-8.2);X.r(0,-.25-g*.9);
+  X.push();X.t(0,16,-8.2);headMove(m,now);X.r(0,-.25-g*.9);
   boxHead({w:1.75,h:1.85,len:2.6,y:.2,col:W,bel:W2,sn:{w:1.15,h:1,len:1.6,y:-.75,col:W,taper:.82,drop:.3},nose:Bk,eye:{x:1,y:.35,s:.8},
    ear:s=>lpEar([s*1.45,1.2,-.6],.55,.25,[s*2.5,1.6,-.2],W2),
    extra:()=>{for(const s of[-1,1]){X.push();X.t(s*.8,1.9,-1.6);X.r(0,.55);ty(0,2.4,0,.16,.16,0,0,0,.32,.32,Bk);X.pop()}lpLoft([lpJ([0,-2.2,-3.4],.8,.4,5,800),lpJ([0,-4.2,-3.6],.5,.25,5,801)],W2,true,[0,-4.9,-3.6])}});X.pop()};
@@ -672,7 +672,7 @@ let FIRE_LAST=0;
  NEWMDL.sheep=function(m,now,F,A,k,ls,mv){const W=F(A.c1||'#e8e2d4'),W2=F('#d8d2c2'),D=F('#2a2622'),g=gzOf(m,now,700);
   quadLegs(m,{h:6,fx:2.2,fz:4,hx:2.2,hz:4.2,fr:legF(6,.85,.6,.6),hr:legH(6,.95,.62,.6,.8),sd:820},[W,D,D,D,D],1);
   {const B=[[-6.2,10,2.6,2.8],[-4.8,10.2,4.2,4.2],[-1.6,10.4,4.6,4.5],[1.8,10.4,4.6,4.4],[4.8,10.2,4,4],[6.4,10,2.4,2.4]];lpLoft(B.map(([z,y,rx,ry],i)=>{const r=lpRZ([0,y,z],rx,ry,10,-Math.PI/2);r.forEach((q,j)=>{const f=1+(((j*73+i*37+11)%17)/17-.5)*.24;q[0]=(q[0])*f;q[1]=y+(q[1]-y)*f});return r}),W,true,[0,10,7],W2)}/* lumpy wool */
-  X.push();X.t(0,11,-6);X.r(0,-.2-g*.8);
+  X.push();X.t(0,11,-6);headMove(m,now);X.r(0,-.2-g*.8);
   boxHead({w:1.4,h:1.6,len:2.6,y:-.2,col:D,sn:{w:1,h:.9,len:.8,y:-.95,col:D,taper:.85},nose:F('#141210'),eye:{x:.8,y:.3,s:.7,col:[.02,.02,.02]},
    ear:s=>tz(s*1.9,.5,-1.1,.7,.28,.4,-1.5,.5,.22,D),extra:()=>lpLoft([lpJ([0,1.6,.6],1.5,.7,6,830),lpJ([0,1.7,-1.2],1.4,.6,6,831)],W,true,true)});X.pop()};
  /* wild horse: long legs, deep barrel, arched neck with a mane, long face, flowing tail */
@@ -680,7 +680,7 @@ let FIRE_LAST=0;
   quadLegs(m,{h:13,fx:2.3,fz:6.8,hx:2.3,hz:6.8,fr:legF(13,1.7,.9,.95),hr:legH(13,1.9,.95,.95,1.6),sd:850},[C,C,C2,C2,Hf],1.1);
   lpBody([[-9.6,17.6,2.6,3],[-7.6,17.4,3.4,3.8],[-3,17.2,3.4,3.6],[2,17.4,3.3,3.5],[6.4,17.8,3.5,3.6],[8.8,17.8,2.8,2.8],[9.8,17.8,1.3,1.3]],C,[0,17.8,10.3],C2);
   X.push();X.t(0,20,9.6);X.r(0,-.45+Math.sin(now/700+sdOf(m))*.08);lpLoft([lpJ([0,0,0],.6,.7,5,860),lpJ([0,-3,.9],1,.9,5,861),lpJ([0,-7,1.2],.8,.7,5,862)],Mn,true,[0,-8.6,1.2]);X.pop();
-  X.push();X.t(0,19,-9);X.r(0,-g*1.3);
+  X.push();X.t(0,19,-9);headMove(m,now);X.r(0,-g*1.3);
   lpLoft([lpJ([0,-1,1.4],2.4,3.2,8,870),lpJ([0,3,-1.2],1.95,2.6,8,871),lpJ([0,6.6,-2.4],1.6,2.1,8,872)],C,false,false,C2);/* arched neck */
   for(let i=0;i<5;i++){const t=i/4;tz(0,7+t*-6.2+.6,-2.2+t*3.2,.35,.9, 7+t*-6.2-.6,-1.4+t*3.2,.3,.8,Mn)}/* mane */
   X.t(0,6.8,-2.6);X.r(0,-.75+g*.6);

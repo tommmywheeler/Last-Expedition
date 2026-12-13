@@ -33,7 +33,7 @@ const PXU=.06;
 const lit=(c,k)=>c.map(v=>Math.min(1,v*k));
 function quadT(a,b,c,d,col){tri(a,b,c,col);tri(a,c,d,col)}
 /* smoothed head pose (grazing/drinking): eases between up and down instead of snapping */
-function GZ(m,want){const now=performance.now(),dt=Math.min(.2,(now-(m._gzT||now))/1000);m._gzT=now;m._gz=(m._gz||0)+(want-(m._gz||0))*Math.min(1,dt*3.5);return m._gz}
+function GZ(m,want){m=realMob(m);const now=performance.now(),dt=Math.min(.2,(now-(m._gzT||now))/1000);m._gzT=now;m._gz=(m._gz||0)+(want-(m._gz||0))*Math.min(1,dt*3.5);return m._gz}
 /* ===== natural tree parts: bent, tapering tubes (trunks, roots, branches) and lumpy cones (conifer tiers) ===== */
 function tube(pts,rad,col,n,rng,jit=.12,cap=true,rot=0){const R=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];const L=Math.hypot(dx,dy,dz)||1;dx/=L;dy/=L;dz/=L;
   /* side vectors around the axis (u × d = v keeps the faces facing out) */let rx=0,ry=0,rz=1;if(Math.abs(dz)>.9){rx=1;rz=0}let ux=ry*dz-rz*dy,uy=rz*dx-rx*dz,uz=rx*dy-ry*dx;{const l=Math.hypot(ux,uy,uz)||1;ux/=l;uy/=l;uz/=l}const vx=uy*dz-uz*dy,vy=uz*dx-ux*dz,vz=ux*dy-uy*dx;
@@ -214,9 +214,17 @@ function quadLegs(m,q,cols,K){for(const[sx,sz2,d,x,z,hind]of[[-1,-1,1,-q.fx,-q.f
 /* standard leg rings: thick top buried in the body, knee/hock, slim shin, foot */
 const legF=(h,t,sh,ft,fz=-.35)=>[[h*.5,0,t,t*1.3],[.5,0,t*.9,t*1.05],[-h*.45,-.1,sh*1.2,sh*1.35],[-h+.9,0,sh,sh*1.1],[-h+.3,fz*.8,ft,ft*1.4],[-h,fz,ft*.95,ft*1.35]];
 const legH=(h,t,sh,ft,hock=1.5,fz=-.05)=>[[h*.5,.2,t*1.15,t*1.8],[.4,.5,t*1.05,t*1.4],[-h*.42,hock,sh*1.25,sh*1.45],[-h+.9,.3,sh,sh*1.1],[-h+.3,fz,ft,ft*1.4],[-h,fz-.05,ft*.95,ft*1.35]];
+/* the real animal behind a drawing copy (the game draws from a fresh copy each frame) — per-animal randomness must live on the real one */
+const realMob=m=>{const o=Object.getPrototypeOf(m);return o&&o!==Object.prototype&&o.k!==undefined?o:m};
+const mobSeed=m=>{const o=realMob(m);return o.sd??(o.sd=Math.random()*997)};
+/* the head moves on its own: nods with each stride and steadies against the body's rocking when walking;
+   when standing it slowly looks around, tilts now and then, and shifts its weight */
+function headMove(m,now){const sd=mobSeed(m),sp=m.spd||0,ph=m.ph||0,t=now/1000;
+ if(sp>.1){const run=sp>(typeof MSPD!=='undefined'&&MSPD[realMob(m).k]||3)*1.15;X.r(1,Math.sin(ph)*(run?.04:.07));X.r(0,Math.sin(ph*2+.6)*(run?.12:.08)-Math.sin(ph*2)*(run?.06:.03));X.r(2,-Math.sin(ph)*.04)}
+ else{const lookOn=Math.max(0,Math.sin(t*.13+sd*1.7)),look=Math.sin(t*.45+sd)*.55*lookOn;X.r(1,look+Math.sin(t*1.3+sd)*.025);X.r(0,Math.sin(t*.7+sd*.5)*.05+Math.max(0,Math.sin(t*.29+sd*2.3))*.08);X.r(2,Math.sin(t*.37+sd)*.1*Math.max(0,Math.sin(t*.21+sd)))}}
 /* animals that only borrow a body (capybara on the boar, monkeys on the bear…) keep the old shape until they get their own */
 const NEWB_SKIP=new Set(['howler','capuchin']);
-function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_=(m.sd??(m.sd=Math.random()*997));
+function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_=mobSeed(m);
  if(NEWB_SKIP.has(K0))return 0;
  const legs=(pts,h,w,col,hoof,K)=>{for(const[sx,sz2,d,x,z,ww]of pts){X.push();X.t(x,h,z);legR(m,sx,sz2,d,K||1,h);const W_=ww||w;box(-W_,-h*.55,-W_,W_,0,W_,col);box(-W_*.85,-h,-W_*.85,W_*.85,-h*.55,W_*.85,col);if(hoof)box(-W_*.95,-h,-W_*1.15,W_*.95,-h+Math.max(.8,h*.12),W_*.95,hoof);X.pop()}};
  const P4=(fx,fz,bx,bz)=>[[-1,-1,1,-fx,-fz],[1,-1,-1,fx,-fz],[-1,1,-1,-bx,bz],[1,1,1,bx,bz]];
@@ -226,7 +234,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   quadLegs(m,{h,fx:2,fz:5,hx:2,hz:5.2,fr:legF(h,1.3,.72,.62),hr:legH(h,1.5,.75,.62,1.4),sd:880},[C,C,C2,C2,Hf],1.1);
   lpBody([[-6.8,15,2.2,2.6],[-5.2,15,3,3.4],[-1.6,15.2,3,3.3],[2,15.4,2.9,3.2],[5,15.6,2.8,3],[6.8,15.6,2,2.2],[7.6,15.7,1,1]],C,[0,15.7,8],Pl);
   X.push();X.t(0,17.4,7.4);X.r(0,.6);lpLoft([lpJ([0,0,0],.7,.7,5,885),lpJ([0,-.6,2.2],.6,.6,5,886)],C2,true,true);X.pop();
-  X.push();X.t(0,16.4,-6.4);X.r(0,-grazing*1.9);
+  X.push();X.t(0,16.4,-6.4);headMove(m,now);X.r(0,-grazing*1.9);
   lpLoft([lpJ([0,-1,1],1.6,2.2,8,890),lpJ([0,2.6,-1.4],1.15,1.5,8,891),lpJ([0,6.6,-2],1.05,1.3,8,892),lpJ([0,8.2,-2.2],1.1,1.3,8,893)],C,false,false,Pl);/* tall neck */
   X.t(0,8.4,-2.4);X.r(0,grazing*1.2);
   boxHead({w:1.35,h:1.3,len:1.8,col:Fc,sn:{w:.95,h:.8,len:1.3,y:-.4,col:Fc,taper:.85},nose:[.05,.04,.04],eye:{x:.75,y:.3,s:.62},
@@ -239,7 +247,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
    X.push();X.t(0,by+1,7);X.r(0,.2);lpLoft([lpJ([0,0,0],1.2,2.4,6,907),lpJ([0,-.4,3],1,3.4,6,908),lpJ([0,-1,6],.6,2.8,6,909)],c2,true,[0,-1.4,7.4]);X.pop()}
   else tz(0,by+.6,7.4,.5,.4,by+.5,8,.35,.3,c2);
   if(TP)lpLoft([lpJ([0,by+.3,-.4],3.88,3.98,9,910),lpJ([0,by+.2,4.4],3.75,3.75,9,911)],F('#e8e4dc'),false,false);/* tapir's white saddle */
-  X.push();X.t(0,by+.6,-7);X.r(0,-.25-grazing*.6);
+  X.push();X.t(0,by+.6,-7);headMove(m,now);X.r(0,-.25-grazing*.6);
   if(AE)boxHead({w:1.5,h:1.5,len:2,col:c1,sn:{w:.75,h:.7,len:5,y:-.5,col:c1,taper:.6,drop:.6},nose:c3,eye:{x:.85,y:.4,s:.55},ear:s=>tz(s*1.3,1.1,-.4,.35,.35,1.2,-.7,.25,.25,c1)});
   else if(TP)boxHead({w:2.3,h:2.4,len:2.8,col:c1,bel:c2,sn:{w:1.3,h:1.1,len:2.4,y:-.6,col:c1,taper:.75,drop:.6},nose:c3,eye:{x:1.25,y:.7,s:.65},ear:s=>{lpEar([s*1.6,2.1,-.8],.7,.35,[s*2,3.4,-.6],c1);tz(s*2,3.3,-.65,.3,.12,3.3,-.75,.25,.1,F('#e8e0d0'))}});
   else boxHead({w:2.5,h:2.6,len:3.4,col:c1,bel:c2,sn:{w:2,h:1.7,len:1.4,y:-.9,col:c2,taper:.92},nose:c3,eye:{x:1.4,y:.9,s:.7},ear:s=>earRound(c2,c3,.55)(s,2.5,2.6)});
@@ -256,7 +264,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   const BR=PB?[[-9.4,13.6,2.8,3],[-7.6,14,4.1,4.4],[-4.4,14.6,4.9,5.1],[-.8,14.6,5.1,5],[3,14.8,5,4.9],[6.4,14.8,4.4,4.4],[8.4,14.8,3,3.1]]:[[-9.2,13.2,2.8,3],[-7.6,13.7,4.3,4.6],[-4.4,14.6,5.2,5.5],[-.8,14.2,5.4,5.1],[3,13.8,5.3,4.9],[6.4,13.6,4.6,4.4],[8.4,13.6,3.2,3.2]];
   lpLoft(BR.map(([z,y,rx,ry],i)=>J([0,y-1.2,z],rx*1.12,ry,9,i+20)),c1,false,[0,PB?13.6:12.4,9.3],c2);
   /* head: broad and rounded, with a pale muzzle, dark nose, round ears and real eyes */
-  X.push();X.t(0,PB?13:12.4,PB?-9.6:-8.8);X.s(1.1,1.1,1.1);X.r(0,(PB?-.02:-.14)-grazing*.55);if(PB)lpLoft([J([0,0,1],2.8,3.1,9,40),J([0,.2,-1.4],2.6,2.8,9,41),J([0,0,-2.8],2.5,2.6,9,42)],c1,false,false,c2),X.t(0,-.1,-2.6),X.s(.85,.85,.85);
+  X.push();X.t(0,PB?13:12.4,PB?-9.6:-8.8);headMove(m,now);X.s(1.1,1.1,1.1);X.r(0,(PB?-.02:-.14)-grazing*.55);if(PB)lpLoft([J([0,0,1],2.8,3.1,9,40),J([0,.2,-1.4],2.6,2.8,9,41),J([0,0,-2.8],2.5,2.6,9,42)],c1,false,false,c2),X.t(0,-.1,-2.6),X.s(.85,.85,.85);
   if(window._HPon){const m=XF;window._HP=[m[9]-m[6]*3,m[10]-m[7]*3,m[11]-m[8]*3]}
   lpLoft([J([0,0,1],2.9,3.1,9,30),J([0,.5,-1],3.4,3.3,9,31),J([0,.7,-2.8],3.5,3.2,9,32),J([0,.4,-4.2],2.8,2.6,9,33)],c1,false,[0,.3,-4.7],c2);
   lpLoft([J([0,-.6,-3.6],1.95,1.65,8,34),J([0,-.85,-5.4],1.65,1.35,8,35),J([0,-1.05,-6.5],1.2,1,8,36)],mz,false,[0,-1,-6.9]);/* muzzle */
@@ -284,7 +292,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
    lpLegQ(m,x,z,8.2,sx,sz2,d,1.2,hind?[[4,.2,1.8,2.8],[.4,.5,1.7,2.2],[-h*.45,1.5,.8,.95],[-h+.9,.4,.55,.6],[-h+.3,-.1,.65,.95],[-h,-.15,.6,.9]]:[[4,0,1.3,1.9],[.6,0,1.2,1.5],[-h*.45,-.1,.75,.85],[-h+.9,0,.55,.6],[-h+.3,-.4,.65,.95],[-h,-.45,.6,.9]],FX?[C,C,C,Sk,Sk]:[C,C,C,C,Sk],2,3,hind?60:70);
   lpBody([[-7.8,12.2,2.2,2.6],[-6,11.7,3,3.6],[-2.8,11.8,2.9,3.2],[.8,12,2.5,2.5],[4,12.1,3,2.8],[6,12.2,2.6,2.4],[7.2,12.4,1.4,1.4]],C,[0,12.5,7.8],Lt);
   X.push();X.t(0,12.8,6.9);X.r(0,(FX?.3:.5)+Math.sin(now/280+sd_)*(mv?.12:.04));const tk=FX?1.25:1;lpLoft([lpJ([0,0,0],1.1,1.1,6,83),lpJ([0,-.5,2*tk],1.4*tk,1.4*tk,6,84),lpJ([0,-1.2,4.2*tk],1.5*tk,1.4*tk,6,85),lpJ([0,-1.6,5.8*tk],1*tk,1*tk,6,86)],[C,C2,Lt],false,[0,-1.7,6.6*tk]);X.pop();
-  X.push();X.t(0,12.8,-7.2);X.r(0,-.12-grazing*1);
+  X.push();X.t(0,12.8,-7.2);headMove(m,now);X.r(0,-.12-grazing*1);
   lpLoft([lpJ([0,-.4,1.2],1.8,2.3,8,90),lpJ([0,.3,-.6],1.9,2.2,8,91)],C2,false,false);/* neck */
   if(window._HPon){const m=XF;window._HP=[m[9]-m[6]*2.4,m[10]-m[7]*2.4,m[11]-m[8]*2.4]}
   X.t(0,.5,-.6);{const W_=FX?1:1.12,Ln=FX?1:.95;X.s(W_,W_,Ln);
@@ -303,7 +311,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   lpBody([[-7.2,14.6,1.8,2.4],[-5.8,14.4,2.7,3.4],[-2.6,14.5,2.6,3.1],[1,14.7,2.4,2.8],[4.4,14.9,2.7,3],[6.6,15,2.2,2.4],[7.6,15.2,1,1.2]],C,[0,15.2,8],Pl);
   if(RD)lpLoft([lpJ([0,13.6,-7.6],2.2,2.6,8,120),lpJ([0,13.2,-5.4],2.9,3,8,121)],Pl,true,true);/* reindeer's pale chest ruff */
   X.push();X.t(0,17,7.6);X.r(0,mv?.5:.15);lpLoft([lpJ([0,0,0],.7,.4,5,122),lpJ([0,.3,1.8],.6,.35,5,123)],Pl,true,true);X.pop();/* tail */
-  X.push();X.t(0,15.6,-6.4);X.r(0,-grazing*1.5);
+  X.push();X.t(0,15.6,-6.4);headMove(m,now);X.r(0,-grazing*1.5);
   lpLoft([lpJ([0,-.6,1],1.6,2.2,8,130),lpJ([0,1.6,-1.4],1.3,1.7,8,131),lpJ([0,3.4,-2.6],1.15,1.4,8,132)],[C,C],false,false,Pl);/* neck */
   X.t(0,3.6,-2.8);X.r(0,grazing*.7);
   if(window._HPon){const m=XF;window._HP=[m[9]-m[6]*2.4,m[10]-m[7]*2.4,m[11]-m[8]*2.4]}
@@ -323,7 +331,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
    lpLegQ(m,x,z,h,sx,sz2,d,1.1,hind?[[5,.2,2,3.2],[.3,.6,1.8,2.5],[-h*.42,1.8,.9,1.05],[-h+1,.3,.6,.66],[-h+.4,0,.75,.9],[-h,-.05,.7,.85]]:[[5,0,1.7,2.4],[.6,0,1.5,1.8],[-h*.45,-.1,.9,1],[-h+1,0,.6,.66],[-h+.4,-.3,.75,.9],[-h,-.35,.7,.85]],[C,C,Lg,Lg,Hf],2,3,hind?150:160);
   lpBody([[-8,17.6,2.4,3],[-6.4,18,3.4,4.4],[-3,18.4,3.6,4.6],[.6,17.6,3.3,3.8],[4,17.4,3.2,3.6],[6.4,17.4,2.6,3],[7.6,17.4,1.2,1.4]],C,[0,17.4,8.2],C2);
   lpLoft([lpJ([0,22.4,-6.4],2,.8,6,170),lpJ([0,23.2,-3.6],2.8,1.3,6,171),lpJ([0,22,-.6],1.6,.5,6,172)],C2,true,true);/* hump */
-  X.push();X.t(0,19,-8);X.r(0,.25-grazing*1.4);
+  X.push();X.t(0,19,-8);headMove(m,now);X.r(0,.25-grazing*1.4);
   lpLoft([lpJ([0,0,1.4],2.3,2.9,8,173),lpJ([0,.2,-2],2,2.4,8,174),lpJ([0,.3,-4.2],2.1,2.3,8,175)],C,false,false,C2);/* neck */
   X.t(0,.3,-4.2);X.r(0,-.8+grazing*.7);
   boxHead({w:2.1,h:2.1,len:2.6,col:C,bel:C2,sn:{w:1.55,h:1.5,len:3.8,y:-.8,col:C,taper:.85,drop:.9},nose:C2,eye:{x:1.25,y:.6,s:.8},ear:s=>lpLoft([lpJ([s*1.8,1.6,-.4],.65,.32,6,183),lpJ([s*3,2.6,-.2],.62,.3,6,184)],C2,true,[s*3.6,3,0])});
@@ -337,7 +345,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   lpBody([[-7.4,12,2.6,3.4],[-4.4,12.6,3.7,4.6],[-.6,12,3.5,3.9],[3.4,11.2,3.3,3.4],[6,11,2.6,2.8],[7.4,11.1,1.3,1.5]],c1,[0,11.1,8],c2);
   lpLoft([lpJ([0,16,-7.4],.3,.4,5,230),lpJ([0,17.1,-4.6],.42,.8,5,231),lpJ([0,16.6,-1.2],.38,.7,5,232),lpJ([0,15.2,2.6],.3,.5,5,233),lpJ([0,13.8,5.6],.2,.3,5,234)],R,true,true);/* bristly crest */
   X.push();X.t(0,12.6,7.6);X.r(0,-.6+(mv?Math.sin(now/120)*.3:Math.sin(now/700)*.15));box(-.3,-4.5,0,.3,0,.6,c2);box(-.6,-5.6,-.2,.6,-4.5,.8,R);X.pop();/* tail */
-  X.push();X.t(0,12.2,-7.4);X.r(0,-.2-grazing*.6);
+  X.push();X.t(0,12.2,-7.4);headMove(m,now);X.r(0,-.2-grazing*.6);
   boxHead({w:2.6,h:2.6,len:3,col:c1,bel:c2,sn:{w:1.45,h:1.25,len:2.6,y:-.75,col:c2,taper:.88,drop:.4},nose:Dk,eye:{x:1.4,y:.8,s:.8},ear:s=>earPoint(c2,R,2,.85,.35)(s,2.6,2.6)});
   for(const s of[-1,1]){X.push();X.t(s*1.15,-1.75,-5.4);X.r(2,s*.35);X.r(0,.35);box(-.14,0,-.14,.14,1.1,.14,cc('#f0ead8'));X.t(0,1.1,0);X.r(0,.7);box(-.12,0,-.12,.12,.6,.12,cc('#f0ead8'));X.pop()}/* tusks */
   X.pop();return 1}
@@ -349,7 +357,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   for(let i=0;i<9;i++){const z=-8+i*2,L=4.6+((i*5)%3)*.5;for(const sd of[-1,1])lpLoft([lpJY([sd*5.1,12.8,z],.6,1.35,5,260+i),lpJY([sd*5.6,12.8-L,z+.2],.45,1.15,5,280+i)],C2,false,[sd*5.6,12.8-L-.7,z+.3])}
   for(let i=0;i<4;i++){const x=-3+i*2;lpLoft([lpJY([x,12.2,-8.6],1.3,.6,5,290+i),lpJY([x,7.4,-8.8],1,.45,5,295+i)],C2,false,[x,6.6,-8.9])}/* long shaggy fringe hanging from the flanks and chest */
   lpLoft([lpJ([0,21,-4.4],3.4,1.2,8,266),lpJ([0,21.6,-1.6],3.6,1.2,8,267),lpJ([0,21,1.6],2.6,.8,8,268)],Sd,true,true);/* pale saddle over the hump */
-  X.push();X.t(0,14.4,-9.4);X.r(0,-.4-grazing*.5);
+  X.push();X.t(0,14.4,-9.4);headMove(m,now);X.r(0,-.4-grazing*.5);
   boxHead({w:2.8,h:2.8,len:3.2,col:C,bel:C2,sn:{w:1.65,h:1.35,len:1.8,y:-1.1,col:F('#4a3a30'),taper:.88},nose:F('#2a2018'),eye:{x:1.6,y:.3,s:.8}});
   lpLoft([lpJ([0,-3.4,-3.6],1.6,.8,6,274),lpJ([0,-6.2,-4],1.2,.6,6,275)],C2,true,true);/* beard */
   tz(0,3,-1.6,3.2,.7, 3,-3.4,3,.6,Hn);/* horn boss */
@@ -362,7 +370,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
   lpLoft([lpJ([0,8.6,-5.6],3.75,1.6,8,320),lpJ([0,8.6,5.6],3.75,1.6,8,321)].map(r=>{r.forEach(q=>{q[0]*=1.06});return r}),Sb,false,false);/* pale band along each flank */
   lpLoft([lpJ([0,11.4,-4],2.6,.8,6,322),lpJ([0,11.8,0],3.1,1,6,323),lpJ([0,11.4,4],2.6,.8,6,324)],C2,true,true);
   X.push();X.t(0,9.4,7.2);X.r(0,.35+(mv?Math.sin(now/140)*.15:0));lpLoft([lpJ([0,0,0],1.1,1.1,6,325),lpJ([0,-.2,2.4],1.6,1.6,6,326),lpJ([0,-.4,4.4],1.2,1.2,6,327)],[C2,Dk],false,[0,-.5,5.2]);X.pop();
-  X.push();X.t(0,8.8,-6.6);X.r(0,-.1-grazing*.6);
+  X.push();X.t(0,8.8,-6.6);headMove(m,now);X.r(0,-.1-grazing*.6);
   boxHead({w:2.4,h:2.1,len:2.6,col:C,bel:Dk,sn:{w:1.25,h:1,len:1.3,y:-.55,col:Dk,taper:.85},nose:Bk,eye:{x:1.25,y:.5,s:.8},ear:s=>earRound(C,Dk,.75)(s,2.5,2.2)});
   tz(0,.6,-2.3,2.3,.9, .5,-2.65,2.15,.8,F('#2a2018'));/* dark mask */
   X.pop();return 1}
@@ -371,7 +379,7 @@ function NEWB(m,now,F,mv,ls){const K0=(Object.getPrototypeOf(m)||{}).k,k=m.k,sd_
    lpLegQ(m,x,z,h,sx,sz2,d,.8,[[2.6,0,1.3,1.6],[.2,0,1.1,1.2],[-h*.5,0,.9,1],[-h+.4,0,.8,.85],[-h+.15,-.3,1,1.4],[-h,-.35,.95,1.35]],[c2,c2,c2,T,T],2,3,hind?350:360);
   lpBody([[-5.6,6,2.4,2.4],[-4,6.2,4.2,3.8],[-.4,6.4,4.8,4.2],[3.2,6.2,4.6,3.9],[5.4,5.8,3.4,2.9],[6.4,5.6,1.6,1.4]],c1,[0,5.6,6.8],c2);
   X.push();X.t(0,3.6,5.6);X.r(0,-.12+(mv?Math.sin(now/160)*.12:0));box(-2.8,-.6,0,2.8,.7,8.5,T);box(-2.1,-.65,8.5,2.1,.65,9.4,T);for(let i=0;i<3;i++)box(-2.85,.7,1.5+i*2.4,2.85,.78,2.4+i*2.4,F('#1e1812'));X.pop();/* flat scaly tail */
-  X.push();X.t(0,7,-5.6);X.r(0,-grazing*.4);
+  X.push();X.t(0,7,-5.6);headMove(m,now);X.r(0,-grazing*.4);
   boxHead({w:2.5,h:2.2,len:2.6,col:c1,bel:c2,sn:{w:1.35,h:1.1,len:1.2,y:-.5,col:c2,taper:.85},nose:Bk,eye:{x:1.3,y:.55,s:.72},ear:s=>earRound(c2,T,.6)(s,2.6,2.3)});
   box(-.7,-2.1,-3.95,.7,-1.2,-3.7,F('#e07a1e'));/* orange teeth */
   X.pop();return 1}
