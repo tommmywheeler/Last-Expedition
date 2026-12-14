@@ -135,14 +135,26 @@ let TERR;{const pos=new Float32Array(NN*NN*18),col=new Float32Array(NN*NN*18);le
  for(let j=0;j<NN;j++)for(let i=0;i<NN;i++){const x0=-HALF+i*CELL,z0=-HALF+j*CELL,x1=x0+CELL,z1=z0+CELL;
   const A=[x0,hAt(i,j),z0],B=[x1,hAt(i+1,j),z0],C=[x1,hAt(i+1,j+1),z1],D=[x0,hAt(i,j+1),z1];
   for(const [p,q,r,k] of [[A,C,B,0],[A,D,C,1]]){pos.set([...p,...q,...r],o);faceCol(p,q,r,jit(i>>3,j>>3,k),col,o);o+=9}}
- TERR=colMesh(pos,col)}
+ const SK=[];const sk_=(x0,z0,x1,z1,h0,h1)=>{const a=[x0,h0,z0],b=[x1,h1,z1],c=[x1,-30,z1],d=[x0,-30,z0];SK.push(...a,...c,...b,...a,...d,...c)};
+ for(let i=0;i<NN;i++){const x0=-HALF+i*CELL,x1=x0+CELL;sk_(x1,-HALF,x0,-HALF,hAt(i+1,0),hAt(i,0));sk_(x0,HALF,x1,HALF,hAt(i,NN),hAt(i+1,NN));sk_(-HALF,x0,-HALF,x1,hAt(0,i),hAt(0,i+1));sk_(HALF,x1,HALF,x0,hAt(NN,i+1),hAt(NN,i))}
+ const all=new Float32Array(pos.length+SK.length);all.set(pos);all.set(SK,pos.length);const ac=new Float32Array(all.length);ac.set(col);for(let k=col.length;k<ac.length;k+=3){ac[k]=ROCKD[0]*.8;ac[k+1]=ROCKD[1]*.8;ac[k+2]=ROCKD[2]*.8}
+ TERR=colMesh(all,ac)}
 /* backdrop peaks beyond the edge */
 /* the land beyond the map: a coarse faceted range all round, joined to the map's edge (cells inside the map are skipped) */
-let BOULM=null;if(MD.boul){const p=b64f(MD.boul,Float32Array),col=new Float32Array(p.length);
+/* rock pieces: snow on the faces that look up, rock on the rest; each flat face keeps one tone */
+let BOULM=null,RK=null;const RKS=2,RKN=Math.round(2*HALF*RKS)+1;
+if(MD.rock){const p=b64f(MD.rock,Float32Array),tn=b64f(MD.rtone,Uint8Array),col=new Float32Array(p.length);RK=new Float32Array(RKN*RKN).fill(-1e9);
  for(let t=0;t<p.length/9;t++){const o=t*9,ux=p[o+3]-p[o],uy=p[o+4]-p[o+1],uz=p[o+5]-p[o+2],vx=p[o+6]-p[o],vy=p[o+7]-p[o+1],vz=p[o+8]-p[o+2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;ny/=l;
-  const j=.93+jit(t,5,2)*.14,c=ny>.78?SNOW:(ny<.15?ROCKD:ROCK),k=ny>.78?1:j;for(let v=0;v<3;v++){col[o+v*3]=c[0]*k;col[o+v*3+1]=c[1]*k;col[o+v*3+2]=c[2]*k}}
+  const tone=tn[t]/255,sn=tn[t]===255||ny>.72+(tone-.5)*.1,c=sn?SNOW:(tone<.3?ROCKD:ROCK),k=sn?.97+tone*.05:.88+tone*.2;for(let q=0;q<3;q++){col[o+q*3]=c[0]*k;col[o+q*3+1]=c[1]*k;col[o+q*3+2]=c[2]*k}
+  /* what you can stand on: rasterise the upward faces onto a half-metre grid */
+  if(ny>.0005){const ax=p[o],ay=p[o+1],az=p[o+2],bx=p[o+3],by=p[o+4],bz=p[o+5],cx=p[o+6],cy=p[o+7],cz=p[o+8];const d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)>1e-9){
+   const i0=Math.max(0,Math.floor((Math.min(ax,bx,cx)+HALF)*RKS)),i1=Math.min(RKN-1,Math.ceil((Math.max(ax,bx,cx)+HALF)*RKS)),j0=Math.max(0,Math.floor((Math.min(az,bz,cz)+HALF)*RKS)),j1=Math.min(RKN-1,Math.ceil((Math.max(az,bz,cz)+HALF)*RKS));
+   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=i/RKS-HALF,z=j/RKS-HALF,l1=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d,l2=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d,l3=1-l1-l2;
+    if(l1>=-.02&&l2>=-.02&&l3>=-.02){const y=l1*ay+l2*by+l3*cy,k2=j*RKN+i;if(y>RK[k2])RK[k2]=y}}}}}
  BOULM=colMesh(p,col)}
-let BACK;{const O=MD.outer,OV=b64f(O.v,Float32Array),OT=b64f(O.t,Uint32Array),p=new Float32Array(OT.length*3);
+function rockAt(x,z){if(!RK)return -1e9;const i=Math.round((x+HALF)*RKS),j=Math.round((z+HALF)*RKS);if(i<0||j<0||i>=RKN||j>=RKN)return -1e9;return RK[j*RKN+i]}
+let WATERM=null;if(MD.water)WATERM=colMesh(b64f(MD.water,Float32Array),b64f(MD.wcol,Float32Array));
+let BACK=null;if(MD.outer){const O=MD.outer,OV=b64f(O.v,Float32Array),OT=b64f(O.t,Uint32Array),p=new Float32Array(OT.length*3);
  for(let k=0;k<OT.length;k++){const i=OT[k];p[k*3]=OV[i*3];p[k*3+1]=OV[i*3+1];p[k*3+2]=OV[i*3+2]}
  /* wind every facet upward */for(let t=0;t<OT.length/3;t++){const o=t*9,ux=p[o+3]-p[o],uz=p[o+5]-p[o+2],vx=p[o+6]-p[o],vz=p[o+8]-p[o+2];if(ux*vz-uz*vx>0){for(let k=0;k<3;k++){const a=p[o+3+k];p[o+3+k]=p[o+6+k];p[o+6+k]=a}}}
  const col=new Float32Array(p.length);for(let t=0;t<p.length/9;t++){const P_=i=>[p[t*9+i*3],p[t*9+i*3+1],p[t*9+i*3+2]];faceCol(P_(0),P_(1),P_(2),jit(t,3,1),col,t*9,1)}BACK=colMesh(p,col)}
@@ -187,7 +199,7 @@ const PT=MD.types.map(t=>window.PROPDATA&&PROPDATA[t]?loadSoup(PROPDATA[t]):null
 /* the house, as the walker sees it: a deck floor, two steps, the cabin and the railing are solid */
 const HS=MD.house,hc=Math.cos(HS.ang),hs=Math.sin(HS.ang);
 const toHouse=(x,z)=>{const dx=x-HS.x,dz=z-HS.z;return[dx*hc+dz*hs,-dx*hs+dz*hc]};
-function floorAt(x,z){let g=terrH(x,z);const [lx,lz]=toHouse(x,z),D=HS.deck/2;
+function floorAt(x,z){let g=Math.max(terrH(x,z),rockAt(x,z));const [lx,lz]=toHouse(x,z),D=HS.deck/2;
  if(Math.abs(lx)<=D&&Math.abs(lz)<=D)g=Math.max(g,HS.y+HS.deckY);
  else if(lx>D&&lx<=D+.7&&Math.abs(lz)<=HS.stepw)g=Math.max(g,HS.y+HS.deckY-(lx<D+.35?.25:.5)+.0);
  return g}
@@ -216,7 +228,7 @@ const animOf=m=>{const A=animList(m);return A[m.ai%A.length]};
 /* ======================= YOU ======================= */
 const dx0=pth[3*10]-pth[0],dz0=pth[3*10+1]-pth[1];
 const C={x:st[0],y:st[1]+1.62,z:st[2],yaw:Math.atan2(-dx0,-dz0),pitch:-.02,spd:25,vy:0};
-/* start flying above the valley, looking at the lookout and the peaks */{const lx=MD.house?MD.house.x??MD.house[0]:0,lz=MD.house?MD.house.z??MD.house[2]:0;C.x=60;C.z=110;C.y=terrH(60,110)+38;C.yaw=Math.atan2(-(lx-60),-(lz-110));C.pitch=-.12}
+/* start flying above the valley, looking at the lookout and the peaks */{const lx=MD.house?MD.house.x??MD.house[0]:0,lz=MD.house?MD.house.z??MD.house[2]:0;C.x=35;C.z=140;C.y=terrH(35,140)+26;C.yaw=Math.atan2(-(lx-35),-(lz-140));C.pitch=.02}
 const B={x:st[0],y:floorAt(st[0],st[2]),z:st[2],vx:0,vz:0,vy:0,ground:true,eye:1.62,bob:0,bobA:0,fov:70,dip:0};
 const K={};let LOCK=false,LT=0,FLY=true;
 const LIGHTS=[{n:'Winter afternoon',sun:[.62,.5,.32],sc:[.74,.6,.45],amb:[.5,.52,.7],top:[.5,.55,.82],hor:[.8,.79,.92],fog:[.73,.74,.87]},
@@ -280,8 +292,8 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;fpsA+=(1/Math
  gl.clearColor(...Lt.fog,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.disable(gl.DEPTH_TEST);gl.useProgram(PS.p);gl.uniformMatrix4fv(PS.u.uIVP,false,inv(mul(PR,(()=>{const v=view();v[12]=v[13]=v[14]=0;return v})())));gl.uniform3fv(PS.u.uSun,sun);gl.uniform3fv(PS.u.uTop,Lt.top);gl.uniform3fv(PS.u.uHor,Lt.hor);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
- const com=p=>{gl.uniform3fv(p.u.uSun,sun);gl.uniform3fv(p.u.uSunC,Lt.sc);gl.uniform3fv(p.u.uAmb,Lt.amb);gl.uniform3fv(p.u.uFog,Lt.fog);gl.uniform1f(p.u.uFogF,1500);gl.uniform3fv(p.u.uCam,[C.x,C.y,C.z]);gl.uniformMatrix4fv(p.u.uVP,false,VP)};
- gl.useProgram(PG.p);com(PG);for(const M of[TERR,BACK,HOUSE,RAIL,CLOUD,BOULM]){if(!M)continue;gl.bindVertexArray(M.vao);gl.drawArrays(gl.TRIANGLES,0,M.n)}
+ const com=p=>{gl.uniform3fv(p.u.uSun,sun);gl.uniform3fv(p.u.uSunC,Lt.sc);gl.uniform3fv(p.u.uAmb,Lt.amb);gl.uniform3fv(p.u.uFog,Lt.fog);gl.uniform1f(p.u.uFogF,750);gl.uniform3fv(p.u.uCam,[C.x,C.y,C.z]);gl.uniformMatrix4fv(p.u.uVP,false,VP)};
+ gl.useProgram(PG.p);com(PG);for(const M of[TERR,BACK,HOUSE,RAIL,CLOUD,BOULM,WATERM]){if(!M)continue;gl.bindVertexArray(M.vao);gl.drawArrays(gl.TRIANGLES,0,M.n)}
  if(!MD.nopath){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-4);gl.bindVertexArray(PATHM.vao);gl.drawArrays(gl.TRIANGLES,0,PATHM.n);gl.disable(gl.POLYGON_OFFSET_FILL)}
  /* props: skip the ones behind you */
  gl.useProgram(PM.p);com(PM);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(PM.u.uTex,0);const fx=-Math.sin(C.yaw),fz=-Math.cos(C.yaw);let drawn=0;
