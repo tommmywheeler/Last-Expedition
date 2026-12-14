@@ -34,29 +34,30 @@ def ridged(x,z,f,o=4):
 def sstep(a,b,x): t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 def gi(x,z): return int(np.clip(round((z+HALF)/CELL),0,N)),int(np.clip(round((x+HALF)/CELL),0,N))
 # ---------------- the ground ----------------
-LK=np.array([-30.,-110.])                     # the lookout
+LK=np.array([-150.,-160.])                     # the lookout
 SE=np.array([.5,.866])                        # the side its shoulder runs down (toward the valley and the start)
 LIPA=np.array([175.,-345.]);LIPB=np.array([370.,-150.])   # the north-east plateau's edge: a cliff along this line
 LIPN=np.array([-(LIPB-LIPA)[1],(LIPB-LIPA)[0]]);LIPN/=np.linalg.norm(LIPN)
 if np.dot(LIPN,[1,-1])<0: LIPN=-LIPN          # LIPN points back onto the plateau (north-east)
 PLAT=46.
 def ground(x,z):
-  base=14*fbm(x,z,1/240.)**1.6+5*fbm(x+40,z-90,1/95.)+1.4*fbm(x-7,z+3,1/30.)-5
-  hills=22*np.clip(ridged(x-500,z+200,1/210.,3)-.45,0,1)*1.8
+  dr=DR
+  valley=3+30*sstep(14,230,dr)**1.25                                              # climbs away from the river
+  hills=46*np.clip(ridged(x-500,z+200,1/260.,4)-.35,0,1)**1.4*sstep(50,230,dr)     # ridges and spurs between
+  base=valley+hills+4*fbm(x+40,z-90,1/110.)
+  dunes=.7*ridged(x*.8+z*.6,z*.8-x*.6,1/45.,2)+.35*fbm(x,z,1/15.)                 # wind-blown drifts
   r6=(np.abs(x)**6+np.abs(z)**6)**(1/6);ed=HALF-r6;th=np.arctan2(z,x)
   north=np.clip(-np.sin(th),0,1);south=np.clip(np.sin(th),0,1)
-  A=(60+30*north-14*south)*(.6+.55*ridged(x+300,z,1/130.,4))
-  W=230+60*(fbm(x,z,1/180.)-.5)
-  rim=A*sstep(W,12,ed)**1.25
-  dx,dz=x-LK[0],z-LK[1];t=dx*SE[0]+dz*SE[1];sd=-dx*SE[1]+dz*SE[0]
-  dome=40*np.exp(-(np.hypot(dx,dz)/88)**2)
-  shoulder=np.where(t>0,40*np.exp(-(sd/(40+t*.25))**2)*np.clip(1-t/260,0,1)**1.4,0)   # the long snowy ridge up to it
+  A=(55+28*north-14*south)*(.6+.55*ridged(x+300,z,1/130.,4))
+  rim=A*sstep(220,12,ed)**1.25
+  dx,dz=x-LK[0],z-LK[1]
+  dome=30*np.exp(-(np.hypot(dx,dz)/150)**2)
+  shoulder=0*dome
   p=np.stack([x-LIPA[0],z-LIPA[1]],-1);sdp=p[...,0]*LIPN[0]+p[...,1]*LIPN[1]
   along=(p[...,0]*(LIPB-LIPA)[0]+p[...,1]*(LIPB-LIPA)[1])/np.sum((LIPB-LIPA)**2)
   plat=PLAT*sstep(-2,5,sdp)*sstep(-.35,.05,along)*sstep(1.35,.95,along)+5*(fbm(x,z,1/40.)-.5)*sstep(0,20,sdp)
-  return np.maximum.reduce([base+hills,rim,np.maximum(dome,shoulder),plat])
-H=ground(X,Z)
-# ---------------- the river ----------------
+  hills=0
+  return np.maximum.reduce([base,rim,dome,plat])+dunes
 def chaikin(p,n=4):
   p=np.array(p,float)
   for _ in range(n):
@@ -73,6 +74,11 @@ POOL=LP-LIPN*30
 DOWN=resample(chaikin([POOL,POOL-LIPN*30+[-10,10],[190,-120],[140,-40],[172,40],[120,120],[40,165],[-40,200],[-95,225]]))
 LAKE=np.array([-160.,240.]);LRX,LRZ=95.,62.
 OUTR=resample(chaikin([[-225,265],[-260,320],[-250,380],[-300,440],[-330,520]]))
+from scipy.spatial import cKDTree as _KD
+_rp=np.r_[DOWN,OUTR];_d,_=_KD(_rp).query(np.stack([X.ravel(),Z.ravel()],1));DR=_d.reshape(X.shape)
+DR=np.minimum(DR,np.maximum(0,(np.hypot((X-LAKE[0])/LRX,(Z-LAKE[1])/LRZ)-1)*75))
+H=ground(X,Z)
+# ---------------- the river ----------------
 def hat(p): return np.array([H[gi(x,z)] for x,z in p])
 WL_up=np.minimum.accumulate(gaussian_filter(hat(UP),4)-1.3);WL_up[-14:]=WL_up[-15]   # level right to the lip
 LAKEL=float(min(1.0,H[gi(*LAKE)]-1.5))
@@ -115,22 +121,18 @@ def wet(x,z,pad=0.):
   d,i=riv.query([x,z]);return d<rivW[i]+pad or np.hypot((x-LAKE[0])/LRX,(z-LAKE[1])/LRZ)<1.08+pad/70
 def clear(x,z,r):
   return all(np.hypot(x-a,z-b)>r+c*.6 for a,b,c in FOOT)
-# -- the lookout: a terraced mesa on the shoulder, a stepped tower on top (the house goes here), two spires beside
-put('terraced_mesa',LK[0],LK[1],64,yaw=.35,sink=.16)
-put('stepped_plateau',LK[0]-4,LK[1]+2,46,yaw=.35+1.57,y=None,sink=0)
-INST[-1][2]=INST[0][2]+64*.74          # stand the tower on the mesa's top
-put('jagged_spire',LK[0]+58,LK[1]-38,86,yaw=.8,sink=.1)
-put('jagged_spire',LK[0]-56,LK[1]-48,74,yaw=2.4,sink=.1)
-for a,h,nm in((2.6,26,'cluster_big'),(3.4,30,'mtn_cliff'),(4.3,24,'stepped_ramp'),(5.2,22,'cluster'),(0.2,20,'rock_formation'),(1.95,18,'cluster')):
-  put(nm,LK[0]+math.cos(a)*62,LK[1]+math.sin(a)*58,h,sink=.2)
+# -- the lookout: the big faceted mountain (Amethyst Ridge, summit cut level for the house), two spires beside it
+put('lookout_mtn',LK[0],LK[1],150,yaw=.5,sink=.06,stretch=(.56,.56))
+put('jagged_spire',LK[0]+150,LK[1]+40,64,yaw=.8,sink=.1)
+put('jagged_spire',LK[0]+128,LK[1]+88,52,yaw=2.4,sink=.1)
 for k in range(10):
   a=rng.uniform(0,6.283)
   if math.cos(a-math.atan2(SE[1],SE[0]))>.75: continue
-  put(['cluster','rock_formation','stepped_ramp','silent_mesa','cluster_big'][k%5],LK[0]+math.cos(a)*rng.uniform(75,105),LK[1]+math.sin(a)*rng.uniform(70,100),rng.uniform(10,22),sink=.2)
+  put(['cluster','rock_formation','stepped_ramp','silent_mesa','cluster_big'][k%5],LK[0]+math.cos(a)*rng.uniform(150,185),LK[1]+math.sin(a)*rng.uniform(145,180),rng.uniform(10,22),sink=.2)
 nlook=len(INST)
 # -- the plateau's cliff: pieces along the lip, faces turned to the valley
 lipdir=(LIPB-LIPA)/np.linalg.norm(LIPB-LIPA);face=math.atan2(-LIPN[1],-LIPN[0])
-LL=np.linalg.norm(LIPB-LIPA)
+LL=np.linalg.norm(LIPB-LIPA);c0=len(INST)
 for k,f in enumerate(np.linspace(.0,1.0,9)):
   nm=['tall_mesa','mtn_cliff','stepped_plateau','sunset_cliffs','tall_mesa','mtn_cliff','stepped_ramp','tall_mesa','cluster_big'][k]
   h=PLAT*rng.uniform(1.0,1.18);half=KIT[nm]['w']*h/2
@@ -140,15 +142,15 @@ for k,f in enumerate(np.linspace(.0,1.0,9)):
 for sd in(-1,1):                                           # two tall blocks frame the fall
   h=PLAT*1.12;p=LP+lipdir*sd*(11+KIT['tall_mesa']['w']*h/2)+LIPN*4
   put('tall_mesa',p[0],p[1],h,yaw=face+sd*.15,sink=.05)
-FOOT.append((LP[0]-LIPN[0]*20,LP[1]-LIPN[1]*20,30))      # nothing else lands on the fall or the pool
+c1=len(INST);FOOT.append((LP[0]-LIPN[0]*20,LP[1]-LIPN[1]*20,30))      # nothing else lands on the fall or the pool
 # -- peaks along the ridges round the edge (none as high as the lookout)
-TOP_LIMIT=INST[1][2]+46-10
+TOP_LIMIT=INST[0][2]+150-30
 peaks=[n for n in KN if KIT[n]['kind'] in('peak','ridge')]
 for k in range(70):
   for _ in range(80):
     a=rng.uniform(0,6.283);r=rng.uniform(.55,.92)*HALF/max(abs(math.cos(a)),abs(math.sin(a)))**.15
     x,z=r*math.cos(a),r*math.sin(a)
-    if abs(x)<HALF-25 and abs(z)<HALF-25 and not wet(x,z,30) and clear(x,z,8) and np.hypot(x-LK[0],z-LK[1])>170: break
+    if abs(x)<HALF-25 and abs(z)<HALF-25 and not wet(x,z,30) and clear(x,z,8) and np.hypot(x-LK[0],z-LK[1])>230: break
   north=max(0,-math.sin(a));g=H[gi(x,z)]
   h=max(18,min(rng.uniform(40,70)+30*north,TOP_LIMIT-g+14));put(peaks[rng.integers(len(peaks))],x,z,h,sink=.22,stretch=(rng.uniform(.9,1.3),rng.uniform(.9,1.3)))
 # -- outcrops on the valley floor
@@ -156,7 +158,7 @@ mid=[n for n in KN if KIT[n]['kind'] in('cluster','mesa','cliff','block','basin'
 for k in range(26):
   for _ in range(100):
     x,z=rng.uniform(-HALF*.75,HALF*.75,2)
-    if not wet(x,z,18) and clear(x,z,20) and np.hypot(x-LK[0],z-LK[1])>120 and np.hypot(x-40,z-300)>40: break
+    if not wet(x,z,18) and clear(x,z,20) and np.hypot(x-LK[0],z-LK[1])>200 and np.hypot(x-40,z-300)>40: break
   put(mid[rng.integers(len(mid))],x,z,rng.uniform(9,26),sink=.18)
 # -- an arch over the river
 ia=int(len(DOWN)*.55);p=DOWN[ia];tg=DOWN[ia+3]-DOWN[ia-3];put('stone_arch',p[0],p[1],24,yaw=math.atan2(tg[1],tg[0])+math.pi/2,y=float(WL_dn[ia])-3.5)
@@ -175,13 +177,28 @@ for k in range(30):
     if not wet(x,z,4) and clear(x,z,6): break
   for j in range(int(rng.integers(1,4))):
     put(small[rng.integers(len(small))],x+rng.uniform(-6,6),z+rng.uniform(-6,6),rng.uniform(1.5,4.5),sink=.25)
+FOCUS=True          # step 1: the big mountain on its own
+if FOCUS: INST=INST[:1]+INST[c0:c1];FOOT=FOOT[:1]+FOOT[c0:c1]
 print('rock instances',len(INST),'tris',sum(len(kit_tris(i[0])) for i in INST))
 # ---------------- the house: on the highest point of the tower ----------------
 def world_tris(inst):
   nm,x,y,z,yaw,sx,sy,sz=inst;T=kit_tris(nm).copy();c,s=math.cos(yaw),math.sin(yaw)
   lx,ly,lz=T[...,0]*sx,T[...,1]*sy,T[...,2]*sz
   return np.stack([x+lx*c-lz*s,y+ly,z+lx*s+lz*c],-1)
-TW=world_tris(INST[1]);top=TW[...,1].max()
+TW=world_tris(INST[0]);top=TW[...,1].max()
+# snow banked up the mountain's foot, so it grows out of the snowfield instead of standing on it
+RM=np.full(H.shape,-1e9)
+for tri in TW:
+  a,b,c=tri;x0,x1=int(np.floor((tri[:,0].min()+HALF)/CELL)),int(np.ceil((tri[:,0].max()+HALF)/CELL));z0,z1=int(np.floor((tri[:,2].min()+HALF)/CELL)),int(np.ceil((tri[:,2].max()+HALF)/CELL))
+  x0,z0=max(x0,0),max(z0,0);x1,z1=min(x1,N),min(z1,N)
+  if x1<x0 or z1<z0: continue
+  XX,ZZ=np.meshgrid(gx[x0:x1+1],gx[z0:z1+1]);d=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2])
+  if abs(d)<1e-9: continue
+  l1=((b[2]-c[2])*(XX-c[0])+(c[0]-b[0])*(ZZ-c[2]))/d;l2=((c[2]-a[2])*(XX-c[0])+(a[0]-c[0])*(ZZ-c[2]))/d;l3=1-l1-l2;m=(l1>=-.01)&(l2>=-.01)&(l3>=-.01)
+  sub=RM[z0:z1+1,x0:x1+1];y=l1*a[1]+l2*b[1]+l3*c[1];sub[m]=np.maximum(sub[m],y[m])
+INSIDE=RM>-1e8;base0=gaussian_filter(np.where(INSIDE,np.nan_to_num(H),H),1)
+SKIRT=gaussian_filter(np.where(INSIDE,np.minimum(RM,H+16+8*fbm(X,Z,1/60.)),H),4.5)
+H=np.where(np.hypot(X-LK[0],Z-LK[1])<260,np.maximum(H,SKIRT-1.2),H)
 cand=TW.reshape(-1,3);hi=cand[cand[:,1]>top-3]
 HX,HZ=float(hi[:,0].mean()),float(hi[:,2].mean())
 nT=np.cross(TW[:,1]-TW[:,0],TW[:,2]-TW[:,0]);up=nT[:,1]/(np.linalg.norm(nT,axis=1)+1e-9)
@@ -194,7 +211,7 @@ def topAt(x,z):
     if min(l1,l2,l3)>=-.01: best=max(best,l1*a[1]+l2*b[1]+l3*c[1])
   return best
 HY=max(topAt(HX+dx,HZ+dz) for dx in(-3,0,3) for dz in(-3,0,3))
-print('house at %.1f %.1f %.1f (highest rock elsewhere %.1f)'%(HX,HY,HZ,max(world_tris(i)[...,1].max() for i in INST[2:])))
+print('house at %.1f %.1f %.1f (highest rock elsewhere %.1f)'%(HX,HY,HZ,max([world_tris(i)[...,1].max() for i in INST[1:]] or [0])))
 def cabin():   # the lookout cabin, unchanged from v2
   T=[];C=[]
   def quad(a,b,c_,d,col): T.extend([a,b,c_,a,c_,d]);C.extend([col]*6)
@@ -294,7 +311,7 @@ TYPES=['pine_a','pine_b','pine_c','stones_a','stones_b','log','stump','branch','
 gy,gxx=np.gradient(gaussian_filter(H,1.2),CELL);SLOPE=np.hypot(gy,gxx)
 FT=cKDTree(np.array([(a,b) for a,b,c in FOOT]));FR=np.array([c for a,b,c in FOOT])
 props=[];tries=0
-while len(props)<950 and tries<200000:
+while len(props)<(0 if FOCUS else 950) and tries<200000:
   tries+=1;x,z=rng.uniform(-HALF+6,HALF-6,2);i,j=gi(x,z)
   if SLOPE[i,j]>.55 or wet(x,z,5): continue
   near=FT.query_ball_point([x,z],90)

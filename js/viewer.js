@@ -126,17 +126,20 @@ function colMesh(pos,col){const n=pos.length/9,out=new Float32Array(n*3*9);
  for(let t=0;t<n;t++){const o=t*9,ax=pos[o],ay=pos[o+1],az=pos[o+2],ux=pos[o+3]-ax,uy=pos[o+4]-ay,uz=pos[o+5]-az,vx=pos[o+6]-ax,vy=pos[o+7]-ay,vz=pos[o+8]-az;
   let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;if(ny<-.0)/* keep faces lit from above when wound the other way */{}
   for(let k=0;k<3;k++){const q=t*27+k*9;out[q]=pos[o+k*3];out[q+1]=pos[o+k*3+1];out[q+2]=pos[o+k*3+2];out[q+3]=nx;out[q+4]=ny;out[q+5]=nz;out[q+6]=col[t*9+k*3];out[q+7]=col[t*9+k*3+1];out[q+8]=col[t*9+k*3+2]}}
- const M={n:n*3};M.vao=gl.createVertexArray();gl.bindVertexArray(M.vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,out,gl.STATIC_DRAW);
+ const M={n:n*3};M.vao=gl.createVertexArray();gl.bindVertexArray(M.vao);const b=gl.createBuffer();M.buf=b;gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,out,gl.STATIC_DRAW);
  [[0,3,0],[1,3,12],[2,3,24]].forEach(([l,k,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,k,gl.FLOAT,false,36,o)});return M}
 /* ======================= THE MAP ======================= */
-const MD=window.MAPDATA,HALF=MD.half,CELL=MD.cell,NN=MD.n,HT=b64f(MD.h,Float32Array),MAT=b64f(MD.mat,Uint8Array);
+const MD=window.MAPDATA;MD.house0=Object.assign({},MD.house);
+/* a level saved by the editor (in this browser) replaces the map file's ground, rocks, trees and house position */
+const LKEY='tle_threefingers_level_v1';try{const L=JSON.parse(localStorage.getItem(LKEY)||'null');if(L&&L.n===MD.n&&L.half===MD.half){MD.h=L.h;MD.inst=L.inst;MD.props=L.props;Object.assign(MD.house,L.house);MD.fromSave=1}}catch(e){}
+const HALF=MD.half,CELL=MD.cell,NN=MD.n,HT=b64f(MD.h,Float32Array),MAT=b64f(MD.mat,Uint8Array);
 const st=MD.start,pth=b64f(MD.path,Float32Array);
 const hAt=(i,j)=>HT[Math.max(0,Math.min(NN,j))*(NN+1)+Math.max(0,Math.min(NN,i))];
 /* the ground exactly as drawn: each 1.5 m cell is two triangles split corner (0,0)-(1,1) */
 function terrH(x,z){const fx=(x+HALF)/CELL,fz=(z+HALF)/CELL;let i=Math.floor(fx),j=Math.floor(fz);i=Math.max(0,Math.min(NN-1,i));j=Math.max(0,Math.min(NN-1,j));const u=fx-i,v=fz-j;
  const h00=hAt(i,j),h10=hAt(i+1,j),h01=hAt(i,j+1),h11=hAt(i+1,j+1);return u>=v?h00+(h10-h00)*u+(h11-h10)*v:h00+(h01-h00)*v+(h11-h01)*u}
 /* colours from the concept art: snow on every face that looks up, mauve-brown rock on the steep ones */
-const SNOW=[.82,.83,.9],ROCK=[.5,.43,.44],ROCKD=[.4,.34,.38];
+const SNOW=[.86,.88,.96],ROCK=[.5,.43,.44],ROCKD=[.4,.34,.38];
 const jit=(i,j,k)=>{const s=Math.sin(i*127.1+j*311.7+k*74.7)*43758.5453;return s-Math.floor(s)};
 /* snow or rock is decided on a smoothed copy of the ground, so snow lies in whole patches instead of speckling */
 const HS_=(()=>{let a=Float32Array.from(HT);const n=NN+1;for(let pass=0;pass<3;pass++){const b=new Float32Array(a.length);for(let j=0;j<n;j++)for(let i=0;i<n;i++){let s=0,c=0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const ii=i+di,jj=j+dj;if(ii>=0&&jj>=0&&ii<n&&jj<n){s+=a[jj*n+ii];c++}}b[j*n+i]=s/c}a=b}return a})();
@@ -154,14 +157,18 @@ function faceCol(p,q,r,h,out,o,far){const ux=q[0]-p[0],uy=q[1]-p[1],uz=q[2]-p[2]
  if(sn){c=SNOW;f=.975+fh*.04}else{c=far?[.5,.46,.56]:lowN(cx/14,cz/14)<.4?ROCKD:ROCK;f=.9+fh*.16}
  for(let v=0;v<3;v++){out[o+v*3]=c[0]*f;out[o+v*3+1]=c[1]*f;out[o+v*3+2]=c[2]*f}}
 /* the ground: smooth snow (shared vertices, smooth normals), not facets */
-let TERR,SKIRT;{const n=NN+1,V=new Float32Array(n*n*9),I=new Uint32Array(NN*NN*6);
- for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=(j*n+i)*9,h=hAt(i,j),x=-HALF+i*CELL,z=-HALF+j*CELL;
+let TERR,SKIRT,TV,TVB;
+function terrVert(i,j){const n=NN+1,k=(j*n+i)*9,h=hAt(i,j),x=-HALF+i*CELL,z=-HALF+j*CELL;
   const dx=(hAt(i+1,j)-hAt(i-1,j))/(2*CELL),dz=(hAt(i,j+1)-hAt(i,j-1))/(2*CELL);let nx=-dx,ny=1,nz=-dz;const l=Math.hypot(nx,ny,nz);
-  V[k]=x;V[k+1]=h;V[k+2]=z;V[k+3]=nx/l;V[k+4]=ny/l;V[k+5]=nz/l;
+  TV[k]=x;TV[k+1]=h;TV[k+2]=z;TV[k+3]=nx/l;TV[k+4]=ny/l;TV[k+5]=nz/l;
   const sl=Math.hypot(dx,dz),r=Math.min(1,Math.max(0,(sl-1.0)/.6)),f=.965+lowN(x/70,z/70)*.05;
-  for(let q=0;q<3;q++)V[k+6+q]=(SNOW[q]*(1-r)+ROCKD[q]*r)*f}
+  for(let q=0;q<3;q++)TV[k+6+q]=(SNOW[q]*(1-r)+ROCKD[q]*r)*f}
+function updateTerr(j0,j1){const n=NN+1;j0=Math.max(0,j0);j1=Math.min(NN,j1);for(let j=j0;j<=j1;j++)for(let i=0;i<n;i++)terrVert(i,j);
+ gl.bindBuffer(gl.ARRAY_BUFFER,TVB);gl.bufferSubData(gl.ARRAY_BUFFER,j0*n*36,TV,j0*n*9,(j1-j0+1)*n*9)}
+{const n=NN+1,I=new Uint32Array(NN*NN*6);TV=new Float32Array(n*n*9);const V=TV;
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++)terrVert(i,j);
  let o=0;for(let j=0;j<NN;j++)for(let i=0;i<NN;i++){const a=j*n+i,b=a+1,c=a+n+1,d=a+n;I[o++]=a;I[o++]=c;I[o++]=b;I[o++]=a;I[o++]=d;I[o++]=c}
- TERR={n:I.length,ix:1};TERR.vao=gl.createVertexArray();gl.bindVertexArray(TERR.vao);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,V,gl.STATIC_DRAW);
+ TERR={n:I.length,ix:1};TERR.vao=gl.createVertexArray();gl.bindVertexArray(TERR.vao);const vb=gl.createBuffer();TVB=vb;gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,V,gl.DYNAMIC_DRAW);
  [[0,0],[1,12],[2,24]].forEach(([l,off])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,36,off)});
  const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);gl.bindVertexArray(null);
  const SK=[];const sk_=(x0,z0,x1,z1,h0,h1)=>{const a=[x0,h0,z0],b=[x1,h1,z1],c=[x1,-40,z1],d=[x0,-40,z0];SK.push(...a,...c,...b,...a,...d,...c)};
@@ -172,21 +179,23 @@ let TERR,SKIRT;{const n=NN+1,V=new Float32Array(n*n*9),I=new Uint32Array(NN*NN*6
 /* rock: the kit pieces (models/rockkit.js) placed by the map; snow caps on top, mauve-brown rock on the rest.
    Every face that looks up is also laid on a 1 m grid, so you can stand on the rocks. */
 let BOULM=null,RK=null;const RKS=1,RKN=Math.round(2*HALF*RKS)+1;
-if(MD.inst&&window.ROCKKIT){const KT={};for(const k in ROCKKIT)KT[k]={r:b64f(ROCKKIT[k].r,Float32Array),c:b64f(ROCKKIT[k].c,Float32Array)};
- let tot=0;for(const I of MD.inst){const k=KT[I[0]];tot+=k.r.length+k.c.length}
- const p=new Float32Array(tot),col=new Float32Array(tot);RK=new Float32Array(RKN*RKN).fill(-1e9);let o=0,ii=0;
- for(const I of MD.inst){const [nm,x,y,z,yaw,sx,sy,sz]=I,k=KT[nm],c=Math.cos(yaw),s=Math.sin(yaw);ii++;
+const KT={};if(window.ROCKKIT)for(const k in ROCKKIT)KT[k]={r:b64f(ROCKKIT[k].r,Float32Array),c:b64f(ROCKKIT[k].c,Float32Array)};
+function buildRocks(raster=true){if(!MD.inst)return;
+ let tot=0;for(const I of MD.inst){const k=KT[I[0]];if(!k)continue;tot+=k.r.length+k.c.length}
+ const p=new Float32Array(tot),col=new Float32Array(tot);if(raster)RK=new Float32Array(RKN*RKN).fill(-1e9);let o=0,ii=0;
+ for(const I of MD.inst){const [nm,x,y,z,yaw,sx,sy,sz]=I,k=KT[nm];if(!k)continue;const c=Math.cos(yaw),s=Math.sin(yaw);ii++;
   for(const [src,cap] of [[k.r,0],[k.c,1]])for(let t=0;t<src.length;t+=9){
    for(let q=0;q<3;q++){const lx=src[t+q*3]*sx,ly=src[t+q*3+1]*sy,lz=src[t+q*3+2]*sz;p[o+q*3]=x+lx*c-lz*s;p[o+q*3+1]=y+ly;p[o+q*3+2]=z+lx*s+lz*c}
    const ux=p[o+3]-p[o],uy=p[o+4]-p[o+1],uz=p[o+5]-p[o+2],vx=p[o+6]-p[o],vy=p[o+7]-p[o+1],vz=p[o+8]-p[o+2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
-   const tone=jit(Math.round(nx*5)+ii*3,Math.round(nz*5),Math.round(ny*5)),sn=cap||ny>.9,cc=sn?SNOW:(tone<.35?ROCKD:ROCK),f=sn?.98+tone*.03:.86+tone*.22;
+   const tone=jit(Math.round(nx*5)+ii*3,Math.round(nz*5),Math.round(ny*5)),sn=cap||ny>.7+(tone-.5)*.14,cc=sn?SNOW:(tone<.35?ROCKD:ROCK),f=sn?.98+tone*.03:.86+tone*.22;
    for(let q=0;q<3;q++){col[o+q*3]=cc[0]*f;col[o+q*3+1]=cc[1]*f;col[o+q*3+2]=cc[2]*f}
-   if(ny>.02){const ax=p[o],ay=p[o+1],az=p[o+2],bx=p[o+3],by=p[o+4],bz=p[o+5],cx=p[o+6],cy=p[o+7],cz=p[o+8];const d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)>1e-9){
+   if(raster&&ny>.02){const ax=p[o],ay=p[o+1],az=p[o+2],bx=p[o+3],by=p[o+4],bz=p[o+5],cx=p[o+6],cy=p[o+7],cz=p[o+8];const d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)>1e-9){
     const i0=Math.max(0,Math.floor((Math.min(ax,bx,cx)+HALF)*RKS)),i1=Math.min(RKN-1,Math.ceil((Math.max(ax,bx,cx)+HALF)*RKS)),j0=Math.max(0,Math.floor((Math.min(az,bz,cz)+HALF)*RKS)),j1=Math.min(RKN-1,Math.ceil((Math.max(az,bz,cz)+HALF)*RKS));
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const X=i/RKS-HALF,Z=j/RKS-HALF,l1=((bz-cz)*(X-cx)+(cx-bx)*(Z-cz))/d,l2=((cz-az)*(X-cx)+(ax-cx)*(Z-cz))/d,l3=1-l1-l2;
      if(l1>=-.02&&l2>=-.02&&l3>=-.02){const yy=l1*ay+l2*by+l3*cy,k2=j*RKN+i;if(yy>RK[k2])RK[k2]=yy}}}}
    o+=9}}
- BOULM=colMesh(p,col)}
+ if(BOULM){gl.deleteVertexArray(BOULM.vao);gl.deleteBuffer(BOULM.buf)}BOULM=colMesh(p,col)}
+buildRocks();
 function rockAt(x,z){if(!RK)return -1e9;const i=Math.round((x+HALF)*RKS),j=Math.round((z+HALF)*RKS);if(i<0||j<0||i>=RKN||j>=RKN)return -1e9;return RK[j*RKN+i]}
 /* water: its own shader. River and lake: deep blue-green in the middle, clear and pale over the shallows,
    ripples that run downstream, sun glints, the sky reflected at low angles, foam along the banks.
@@ -234,7 +243,11 @@ let BACK=null;if(MD.outer){const O=MD.outer,OV=b64f(O.v,Float32Array),OT=b64f(O.
  /* wind every facet upward */for(let t=0;t<OT.length/3;t++){const o=t*9,ux=p[o+3]-p[o],uz=p[o+5]-p[o+2],vx=p[o+6]-p[o],vz=p[o+8]-p[o+2];if(ux*vz-uz*vx>0){for(let k=0;k<3;k++){const a=p[o+3+k];p[o+3+k]=p[o+6+k];p[o+6+k]=a}}}
  const col=new Float32Array(p.length);for(let t=0;t<p.length/9;t++){const P_=i=>[p[t*9+i*3],p[t*9+i*3+1],p[t*9+i*3+2]];faceCol(P_(0),P_(1),P_(2),jit(t,3,1),col,t*9,1)}BACK=colMesh(p,col)}
 /* the lookout */
-let HOUSE;{const p=b64f(MD.houseTris,Float32Array),c=b64f(MD.houseCol,Uint8Array),col=new Float32Array(p.length);for(let t=0;t<c.length;t++){const cc=MD.housePal[c[t]];col.set(c[t]===2?[1.55,1.08,.55]:[cc[0]/255,cc[1]/255,cc[2]/255],t*3)}HOUSE=colMesh(p,col)}   /* the windows glow warm */
+let HOUSE;const HP0=b64f(MD.houseTris,Float32Array);
+function buildHouse(){const H0=MD.house0,H1=MD.house,c0=Math.cos(H0.ang),s0=Math.sin(H0.ang),c1=Math.cos(H1.ang),s1=Math.sin(H1.ang),p=new Float32Array(HP0.length);
+ for(let k=0;k<p.length;k+=3){const dx=HP0[k]-H0.x,dz=HP0[k+2]-H0.z,lx=dx*c0+dz*s0,lz=-dx*s0+dz*c0;p[k]=H1.x+lx*c1-lz*s1;p[k+1]=HP0[k+1]-H0.y+H1.y;p[k+2]=H1.z+lx*s1+lz*c1}
+ const c=b64f(MD.houseCol,Uint8Array),col=new Float32Array(p.length);for(let t=0;t<c.length;t++){const cc=MD.housePal[c[t]];col.set(c[t]===2?[1.55,1.08,.55]:[cc[0]/255,cc[1]/255,cc[2]/255],t*3)}
+ if(HOUSE){gl.deleteVertexArray(HOUSE.vao);gl.deleteBuffer(HOUSE.buf)}HOUSE=colMesh(p,col)}buildHouse();   /* the windows glow warm */
 /* the path: its own smooth strip laid on the ground (so its edges are clean lines, not the ground grid), darker edges */
 let PATHM;{const P=[],Cc=[],n=pth.length/3,PW=MD.pathw||1.9,col=[.76,.67,.6],edge=[.84,.81,.85];const L=[],R=[],LE=[],RE=[];
  for(let i=0;i<n;i++){const a=Math.max(0,i-1),b=Math.min(n-1,i+1),dx=pth[b*3]-pth[a*3],dz=pth[b*3+1]-pth[a*3+1],l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l,x=pth[i*3],z=pth[i*3+1];
@@ -272,7 +285,7 @@ const CHIM=[MD.house.x,MD.house.y+MD.house.deckY+2.7+1.7+.35,MD.house.z];
 /* props */
 const PT=MD.types.map(t=>window.PROPDATA&&PROPDATA[t]?loadSoup(PROPDATA[t]):null);
 /* the house, as the walker sees it: a deck floor, two steps, the cabin and the railing are solid */
-const HS=MD.house,hc=Math.cos(HS.ang),hs=Math.sin(HS.ang);
+const HS=MD.house;let hc=Math.cos(HS.ang),hs=Math.sin(HS.ang);
 const toHouse=(x,z)=>{const dx=x-HS.x,dz=z-HS.z;return[dx*hc+dz*hs,-dx*hs+dz*hc]};
 function floorAt(x,z){let g=Math.max(terrH(x,z),rockAt(x,z));const [lx,lz]=toHouse(x,z),D=HS.deck/2;
  if(Math.abs(lx)<=D&&Math.abs(lz)<=D)g=Math.max(g,HS.y+HS.deckY);
@@ -306,21 +319,21 @@ const C={x:st[0],y:st[1]+1.62,z:st[2],yaw:Math.atan2(-dx0,-dz0),pitch:-.02,spd:2
 /* start flying above the valley, looking at the lookout and the peaks */{const lx=MD.house?MD.house.x??MD.house[0]:0,lz=MD.house?MD.house.z??MD.house[2]:0;C.x=60;C.z=310;C.y=terrH(60,310)+40;C.yaw=Math.atan2(-(lx-60),-(lz-310));C.pitch=.0}
 const B={x:st[0],y:floorAt(st[0],st[2]),z:st[2],vx:0,vz:0,vy:0,ground:true,eye:1.62,bob:0,bobA:0,fov:70,dip:0};
 const K={};let LOCK=false,LT=0,FLY=true;
-const LIGHTS=[{n:'Winter afternoon',sun:[.66,.4,.44],sc:[.98,.74,.54],amb:[.44,.46,.68],top:[.44,.52,.84],hor:[.9,.82,.9],fog:[.76,.76,.89]},
+const LIGHTS=[{n:'Winter afternoon',sun:[.66,.4,.44],sc:[.92,.8,.66],amb:[.42,.47,.72],top:[.44,.52,.84],hor:[.9,.82,.9],fog:[.76,.76,.89]},
  {n:'Golden hour',sun:[-.55,.32,-.45],sc:[.85,.6,.42],amb:[.46,.44,.58],top:[.44,.5,.78],hor:[.96,.78,.7],fog:[.78,.72,.8]},
  {n:'Night',sun:[-.3,.6,.4],sc:[.2,.24,.36],amb:[.13,.15,.25],top:[.03,.05,.12],hor:[.1,.13,.22],fog:[.08,.1,.17]}];
 function toggleFly(){FLY=!FLY;B.vy=0;if(!FLY){B.x=C.x;B.z=C.z;B.y=floorAt(C.x,C.z);B.vx=B.vz=0}else{C.y=Math.max(C.y,B.y+B.eye+6)}}
 {const fb=document.createElement('button');fb.id='flybtn';fb.style.cssText="position:fixed;right:12px;top:10px;padding:8px 14px;font:15px 'RS',sans-serif;color:#ffd040;background:rgba(30,26,20,.75);border:1px solid #8a7550;border-radius:4px;cursor:pointer;z-index:5";
  fb.onclick=e=>{e.stopPropagation();toggleFly();fb.blur()};document.body.appendChild(fb);setInterval(()=>{fb.textContent=FLY?'Walk (V)':'Fly (V)'},150)}
-addEventListener('keydown',e=>{K[e.code]=1;if(e.code==='KeyV'||e.code==='KeyF')toggleFly();
+addEventListener('keydown',e=>{K[e.code]=1;if(window.__edOn&&__edOn())return;if(e.code==='KeyV'||e.code==='KeyF')toggleFly();
  if(e.code==='KeyL')LT=(LT+1)%LIGHTS.length;if(e.code==='KeyG')for(const m of SHOW)if(m.M.anims){m.ai=(m.ai+1)%animList(m).length;m.at=0}
  if(e.code==='KeyT'){B.x=st[0];B.z=st[2];B.y=floorAt(B.x,B.z);B.vx=B.vz=0}
  if(e.code==='KeyH'){const ang=HS.ang;B.x=HS.x+Math.cos(ang)*(HS.deck/2+1.6);B.z=HS.z+Math.sin(ang)*(HS.deck/2+1.6);B.y=floorAt(B.x,B.z);C.yaw=Math.atan2(Math.cos(ang),Math.sin(ang));B.vx=B.vz=0}
  if(e.code==='Space')e.preventDefault()});
 addEventListener('keyup',e=>{K[e.code]=0});
-cvs.addEventListener('click',()=>cvs.requestPointerLock());document.addEventListener('pointerlockchange',()=>{LOCK=document.pointerLockElement===cvs});
+cvs.addEventListener('click',()=>{if(window.__edOn&&__edOn())return;cvs.requestPointerLock()});document.addEventListener('pointerlockchange',()=>{LOCK=document.pointerLockElement===cvs});
 addEventListener('mousemove',e=>{if(!LOCK)return;C.yaw-=e.movementX*.0022;C.pitch=Math.max(-1.45,Math.min(1.45,C.pitch-e.movementY*.0022))});
-addEventListener('wheel',e=>{C.spd=Math.max(1,Math.min(80,C.spd*(e.deltaY>0?.85:1.18)))},{passive:true});
+addEventListener('wheel',e=>{if(window.__edOn&&__edOn())return;C.spd=Math.max(1,Math.min(80,C.spd*(e.deltaY>0?.85:1.18)))},{passive:true});
 /* walking: you speed up and slow down instead of snapping, follow the ground smoothly, can't climb anything steeper
    than about 45 degrees (the path is the way up), step up small ledges, and the camera sways with your stride */
 const WALK=2.7,RUN=6.4,STEP=.42,MAXSLOPE=1.0;
@@ -358,7 +371,7 @@ function resize(){const r=Math.min(2,devicePixelRatio||1);cvs.width=innerWidth*r
 /* ---------- loop ---------- */
 let last=performance.now(),fpsA=60;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;fpsA+=(1/Math.max(dt,1e-3)-fpsA)*.05;
- if(FLY){const s=C.spd*(K.KeyR?4:1)*dt,fx=-Math.sin(C.yaw),fz=-Math.cos(C.yaw);
+ if(ED.on)ED.cam(dt);else if(FLY){const s=C.spd*(K.KeyR?4:1)*dt,fx=-Math.sin(C.yaw),fz=-Math.cos(C.yaw);
   const cp=Math.cos(C.pitch),sp=Math.sin(C.pitch);if(K.KeyW){C.x+=fx*s*cp;C.z+=fz*s*cp;C.y+=sp*s}if(K.KeyS){C.x-=fx*s*cp;C.z-=fz*s*cp;C.y-=sp*s}if(K.KeyA){C.x+=fz*s;C.z-=fx*s}if(K.KeyD){C.x-=fz*s;C.z+=fx*s}
   if(K.Space||K.KeyE)C.y+=s;if(K.ShiftLeft||K.ShiftRight||K.KeyC||K.KeyQ)C.y-=s;C.y=Math.max(floorAt(C.x,C.z)+.3,Math.min(C.y,900));C.x=Math.max(-1400,Math.min(1400,C.x));C.z=Math.max(-1400,Math.min(1400,C.z));B.fov=70}
  else walk(dt);
@@ -368,7 +381,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;fpsA+=(1/Math
   gl.useProgram(PD.p);gl.uniformMatrix4fv(PD.u.uL,false,SM.L);for(const M of[TERR,BOULM,HOUSE]){if(!M)continue;gl.bindVertexArray(M.vao);if(M.ix)gl.drawElements(gl.TRIANGLES,M.n,gl.UNSIGNED_INT,0);else gl.drawArrays(gl.TRIANGLES,0,M.n)}
   gl.useProgram(PDM.p);gl.uniformMatrix4fv(PDM.u.uL,false,SM.L);for(const p of MD.props){const M=PT[p[0]];if(!M||!M.ready)continue;gl.uniform3fv(PDM.u.uPos,[p[1],p[2],p[3]]);gl.uniform2fv(PDM.u.uRot,[Math.cos(p[4]),Math.sin(p[4])]);gl.uniform1f(PDM.u.uScale,p[5]);gl.bindVertexArray(M.vao);gl.drawArrays(gl.TRIANGLES,0,M.n)}
   gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(!PT.every(M=>!M||M.ready))SM.lt=-1}
- gl.viewport(0,0,cvs.width,cvs.height);const PR=persp(B.fov*Math.PI/180,cvs.width/cvs.height,.08,2500),VP=mul(PR,view());
+ gl.viewport(0,0,cvs.width,cvs.height);const PR=persp(B.fov*Math.PI/180,cvs.width/cvs.height,.08,2500),VP=mul(PR,view());ED.VP=VP;
  gl.clearColor(...Lt.fog,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.disable(gl.DEPTH_TEST);gl.useProgram(PS.p);gl.uniformMatrix4fv(PS.u.uIVP,false,inv(mul(PR,(()=>{const v=view();v[12]=v[13]=v[14]=0;return v})())));gl.uniform3fv(PS.u.uSun,sun);gl.uniform3fv(PS.u.uTop,Lt.top);gl.uniform3fv(PS.u.uHor,Lt.hor);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
@@ -388,8 +401,127 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;fpsA+=(1/Math
   gl.uniform3fv(PK.u.uPos,[m.x,floorAt(m.x,m.z)-M.y0*m.h/M.h,m.z]);const yw=m.yaw+(m.yawOff||0);gl.uniform2fv(PK.u.uRot,[Math.cos(yw),Math.sin(yw)]);gl.uniform1f(PK.u.uScale,m.h/M.h);gl.bindVertexArray(M.vao);gl.drawArrays(gl.TRIANGLES,0,M.n)}
  if(WATERM){gl.useProgram(PW.p);com(PW);gl.uniform1f(PW.u.uT,now/1000);gl.uniform3fv(PW.u.uSky,Lt.hor);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   gl.bindVertexArray(WATERM.vao);gl.drawArrays(gl.TRIANGLES,0,WATERM.n);gl.depthMask(true);gl.disable(gl.BLEND)}
+ ED.overlay();
  const hp=floorAt(C.x,C.z);
- document.getElementById('hud').innerHTML=`<b>Three Fingers</b> · ${Lt.n} · ${FLY?'flying':'on foot'} · ${Math.round(FLY?C.y:B.y)} m up · ${Math.round(fpsA)} fps<br><small>${!LOCK?(FLY?'Flying · ':'')+'Click to look around (WASD moves now)':FLY?'WASD fly where you look · Space/E up · Shift/C/Q down · hold R fast · scroll speed · V or F walk · L light · Esc free mouse':'WASD walk · Shift run · Space jump · V or F fly · T trailhead · H lookout · L light · Esc free mouse'}</small>`;
+ document.getElementById('hud').innerHTML=`<b>Three Fingers</b> · ${Lt.n} · ${ED.on?'editing: '+ED.tool:FLY?'flying':'on foot'} · ${Math.round(FLY?C.y:B.y)} m up · ${Math.round(fpsA)} fps<br><small>${ED.on?'Hold right mouse to look · WASD move · Space/C up/down · Shift fast':!LOCK?(FLY?'Flying · ':'')+'Click to look around (WASD moves now)':FLY?'WASD fly where you look · Space/E up · Shift/C/Q down · hold R fast · scroll speed · V or F walk · L light · Esc free mouse':'WASD walk · Shift run · Space jump · V or F fly · T trailhead · H lookout · L light · Esc free mouse'}</small>`;
  requestAnimationFrame(loop)}
-requestAnimationFrame(loop);window.__viewer={step:walk,K,C,B,SHOW,LIGHTS,floorAt,terrH,MD,set L(v){LT=v},get FLY(){return FLY},set FLY(v){FLY=v}};
+/* ======================= MAP EDITOR (Tab) =======================
+   Fly the camera, place and shape the rocks, paint the ground, move the house. Saves in this browser;
+   Export gives a level file to send back so it can be built into the game. */
+window.__edOn=()=>ED.on;const ED={on:false,tool:'select',sel:null,kit:'lookout_mtn',size:30,brush:{r:24,s:.5},down:false,rmb:false,mx:0,my:0,dirty:0,last:0,VP:null,undo:[],flatY:null};
+const KITS=Object.keys(window.ROCKKIT||{});
+const b64enc=a=>{const u=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+ED.level=()=>({v:1,n:NN,half:HALF,h:b64enc(HT),inst:MD.inst,props:MD.props,house:{x:MD.house.x,y:MD.house.y,z:MD.house.z,ang:MD.house.ang}});
+ED.save=()=>{try{localStorage.setItem(LKEY,JSON.stringify(ED.level()));ED.dirty=0;ED.msg('Saved in this browser')}catch(e){ED.msg('Could not save: '+e.message)}};
+ED.snap=()=>{ED.undo.push({inst:JSON.stringify(MD.inst),props:JSON.stringify(MD.props),house:JSON.stringify(MD.house),h:HT.slice()});if(ED.undo.length>25)ED.undo.shift()};
+ED.restore=()=>{const u=ED.undo.pop();if(!u)return ED.msg('Nothing to undo');MD.inst=JSON.parse(u.inst);MD.props=JSON.parse(u.props);Object.assign(MD.house,JSON.parse(u.house));HT.set(u.h);
+ updateTerr(0,NN);buildRocks();houseMoved();ED.sel=null;ED.changed();ED.msg('Undone')};
+ED.changed=()=>{ED.dirty=1;SM.lt=-1};
+function houseMoved(){hc=Math.cos(HS.ang);hs=Math.sin(HS.ang);buildHouse();CHIM[0]=HS.x;CHIM[1]=HS.y+HS.deckY+2.7+1.7+.35;CHIM[2]=HS.z}
+/* ---------- the panel ---------- */
+const edp=document.createElement('div');edp.id='edpanel';
+edp.style.cssText="position:fixed;left:10px;top:58px;width:250px;max-height:calc(100% - 80px);overflow:auto;background:rgba(24,22,30,.86);border:1px solid #6b5f80;border-radius:6px;padding:10px;color:#eee;font:13px system-ui,sans-serif;display:none;z-index:6";
+const TOOLS=[['select','Select / move (click a rock, tree or house)'],['place','Place rock'],['tree','Place tree'],['raise','Raise ground'],['lower','Lower ground'],['smooth','Smooth ground'],['flatten','Flatten ground'],['house','Move house']];
+edp.innerHTML=`<div style="font-weight:600;color:#ffd040;margin-bottom:6px">Map editor <span style="float:right;color:#aaa;font-weight:400">Tab to close</span></div>
+<div id="edtools"></div>
+<div style="margin:8px 0 4px">Rock piece</div><select id="edkit" style="width:100%">${KITS.map(k=>`<option ${k===ED.kit?'selected':''}>${k}</option>`).join('')}</select>
+<div style="margin:8px 0 2px">New rock height <b id="edszv">${ED.size}</b> m</div><input id="edsz" type="range" min="1" max="200" value="${ED.size}" style="width:100%">
+<div style="margin:8px 0 2px">Brush size <b id="edbrv">${ED.brush.r}</b> m</div><input id="edbr" type="range" min="2" max="150" value="${ED.brush.r}" style="width:100%">
+<div style="margin:4px 0 2px">Brush strength <b id="edbsv">${ED.brush.s}</b></div><input id="edbs" type="range" min="5" max="100" value="${ED.brush.s*100}" style="width:100%">
+<div id="edsel" style="margin:8px 0;padding:6px;background:rgba(255,255,255,.06);border-radius:4px;min-height:34px">Nothing selected</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+<button id="edsave">Save</button><button id="edundo">Undo (Ctrl+Z)</button><button id="edexp">Export level</button><button id="edimp">Import level</button><button id="edreset" style="grid-column:span 2">Reset to the original map</button></div>
+<input id="edfile" type="file" accept=".json" style="display:none">
+<div id="edmsg" style="margin-top:6px;color:#9fd29f;min-height:16px"></div>
+<div style="margin-top:8px;color:#bbb;line-height:1.45">
+<b>Camera</b>: WASD move, Space up, C down, hold Shift fast, hold right mouse to look, scroll = speed<br>
+<b>Selected rock/tree</b>: drag to move · Q/E turn · scroll bigger/smaller · Alt+scroll taller/flatter · Shift+scroll wider/narrower · R/F up/down · Ctrl+D copy · Delete · Esc deselect<br>
+<b>Brushes</b>: hold left mouse and paint · [ ] size<br>
+Rivers and the lake are fixed for now.</div>`;
+document.body.appendChild(edp);
+const $=id=>document.getElementById(id);
+for(const [t,label] of TOOLS){const b=document.createElement('button');b.textContent=label.split(' (')[0];b.title=label;b.dataset.t=t;b.style.cssText='margin:2px;padding:4px 7px;font-size:12px';b.onclick=()=>{ED.tool=t;ED.updUI()};$('edtools').appendChild(b)}
+for(const b of edp.querySelectorAll('button'))b.style.cursor='pointer';
+$('edkit').onchange=e=>{ED.kit=e.target.value;ED.tool='place';ED.updUI()};
+$('edsz').oninput=e=>{ED.size=+e.target.value;$('edszv').textContent=ED.size};
+$('edbr').oninput=e=>{ED.brush.r=+e.target.value;$('edbrv').textContent=ED.brush.r};
+$('edbs').oninput=e=>{ED.brush.s=e.target.value/100;$('edbsv').textContent=ED.brush.s.toFixed(2)};
+$('edsave').onclick=()=>ED.save();$('edundo').onclick=()=>ED.restore();
+$('edexp').onclick=()=>{const blob=new Blob([JSON.stringify(ED.level())],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='three-fingers-level.json';a.click();ED.msg('Exported three-fingers-level.json')};
+$('edimp').onclick=()=>$('edfile').click();
+$('edfile').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const L=JSON.parse(t);if(L.n!==NN||L.half!==HALF)return ED.msg('That level is for a different map size');localStorage.setItem(LKEY,t);location.reload()})};
+$('edreset').onclick=()=>{if(confirm('Throw away your edits and go back to the original map?')){localStorage.removeItem(LKEY);location.reload()}};
+ED.msg=t=>{$('edmsg').textContent=t;clearTimeout(ED._mt);ED._mt=setTimeout(()=>$('edmsg').textContent='',3500)};
+ED.updUI=()=>{for(const b of $('edtools').children)b.style.background=b.dataset.t===ED.tool?'#ffd040':'';const s=ED.sel;
+ $('edsel').innerHTML=!s?'Nothing selected':s.type==='rock'?(()=>{const I=MD.inst[s.i];return `<b>${I[0]}</b><br>height ${I[6].toFixed(1)} m · width ${(I[5]*ROCKKIT[I[0]].w).toFixed(0)} m · turned ${Math.round(I[4]*57.3)%360}°`})():
+  s.type==='tree'?`<b>${MD.types[MD.props[s.i][0]]}</b> · ${MD.props[s.i][5].toFixed(1)} m`:'<b>The house</b>'};
+ED.toggle=()=>{ED.on=!ED.on;edp.style.display=ED.on?'block':'none';if(ED.on){FLY=true;if(document.pointerLockElement)document.exitPointerLock();ED.updUI()}else{ED.sel=null;buildRocks();if(ED.dirty)ED.save()}};
+{const eb=document.createElement('button');eb.textContent='Edit map (Tab)';eb.style.cssText="position:fixed;right:110px;top:10px;padding:8px 14px;font:15px 'RS',sans-serif;color:#ffd040;background:rgba(30,26,20,.75);border:1px solid #8a7550;border-radius:4px;cursor:pointer;z-index:5";eb.onclick=e=>{e.stopPropagation();ED.toggle();eb.blur()};document.body.appendChild(eb)}
+/* ---------- rays from the mouse ---------- */
+function mouseRay(mx,my){const iv=inv(ED.VP),w=cvs.clientWidth,h=cvs.clientHeight,nx=mx/w*2-1,ny=1-my/h*2;
+ const un=(z)=>{const x=iv[0]*nx+iv[4]*ny+iv[8]*z+iv[12],y=iv[1]*nx+iv[5]*ny+iv[9]*z+iv[13],zz=iv[2]*nx+iv[6]*ny+iv[10]*z+iv[14],ww=iv[3]*nx+iv[7]*ny+iv[11]*z+iv[15];return[x/ww,y/ww,zz/ww]};
+ const a=un(-1),b=un(1),d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...d);return{o:a,d:d.map(v=>v/l)}}
+function groundHit(r,withRock){let t=0,prev=0;const H=(x,z)=>withRock?Math.max(terrH(x,z),rockAt(x,z)):terrH(x,z);
+ for(let k=0;k<4000&&t<3000;k++){const x=r.o[0]+r.d[0]*t,y=r.o[1]+r.d[1]*t,z=r.o[2]+r.d[2]*t;if(Math.abs(x)>HALF*1.5||Math.abs(z)>HALF*1.5)return null;const g=H(x,z);
+  if(y<g){let a=prev,b=t;for(let i=0;i<20;i++){const m=(a+b)/2,X=r.o[0]+r.d[0]*m,Y=r.o[1]+r.d[1]*m,Z=r.o[2]+r.d[2]*m;if(Y<H(X,Z))b=m;else a=m}return{t:b,p:[r.o[0]+r.d[0]*b,r.o[1]+r.d[1]*b,r.o[2]+r.d[2]*b]}}
+  prev=t;t+=Math.max(.5,Math.min(20,(y-g)*.5))}return null}
+function pick(r){let best=null;const ell=(cx,cy,cz,rx,ry,rz)=>{const ox=(r.o[0]-cx)/rx,oy=(r.o[1]-cy)/ry,oz=(r.o[2]-cz)/rz,dx=r.d[0]/rx,dy=r.d[1]/ry,dz=r.d[2]/rz,a=dx*dx+dy*dy+dz*dz,b=2*(ox*dx+oy*dy+oz*dz),c=ox*ox+oy*oy+oz*oz-1,D=b*b-4*a*c;if(D<0)return 1e9;const t=(-b-Math.sqrt(D))/(2*a);return t>0?t:1e9};
+ MD.inst.forEach((I,i)=>{const k=ROCKKIT[I[0]];if(!k)return;const t=ell(I[1],I[2]+I[6]*.45,I[3],k.w*I[5]*.4,I[6]*.5,k.d*I[7]*.4);if(t<1e8&&(!best||t<best.t))best={type:'rock',i,t}});
+ MD.props.forEach((p,i)=>{const t=ell(p[1],p[2]+p[5]*.5,p[3],p[5]*.25,p[5]*.55,p[5]*.25);if(t<1e8&&(!best||t<best.t))best={type:'tree',i,t}});
+ {const t=ell(HS.x,HS.y+2.5,HS.z,5,4,5);if(t<1e8&&(!best||t<best.t))best={type:'house',t}}
+ const g=groundHit(r,false);if(best&&g&&g.t<best.t-2)return null;return best}
+/* ---------- mouse and keys ---------- */
+cvs.addEventListener('contextmenu',e=>{if(ED.on)e.preventDefault()});
+cvs.addEventListener('mousedown',e=>{if(!ED.on)return;ED.mx=e.offsetX;ED.my=e.offsetY;if(e.button===2){ED.rmb=true;return}if(e.button!==0)return;
+ const r=mouseRay(e.offsetX,e.offsetY);
+ if(ED.tool==='select'){const p=pick(r);ED.sel=p?{type:p.type,i:p.i}:null;if(p){ED.snap();const g=groundHit(r,false),o=ED.selPos();ED.down=true;ED.grab=g?[o[0]-g.p[0],o[2]-g.p[2]]:[0,0];ED.dy=o[1]-terrH(o[0],o[2])}ED.updUI();return}
+ const g=groundHit(r,ED.tool==='house');if(!g)return;
+ if(ED.tool==='place'){ED.snap();const k=ROCKKIT[ED.kit],h=ED.size;MD.inst.push([ED.kit,g.p[0],terrH(g.p[0],g.p[2])-.12*h,g.p[2],Math.random()*6.283,h,h,h]);ED.sel={type:'rock',i:MD.inst.length-1};buildRocks(false);ED.changed();ED.updUI();ED.tool='select';ED.updUI();return}
+ if(ED.tool==='tree'){ED.snap();MD.props.push([Math.floor(Math.random()*3),g.p[0],terrH(g.p[0],g.p[2])-.3,g.p[2],Math.random()*6.283,7+Math.random()*7]);ED.changed();return}
+ if(ED.tool==='house'){ED.snap();HS.x=g.p[0];HS.z=g.p[2];HS.y=Math.max(terrH(HS.x,HS.z),rockAt(HS.x,HS.z));houseMoved();ED.changed();ED.sel={type:'house'};ED.updUI();return}
+ ED.snap();ED.down=true;ED.flatY=terrH(g.p[0],g.p[2])});
+addEventListener('mouseup',e=>{if(!ED.on)return;if(e.button===2){ED.rmb=false;return}if(ED.down){ED.down=false;if(ED.sel&&ED.sel.type==='rock')buildRocks();ED.changed()}});
+cvs.addEventListener('mousemove',e=>{if(!ED.on)return;if(ED.rmb){C.yaw-=(e.offsetX-ED.mx)*.004;C.pitch=Math.max(-1.45,Math.min(1.45,C.pitch-(e.offsetY-ED.my)*.004))}ED.mx=e.offsetX;ED.my=e.offsetY;
+ if(ED.down&&ED.tool==='select'&&ED.sel){const g=groundHit(mouseRay(ED.mx,ED.my),false);if(g){const x=g.p[0]+ED.grab[0],z=g.p[2]+ED.grab[1];ED.setPos(x,terrH(x,z)+ED.dy,z)}}});
+ED.selPos=()=>{const s=ED.sel;if(s.type==='rock'){const I=MD.inst[s.i];return[I[1],I[2],I[3]]}if(s.type==='tree'){const p=MD.props[s.i];return[p[1],p[2],p[3]]}return[HS.x,HS.y,HS.z]};
+ED.setPos=(x,y,z)=>{const s=ED.sel;if(s.type==='rock'){const I=MD.inst[s.i];I[1]=x;I[2]=y;I[3]=z;buildRocks(false)}else if(s.type==='tree'){const p=MD.props[s.i];p[1]=x;p[2]=y;p[3]=z}else{HS.x=x;HS.y=y;HS.z=z;houseMoved()}ED.dirty=1};
+cvs.addEventListener('wheel',e=>{if(!ED.on)return;e.preventDefault();const f=e.deltaY>0?1/1.06:1.06,s=ED.sel;
+ if(s&&s.type==='rock'){const I=MD.inst[s.i];if(e.altKey)I[6]*=f;else if(e.shiftKey){I[5]*=f;I[7]*=f}else{I[5]*=f;I[6]*=f;I[7]*=f}buildRocks(false);ED.changed();ED.updUI();clearTimeout(ED._wt);ED._wt=setTimeout(()=>buildRocks(),400)}
+ else if(s&&s.type==='tree'){MD.props[s.i][5]*=f;ED.changed();ED.updUI()}
+ else C.spd=Math.max(2,Math.min(300,C.spd*(e.deltaY>0?.85:1.18)))},{passive:false});
+addEventListener('keydown',e=>{if(e.code==='Tab'){e.preventDefault();ED.toggle();return}if(!ED.on)return;const s=ED.sel;
+ if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();ED.restore();return}
+ if((e.ctrlKey||e.metaKey)&&e.code==='KeyD'&&s&&s.type!=='house'){e.preventDefault();ED.snap();if(s.type==='rock'){const I=MD.inst[s.i].slice();I[1]+=I[5]*.6;I[3]+=I[7]*.3;MD.inst.push(I);ED.sel={type:'rock',i:MD.inst.length-1};buildRocks()}else{const p=MD.props[s.i].slice();p[1]+=4;MD.props.push(p);ED.sel={type:'tree',i:MD.props.length-1}}ED.changed();ED.updUI();return}
+ if((e.code==='Delete'||e.code==='Backspace')&&s&&s.type!=='house'){ED.snap();if(s.type==='rock'){MD.inst.splice(s.i,1);buildRocks()}else MD.props.splice(s.i,1);ED.sel=null;ED.changed();ED.updUI()}
+ if(e.code==='Escape'){ED.sel=null;ED.updUI()}
+ if(e.code==='BracketLeft'){ED.brush.r=Math.max(2,ED.brush.r/1.15);$('edbr').value=ED.brush.r;$('edbrv').textContent=Math.round(ED.brush.r)}
+ if(e.code==='BracketRight'){ED.brush.r=Math.min(150,ED.brush.r*1.15);$('edbr').value=ED.brush.r;$('edbrv').textContent=Math.round(ED.brush.r)}
+ if(['KeyQ','KeyE','KeyR','KeyF'].includes(e.code)&&s&&!e.repeat)ED.snap()});
+/* ---------- each frame while editing ---------- */
+ED.cam=dt=>{const s=C.spd*(K.ShiftLeft||K.ShiftRight?4:1)*dt,fx=-Math.sin(C.yaw),fz=-Math.cos(C.yaw),cp=Math.cos(C.pitch),sp=Math.sin(C.pitch);
+ if(K.KeyW){C.x+=fx*s*cp;C.z+=fz*s*cp;C.y+=sp*s}if(K.KeyS){C.x-=fx*s*cp;C.z-=fz*s*cp;C.y-=sp*s}if(K.KeyA){C.x+=fz*s;C.z-=fx*s}if(K.KeyD){C.x-=fz*s;C.z+=fx*s}
+ if(K.Space)C.y+=s;if(K.KeyC)C.y-=s;C.y=Math.max(floorAt(C.x,C.z)+.5,Math.min(C.y,1500));B.fov=70;
+ const sl=ED.sel;
+ if(sl&&sl.type!=='house'||sl&&sl.type==='house'){let ch=0;const turn=(K.KeyQ?-1:0)+(K.KeyE?1:0),up=(K.KeyR?1:0)-(K.KeyF?1:0);
+  if(turn){ch=1;if(sl.type==='rock')MD.inst[sl.i][4]+=turn*dt*1.2;else if(sl.type==='tree')MD.props[sl.i][4]+=turn*dt*1.2;else{HS.ang+=turn*dt*1.2;houseMoved()}}
+  if(up){ch=1;const sp2=(sl.type==='rock'?Math.max(2,MD.inst[sl.i][6]*.4):2)*dt*up;if(sl.type==='rock')MD.inst[sl.i][2]+=sp2;else if(sl.type==='tree')MD.props[sl.i][2]+=sp2;else{HS.y+=sp2;houseMoved()}}
+  if(ch){if(sl.type==='rock'){buildRocks(false);clearTimeout(ED._kt);ED._kt=setTimeout(()=>buildRocks(),300)}ED.changed();ED.updUI()}}
+ if(ED.down&&['raise','lower','smooth','flatten'].includes(ED.tool)){const g=groundHit(mouseRay(ED.mx,ED.my),false);if(g)ED.paint(g.p[0],g.p[2],dt)}
+ if(ED.dirty&&performance.now()-ED.last>4000){ED.last=performance.now();ED.save()}};
+ED.paint=(x,z,dt)=>{const R=ED.brush.r,S=ED.brush.s,i0=Math.max(1,Math.floor((x-R+HALF)/CELL)),i1=Math.min(NN-1,Math.ceil((x+R+HALF)/CELL)),j0=Math.max(1,Math.floor((z-R+HALF)/CELL)),j1=Math.min(NN-1,Math.ceil((z+R+HALF)/CELL)),n=NN+1;
+ const old=ED.tool==='smooth'?HT.slice(0):null;
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const px=-HALF+i*CELL,pz=-HALF+j*CELL,d=Math.hypot(px-x,pz-z)/R;if(d>=1)continue;const f=(1-d*d)**2,k=j*n+i;
+  if(ED.tool==='raise')HT[k]+=f*S*dt*25;else if(ED.tool==='lower')HT[k]-=f*S*dt*25;
+  else if(ED.tool==='flatten')HT[k]+=(ED.flatY-HT[k])*Math.min(1,f*S*dt*6);
+  else{let a=0;for(let b=-2;b<=2;b++)for(let c=-2;c<=2;c++)a+=old[Math.min(NN,Math.max(0,j+b))*n+Math.min(NN,Math.max(0,i+c))];HT[k]+=(a/25-HT[k])*Math.min(1,f*S*dt*8)}}
+ updateTerr(j0-1,j1+1);ED.dirty=1};
+/* outlines: the brush on the ground, a ring round the selection */
+ED.overlay=()=>{const w=cvs.clientWidth,h=cvs.clientHeight;if(ov.width!==w||ov.height!==h){ov.width=w;ov.height=h}g2.clearRect(0,0,w,h);if(!ED.on)return;
+ const P=(x,y,z)=>{const m=ED.VP,X=m[0]*x+m[4]*y+m[8]*z+m[12],Y=m[1]*x+m[5]*y+m[9]*z+m[13],W=m[3]*x+m[7]*y+m[11]*z+m[15];if(W<.1)return null;return[(X/W*.5+.5)*w,(1-(Y/W*.5+.5))*h]};
+ const ring=(cx,cz,r,yf,col)=>{g2.strokeStyle=col;g2.lineWidth=2;g2.beginPath();let first=true;for(let k=0;k<=48;k++){const a=k/48*6.283,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r,q=P(x,yf(x,z)+.3,z);if(!q){first=true;continue}if(first){g2.moveTo(q[0],q[1]);first=false}else g2.lineTo(q[0],q[1])}g2.stroke()};
+ if(['raise','lower','smooth','flatten'].includes(ED.tool)){const g=groundHit(mouseRay(ED.mx,ED.my),false);if(g)ring(g.p[0],g.p[2],ED.brush.r,terrH,'rgba(255,208,64,.9)')}
+ const s=ED.sel;if(s){let x,z,r;if(s.type==='rock'){const I=MD.inst[s.i],k=ROCKKIT[I[0]];x=I[1];z=I[3];r=Math.max(k.w*I[5],k.d*I[7])*.5}else if(s.type==='tree'){const p=MD.props[s.i];x=p[1];z=p[3];r=p[5]*.3}else{x=HS.x;z=HS.z;r=6}
+  ring(x,z,r,(a,b)=>Math.max(terrH(a,b),s.type==='house'?HS.y:-1e9),'rgba(120,220,255,.95)')}};
+
+requestAnimationFrame(loop);window.__viewer={ED,step:walk,K,C,B,SHOW,LIGHTS,floorAt,terrH,MD,set L(v){LT=v},get FLY(){return FLY},set FLY(v){FLY=v}};
 })();
