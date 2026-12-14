@@ -4,7 +4,7 @@ A test bed for the graphical overhaul: a 100 × 100 m patch of grass where impor
 
 Open `index.html` in a browser with WebGL2 (or serve the folder: `python3 -m http.server`).
 
-**Controls:** click to fly · WASD move · Space/E up · Shift/C/Q down · hold R fast · scroll changes speed · 1–9 jump to a model · F nearest model · L day/evening/night · Esc frees the mouse
+**Controls:** click to look around · WASD walk · Shift run · Space jump · V fly (then Space/E up · Shift/C/Q down · hold R fast · scroll speed) · 1–9 jump to a model · F nearest model · L day/evening/night · Esc frees the mouse
 
 - `index.html` – the page
 - `js/viewer.js` – the viewer (models to show are listed in `VIEW` at the top)
