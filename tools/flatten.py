@@ -12,7 +12,7 @@ from shapely.geometry import Polygon, MultiPolygon, box
 from shapely import STRtree
 import mapbox_earcut as earcut
 from glbread import read
-ARGS=dict(SRC='/mnt/user-data/uploads/17bea32c-Meshy_AI_Arctic_Elder_20261213_animate_1.glb',SKIN='arcticelder',K=12,MODE=7,SEED=1,LW=.5,MERGE=7.,DETAIL=60.,WHITE=215,EPS=2.5,MINAREA=12.,MINPIECE=.35,OUT='arcticflat',DEST='models',CUT=0,TIDY=2,EYES=0,DMIN=8.,DMAX=400.,DCON=35.,HEADY=.8,FACE=0,FACEY=.78,FACESKIN=.05,FEPS=.7,FK=9,PEYES=1,IRISL=70,IRMIN=20.,IRMAX=900.,IRSCALE=1.35,DEBUG=0)
+ARGS=dict(SRC='/mnt/user-data/uploads/17bea32c-Meshy_AI_Arctic_Elder_20261213_animate_1.glb',SKIN='arcticelder',K=12,MODE=7,SEED=1,LW=.5,MERGE=7.,DETAIL=60.,WHITE=215,EPS=2.5,MINAREA=12.,MINPIECE=.35,OUT='arcticflat',DEST='models',CUT=0,TIDY=2,EYES=0,DMIN=8.,DMAX=400.,DCON=35.,HEADY=.8,FACE=0,FACEY=.78,FACESKIN=.05,FEPS=.7,FK=9,PEYES=1,IRISL=70,IRMIN=20.,IRMAX=900.,IRSCALE=1.0,SCW=2.0,SCH=1.25,BROWF=.3,DEBUG=0)
 for a in sys.argv[1:]:
   k,v=a.split('=');ARGS[k]=type(ARGS[k])(v)
 d=read(ARGS['SRC'])
@@ -59,6 +59,18 @@ if not ARGS['CUT']:
       c=np.clip(T2[t].mean(0).astype(int),0,S-1);v=L[c[1],c[0]];return (labels[0] if v==255 else int(v)),0.
     b=np.bincount(l,minlength=len(pal));return int(b.argmax()),b.max()/b.sum()
   res=[dom(t) for t in IX];lab_f=np.array([r[0] for r in res]);pur=np.array([r[1] for r in res])
+  # on the head, a face that is partly brow or hair shows the brow/hair, not the skin under it
+  if ARGS['BROWF']>0:
+    pl0=cv2.cvtColor(np.clip(pal,0,255).astype(np.uint8)[None],cv2.COLOR_RGB2LAB)[0].astype(float)
+    skin0=int(np.argmax([(c[1]-128)+(c[2]-128)*.5 if c[0]>90 else -1e9 for c in pl0]));top0=P[:,1].max();nb_=0
+    for ti,t in enumerate(IX):
+      if lab_f[ti]!=skin0 or P[t][:,1].mean()<.85*top0: continue
+      p=np.round(T2[t]*4).astype(np.int32);x0,y0=np.maximum(p.min(0)//4-1,0);x1,y1=np.minimum(p.max(0)//4+2,S)
+      m=np.zeros((y1-y0,x1-x0),np.uint8);cv2.fillPoly(m,[p-np.array([x0*4,y0*4])],1,shift=2);l=L[y0:y1,x0:x1][m>0];l=l[l<255]
+      if not len(l): continue
+      b=np.bincount(l,minlength=len(pal)).astype(float)/len(l);b[skin0]=0;k=int(b.argmax())
+      if b[k]>=ARGS['BROWF'] and pl0[k][0]>pl0[skin0][0]-25 and abs(pl0[k][1]-128)<22: lab_f[ti]=k;nb_+=1   # greyish, not dark lid or shadow
+    print('brow/hair faces fixed',nb_)
   # tidy: a face that is mixed and whose neighbours agree on another colour takes theirs
   pk=lambda i:tuple(np.round(P[i],5));ed=defaultdict(list)
   for ti,t in enumerate(IX):
@@ -230,7 +242,7 @@ if not ARGS['CUT']:
     if ARGS['DEBUG']: print('eye pair',best and (round(best[0],4),best[2].round(3),best[3].round(3)))
     eyes=best[1] if best and best[0]<.06 else []
     print('eyes found',[(round(float(a),2),int(b),c.round(1).tolist()) for a,b,c in eyes])
-    oldK=len(pal);nrows=len(out);pal=np.vstack([pal,[[52,28,20]],[[244,242,238]]]);ci=len(pal)-2;cw=len(pal)-1
+    oldK=len(pal);nrows=len(out);pal=np.vstack([pal,[[52,28,20]],[[244,242,238]],[[238,232,224]]]);ci=len(pal)-3;cw=len(pal)-2;cs_=len(pal)-1
     for row in out[:nrows]: row[3]=(round(row[3]*oldK-.5)+.5)/len(pal)   # palette grew: re-point the earlier faces
     def ring3(c,nrm,u,v,r,k=12): return [c+r*(np.cos(a)*u+np.sin(a)*v) for a in np.linspace(0,2*np.pi,k+1)[:-1]]
     for fs,ar,cuv in eyes:
@@ -251,7 +263,8 @@ if not ARGS['CUT']:
       c=p0+nrm*r*.25;ring=ring3(c,nrm,u,v,r)
       hc=c+nrm*r*.05+(u*.35+v*.4)*r;hring=ring3(hc,nrm,u,v,r*.32,8)
       top4=np.argsort(-w0)[:4];ww=w0[top4];ww=ww/ww.sum()
-      for cen_,rr,col in ((c,ring,ci),(hc,hring,cw)):
+      sc=p0+nrm*r*.1;sring=[sc+r*(ARGS['SCW']*np.cos(a_)*u+ARGS['SCH']*np.sin(a_)*v) for a_ in np.linspace(0,2*np.pi,17)[:-1]]   # the white of the eye, almond-wide
+      for cen_,rr,col in ((sc,sring,cs_),(c,ring,ci),(hc,hring,cw)):
         for k in range(len(rr)):
           for q in (cen_,rr[k],rr[(k+1)%len(rr)]): out.append([*q,(col+.5)/len(pal),.5,*top4,*ww])
     # every u coordinate was written against the old palette size: rescale them
