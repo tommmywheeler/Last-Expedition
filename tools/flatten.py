@@ -12,7 +12,7 @@ from shapely.geometry import Polygon, MultiPolygon, box
 from shapely import STRtree
 import mapbox_earcut as earcut
 from glbread import read
-ARGS=dict(SRC='/mnt/user-data/uploads/17bea32c-Meshy_AI_Arctic_Elder_20261213_animate_1.glb',SKIN='arcticelder',K=12,MODE=7,SEED=1,LW=.5,MERGE=7.,DETAIL=60.,WHITE=215,EPS=2.5,MINAREA=12.,MINPIECE=.35,OUT='arcticflat',DEST='models',CUT=0,TIDY=2,EYES=1,DMIN=8.,DMAX=400.,DCON=35.,HEADY=.8)
+ARGS=dict(SRC='/mnt/user-data/uploads/17bea32c-Meshy_AI_Arctic_Elder_20261213_animate_1.glb',SKIN='arcticelder',K=12,MODE=7,SEED=1,LW=.5,MERGE=7.,DETAIL=60.,WHITE=215,EPS=2.5,MINAREA=12.,MINPIECE=.35,OUT='arcticflat',DEST='models',CUT=0,TIDY=2,EYES=0,DMIN=8.,DMAX=400.,DCON=35.,HEADY=.8,FACE=0,FACEY=.78,FACESKIN=.05,FEPS=.7,FK=9,PEYES=1,IRISL=70,IRMIN=20.,IRMAX=900.,IRSCALE=1.35,DEBUG=0)
 for a in sys.argv[1:]:
   k,v=a.split('=');ARGS[k]=type(ARGS[k])(v)
 d=read(ARGS['SRC'])
@@ -95,6 +95,48 @@ if not ARGS['CUT']:
             if pg.area>0: small.append((k,pg))
     print('detail shapes cut in',len(small))
   stree=STRtree([g for _,g in small]) if small else None
+  # the face: triangles on the head that show skin get every colour shape cut in (brows, eyes, nose, lips, beard edge)
+  face=set()
+  if ARGS['FACE']:
+    palLab=cv2.cvtColor(np.clip(pal,0,255).astype(np.uint8)[None],cv2.COLOR_RGB2LAB)[0].astype(float)
+    skin=int(np.argmax([(c[1]-128)+(c[2]-128)*.5 if c[0]>90 else -1e9 for c in palLab]))   # the warmest light colour
+    top=P[:,1].max()
+    for ti,t in enumerate(IX):
+      if P[t][:,1].mean()<ARGS['FACEY']*top: continue
+      p=np.round(T2[t]*4).astype(np.int32);x0,y0=np.maximum(p.min(0)//4-1,0);x1,y1=np.minimum(p.max(0)//4+2,S)
+      m=np.zeros((y1-y0,x1-x0),np.uint8);cv2.fillPoly(m,[p-np.array([x0*4,y0*4])],1,shift=2);l=L[y0:y1,x0:x1][m>0]
+      if len(l) and (l==skin).mean()>ARGS['FACESKIN']: face.add(ti)
+    # the face gets its own, finer set of colours (iris, pupil, lids, nose and lip shading), taken from the face texels only
+    fm=np.zeros((S,S),np.uint8)
+    for ti in face: cv2.fillPoly(fm,[np.round(T2[IX[ti]]*4).astype(np.int32)],1,shift=2)
+    fy,fx=np.nonzero(fm);flab=cv2.cvtColor(cv2.GaussianBlur(tex,(3,3),0),cv2.COLOR_RGB2LAB).astype(np.float32)
+    _,_,FC=cv2.kmeans(flab[fy,fx],ARGS['FK'],None,(3,80,.1),6,cv2.KMEANS_PP_CENTERS)
+    fl=((flab[fy,fx][:,None]-FC[None])**2).sum(-1).argmin(1)
+    base=len(pal);fpal=[]
+    for k in range(ARGS['FK']):
+      c=tl[fy,fx][fl==k];fpal.append(np.median(c,0) if len(c) else FC[k])
+    fpal=cv2.cvtColor(np.clip(np.array(fpal),0,255).astype(np.uint8)[None],cv2.COLOR_LAB2RGB)[0].astype(float)
+    pal=np.vstack([pal,fpal]);LF=np.full((S,S),255,np.uint8);LF[fy,fx]=fl+base
+    LF=np.where(fm>0,cv2.medianBlur(LF,3),255).astype(np.uint8)
+    print('face colours',['#%02x%02x%02x'%tuple(c) for c in fpal.astype(int)])
+    fregs={}
+    for k in range(base,base+ARGS['FK']):
+      cs,hier=cv2.findContours((LF==k).astype(np.uint8),cv2.RETR_CCOMP,cv2.CHAIN_APPROX_NONE)
+      if hier is None: continue
+      hier=hier[0];ps=[]
+      for i,c in enumerate(cs):
+        if hier[i][3]!=-1: continue
+        ext=cv2.approxPolyDP(c,ARGS['FEPS'],True)[:,0,:].astype(float)
+        if len(ext)<3: continue
+        holes=[];ch=hier[i][2]
+        while ch!=-1:
+          h=cv2.approxPolyDP(cs[ch],ARGS['FEPS'],True)[:,0,:].astype(float)
+          if len(h)>=3: holes.append(h+.5)
+          ch=hier[ch][0]
+        pg=Polygon(ext+.5,holes).buffer(0)
+        if pg.area>=3: ps+=list(pg.geoms) if hasattr(pg,'geoms') else [pg]
+      if ps: fregs[k]=(ps,STRtree(ps))
+    print('face triangles',len(face),'skin colour',skin)
   def bary(tri2,pts):
     a,b,c=tri2;v0,v1=b-a,c-a;den=v0[0]*v1[1]-v1[0]*v0[1]
     if abs(den)<1e-12: return np.tile([1,0,0.],(len(pts),1))
@@ -106,7 +148,30 @@ if not ARGS['CUT']:
     for q in np.array(idx).reshape(-1,3):
       for i in q:
         top=np.argsort(-w[i])[:4];ww=np.maximum(w[i][top],0);ww=ww/(ww.sum() or 1);out.append([*p3[i],(lb+.5)/len(pal),.5,*top,*ww])
-  for t,lb in zip(IX,lab_f):
+  for ti_,(t,lb) in enumerate(zip(IX,lab_f)):
+    if ti_ in face:
+      tp=Polygon(T2[t]).buffer(0)
+      if tp.area>1e-6:
+        rest=tp;hits=[]
+        for k,(ps,tree) in fregs.items():
+          ii=tree.query(tp)
+          if len(ii)==0: continue
+          g=shapely.union_all([ps[i] for i in ii]).intersection(tp)
+          if g.area>0: hits.append((g.area,k,g))
+        hits.sort(key=lambda h:h[0]);parts=[]
+        for ar,k,g in hits:
+          g=g.intersection(rest)
+          if g.area<.3: continue
+          parts.append((k,g));rest=rest.difference(g)
+        big=max(parts,key=lambda q:q[1].area)[0] if parts else lb
+        if rest.area>1e-6: parts.append((big,rest))
+        byc=defaultdict(list)
+        for k,g in parts: byc[k].append(g)
+        for k,gs in byc.items():
+          g=shapely.union_all(gs)
+          for pg in (g.geoms if hasattr(g,'geoms') else [g]):
+            if isinstance(pg,Polygon) and pg.area>1e-6: emitp(t,pg,k)
+        continue
     hit=[] if stree is None or Polygon(T2[t]).area<1e-6 or P[t][:,1].mean()<ARGS['HEADY']*(P[:,1].max()) else stree.query(Polygon(T2[t]))   # face only
     if len(hit):
       tp=Polygon(T2[t]).buffer(0);rest=tp;cut=False
@@ -122,6 +187,74 @@ if not ARGS['CUT']:
         continue
     for i in t:
       top=np.argsort(-W[i])[:4];ww=W[i][top];ww=ww/(ww.sum() or 1);out.append([*P[i],(lb+.5)/len(pal),.5,*top,*ww])
+  # ---- clean eyes: find each dark iris in the texture and put a proper eye on the face there:
+  #      a round iris and a small white catch-light, lying on the skin, moving with the head ----
+  if ARGS['PEYES']:
+    pl=cv2.cvtColor(np.clip(pal,0,255).astype(np.uint8)[None],cv2.COLOR_RGB2LAB)[0].astype(float)
+    skin=int(np.argmax([(c[1]-128)+(c[2]-128)*.5 if c[0]>90 else -1e9 for c in pl]))
+    tlab=cv2.cvtColor(tex,cv2.COLOR_RGB2LAB)
+    top=P[:,1].max();head=np.zeros((S,S),np.uint8)
+    for t in IX:
+      if P[t][:,1].mean()>ARGS['FACEY']*top: cv2.fillPoly(head,[np.round(T2[t]*4).astype(np.int32)],1,shift=2)
+    dark=((tlab[...,0]<ARGS['IRISL'])&(head>0)).astype(np.uint8)
+    n,cc,st,cen=cv2.connectedComponentsWithStats(dark)
+    # candidate irises: compact dark blobs, mostly surrounded by skin
+    eyes=[]
+    for k in range(1,n):
+      ar=st[k,4]
+      if not(ARGS['IRMIN']<=ar<=ARGS['IRMAX']): continue
+      x,y,w_,h_=st[k,:4];ring=L[max(0,y-4):y+h_+4,max(0,x-4):x+w_+4];ring=ring[(ring<255)]
+      if len(ring)==0: continue
+      skinfrac=(ring==skin).mean()
+      eyes.append((skinfrac,ar,cen[k]))
+    eyes.sort(key=lambda e:-e[0])
+    if ARGS['DEBUG']: print('candidates',[(round(float(a),2),int(b),c.round(0).tolist()) for a,b,c in eyes[:12]])
+    # where each candidate sits on the body; the eyes are the pair that mirror each other across the face
+    def host(cuv):
+      for t in IX:
+        B=bary(T2[t],np.array([cuv]))[0]
+        if (B>=-1e-6).all() and Polygon(T2[t]).area>1e-6: return t,B
+      return None,None
+    loc=[]
+    for e in eyes[:16]:
+      t,B=host(e[2])
+      if t is not None: loc.append((e,B@P[t]))
+    best=None
+    for i in range(len(loc)):
+      for j in range(i):
+        a_,b_=loc[i][1],loc[j][1]
+        if abs(a_[0])<.005 or a_[0]*b_[0]>0: continue
+        sc=abs(a_[0]+b_[0])+abs(a_[1]-b_[1])+abs(a_[2]-b_[2])
+        if abs(a_[0]-b_[0])>.2: continue
+        if best is None or sc<best[0]: best=(sc,[loc[i][0],loc[j][0]],a_,b_)
+    if ARGS['DEBUG']: print('eye pair',best and (round(best[0],4),best[2].round(3),best[3].round(3)))
+    eyes=best[1] if best and best[0]<.06 else []
+    print('eyes found',[(round(float(a),2),int(b),c.round(1).tolist()) for a,b,c in eyes])
+    oldK=len(pal);nrows=len(out);pal=np.vstack([pal,[[52,28,20]],[[244,242,238]]]);ci=len(pal)-2;cw=len(pal)-1
+    for row in out[:nrows]: row[3]=(round(row[3]*oldK-.5)+.5)/len(pal)   # palette grew: re-point the earlier faces
+    def ring3(c,nrm,u,v,r,k=12): return [c+r*(np.cos(a)*u+np.sin(a)*v) for a in np.linspace(0,2*np.pi,k+1)[:-1]]
+    for fs,ar,cuv in eyes:
+      # which triangle holds the iris centre (in uv), and where that is on the body
+      for t in IX:
+        B=bary(T2[t],np.array([cuv]))[0]
+        if (B>=-1e-6).all():
+          break
+      else: continue
+      p0=B@P[t];w0=B@W[t];nrm=np.cross(P[t][1]-P[t][0],P[t][2]-P[t][0]);nrm/=np.linalg.norm(nrm)
+      if nrm[2]<0: nrm=-nrm   # eyes look forward
+      # uv -> 3d scale from the host triangle, so the iris is the size it was painted
+      e1,e2=T2[t][1]-T2[t][0],T2[t][2]-T2[t][0];auv=abs(e1[0]*e2[1]-e1[1]*e2[0])
+      s3=np.sqrt(np.linalg.norm(np.cross(P[t][1]-P[t][0],P[t][2]-P[t][0]))/max(1e-9,auv))
+      r=np.sqrt(ar/np.pi)*s3*ARGS['IRSCALE']
+      u=np.cross(nrm,[0,1,0]);u/=np.linalg.norm(u);v=np.cross(nrm,u)
+      if v[1]<0: v=-v
+      c=p0+nrm*r*.25;ring=ring3(c,nrm,u,v,r)
+      hc=c+nrm*r*.05+(u*.35+v*.4)*r;hring=ring3(hc,nrm,u,v,r*.32,8)
+      top4=np.argsort(-w0)[:4];ww=w0[top4];ww=ww/ww.sum()
+      for cen_,rr,col in ((c,ring,ci),(hc,hring,cw)):
+        for k in range(len(rr)):
+          for q in (cen_,rr[k],rr[(k+1)%len(rr)]): out.append([*q,(col+.5)/len(pal),.5,*top4,*ww])
+    # every u coordinate was written against the old palette size: rescale them
   A=np.array(out,np.float32);print('faces',len(IX),'-> triangles',len(A)//3)
   im=Image.fromarray(np.clip(pal,0,255).astype(np.uint8)[None]);b=io.BytesIO();im.save(b,'PNG')
   js=('/* %s in solid colours: Meshy\'s mesh unchanged, each face filled with the one colour (of %d, taken from its texture)\n'
