@@ -1,5 +1,7 @@
 # Solid-colour version of a textured, rigged Meshy .glb (made for the Arctic Elder):
-# usage: python3 tools/flatten.py SRC=model.glb SKIN=<name of its models/*.js> OUT=<new name>
+# usage: python3 tools/flatten.py SRC=model.glb SKIN=<name of its models/*.js> OUT=<new name> [CUT=1]
+# CUT=0 (default): the mesh as it is, each face filled with the one colour covering most of it.
+# CUT=1: faces are also cut along the colour shapes of the texture (much more detail, many more triangles).
 # the triangles are CUT along the colour boundaries of the texture
 # (traced and simplified into straight-edged shapes), instead of being subdivided into a grid.
 import numpy as np, cv2, base64, io, sys, json
@@ -10,7 +12,7 @@ from shapely.geometry import Polygon, MultiPolygon, box
 from shapely import STRtree
 import mapbox_earcut as earcut
 from glbread import read
-ARGS=dict(SRC='/mnt/user-data/uploads/17bea32c-Meshy_AI_Arctic_Elder_20261213_animate_1.glb',SKIN='arcticelder',K=12,MODE=7,SEED=1,LW=.5,MERGE=7.,DETAIL=60.,WHITE=215,EPS=2.5,MINAREA=12.,MINPIECE=.35,OUT='arcticflat',DEST='models')
+ARGS=dict(SRC='/mnt/user-data/uploads/17bea32c-Meshy_AI_Arctic_Elder_20261213_animate_1.glb',SKIN='arcticelder',K=12,MODE=7,SEED=1,LW=.5,MERGE=7.,DETAIL=60.,WHITE=215,EPS=2.5,MINAREA=12.,MINPIECE=.35,OUT='arcticflat',DEST='models',CUT=0,TIDY=2,EYES=1,DMIN=8.,DMAX=400.,DCON=35.,HEADY=.8)
 for a in sys.argv[1:]:
   k,v=a.split('=');ARGS[k]=type(ARGS[k])(v)
 d=read(ARGS['SRC'])
@@ -48,6 +50,85 @@ hi=(mask>0)&(cv2.cvtColor(tex,cv2.COLOR_RGB2LAB)[...,0]>ARGS['WHITE'])
 if hi.sum(): wk=len(pal);pal=np.vstack([pal,np.median(tex[hi],0)]);L=np.where(hi,wk,L).astype(np.uint8)
 labels=sorted(set(np.unique(L[mask>0]).tolist())-{255})
 print('colours',len(labels))
+if not ARGS['CUT']:
+  # ---------- plain: one colour a face, the colour covering most of it ----------
+  def dom(t):
+    p=np.round(T2[t]*4).astype(np.int32);x0,y0=np.maximum(p.min(0)//4-1,0);x1,y1=np.minimum(p.max(0)//4+2,S)
+    m=np.zeros((y1-y0,x1-x0),np.uint8);cv2.fillPoly(m,[p-np.array([x0*4,y0*4])],1,shift=2);l=L[y0:y1,x0:x1][m>0];l=l[l<255]
+    if len(l)==0:
+      c=np.clip(T2[t].mean(0).astype(int),0,S-1);v=L[c[1],c[0]];return (labels[0] if v==255 else int(v)),0.
+    b=np.bincount(l,minlength=len(pal));return int(b.argmax()),b.max()/b.sum()
+  res=[dom(t) for t in IX];lab_f=np.array([r[0] for r in res]);pur=np.array([r[1] for r in res])
+  # tidy: a face that is mixed and whose neighbours agree on another colour takes theirs
+  pk=lambda i:tuple(np.round(P[i],5));ed=defaultdict(list)
+  for ti,t in enumerate(IX):
+    for x,y in((t[0],t[1]),(t[1],t[2]),(t[2],t[0])):
+      A_,B_=pk(x),pk(y);ed[(A_,B_) if A_<B_ else (B_,A_)].append(ti)
+  nb=defaultdict(set)
+  for l_ in ed.values():
+    for a_ in l_:
+      for b_ in l_:
+        if a_!=b_: nb[a_].add(b_)
+  from collections import Counter
+  for it in range(ARGS['TIDY']):
+    new=lab_f.copy()
+    for ti in range(len(IX)):
+      c=Counter(lab_f[j] for j in nb[ti])
+      if not c: continue
+      lb,n=c.most_common(1)[0]
+      if lb!=lab_f[ti] and n>=2 and (pur[ti]<.75 or lab_f[ti] not in c): new[ti]=lb
+    lab_f=new
+  # small, high-contrast shapes (eyes, catch-lights) are the one thing cut into the faces, so the face still has eyes
+  palL=cv2.cvtColor(np.clip(pal,0,255).astype(np.uint8)[None],cv2.COLOR_RGB2LAB)[0].astype(float)[:,0]
+  small=[]
+  if ARGS['EYES']:
+    for k in labels:
+      cs,_=cv2.findContours((L==k).astype(np.uint8),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)
+      for c in cs:
+        ar=cv2.contourArea(c)
+        if ARGS['DMIN']<=ar<=ARGS['DMAX']:
+          x,y,w_,h_=cv2.boundingRect(c);ring=L[max(0,y-3):y+h_+3,max(0,x-3):x+w_+3];ring=ring[(ring!=k)&(ring<255)]
+          if len(ring)==0: continue
+          sur=np.bincount(ring).argmax()
+          if abs(palL[k]-palL[sur])>=ARGS['DCON']:
+            pg=Polygon(cv2.approxPolyDP(c,.8,True)[:,0,:].astype(float)+.5).buffer(0)
+            if pg.area>0: small.append((k,pg))
+    print('detail shapes cut in',len(small))
+  stree=STRtree([g for _,g in small]) if small else None
+  def bary(tri2,pts):
+    a,b,c=tri2;v0,v1=b-a,c-a;den=v0[0]*v1[1]-v1[0]*v0[1]
+    if abs(den)<1e-12: return np.tile([1,0,0.],(len(pts),1))
+    v2=pts-a;l1=(v2[:,0]*v1[1]-v1[0]*v2[:,1])/den;l2=(v0[0]*v2[:,1]-v2[:,0]*v0[1])/den;return np.stack([1-l1-l2,l1,l2],1)
+  out=[]
+  def emitp(t,poly,lb):
+    rings=[np.array(poly.exterior.coords)[:-1]]+[np.array(h.coords)[:-1] for h in poly.interiors];vs=np.vstack(rings)
+    idx=earcut.triangulate_float64(vs,np.cumsum([len(r) for r in rings]).astype(np.uint32));B=bary(T2[t],vs);p3=B@P[t];w=B@W[t]
+    for q in np.array(idx).reshape(-1,3):
+      for i in q:
+        top=np.argsort(-w[i])[:4];ww=np.maximum(w[i][top],0);ww=ww/(ww.sum() or 1);out.append([*p3[i],(lb+.5)/len(pal),.5,*top,*ww])
+  for t,lb in zip(IX,lab_f):
+    hit=[] if stree is None or Polygon(T2[t]).area<1e-6 or P[t][:,1].mean()<ARGS['HEADY']*(P[:,1].max()) else stree.query(Polygon(T2[t]))   # face only
+    if len(hit):
+      tp=Polygon(T2[t]).buffer(0);rest=tp;cut=False
+      for j in hit:
+        k,g=small[j];g=g.intersection(rest)
+        if k==lb or g.area<.3: continue
+        for pg in (g.geoms if hasattr(g,'geoms') else [g]):
+          if isinstance(pg,Polygon) and pg.area>0: emitp(t,pg,k);cut=True
+        rest=rest.difference(g)
+      if cut:
+        for pg in (rest.geoms if hasattr(rest,'geoms') else [rest]):
+          if isinstance(pg,Polygon) and pg.area>1e-6: emitp(t,pg,lb)
+        continue
+    for i in t:
+      top=np.argsort(-W[i])[:4];ww=W[i][top];ww=ww/(ww.sum() or 1);out.append([*P[i],(lb+.5)/len(pal),.5,*top,*ww])
+  A=np.array(out,np.float32);print('faces',len(IX),'-> triangles',len(A)//3)
+  im=Image.fromarray(np.clip(pal,0,255).astype(np.uint8)[None]);b=io.BytesIO();im.save(b,'PNG')
+  js=('/* %s in solid colours: Meshy\'s mesh unchanged, each face filled with the one colour (of %d, taken from its texture)\n'
+      '   that covers most of it; stray faces tidied into their neighbours. Skeleton and animations come from %s.js.\n'
+      '   Per vertex: x,y,z, u,v (palette strip), 4 joints, 4 weights. */\n'
+      'window.MODELDATA=window.MODELDATA||{};MODELDATA.%s={skinFrom:"%s",flat:1,n:%d,soup:"%s",tex:"data:image/png;base64,%s"};\n')%(ARGS['OUT'],len(pal),ARGS['SKIN'],ARGS['OUT'],ARGS['SKIN'],len(A),base64.b64encode(A.tobytes()).decode(),base64.b64encode(b.getvalue()).decode())
+  open(ARGS['DEST']+'/%s.js'%ARGS['OUT'],'w').write(js);print('js kb',len(js)//1024);sys.exit()
 # ---------- 2. trace each colour's regions into simplified straight-edged polygons ----------
 regions={}
 for k in labels:

@@ -10,4 +10,4 @@ Open `index.html` in a browser with WebGL2 (or serve the folder: `python3 -m htt
 - `js/viewer.js` – the viewer (models to show are listed in `VIEW` at the top)
 - `models/` – converted models (each a script, so the viewer also works from file://)
 - `tools/glbslim.py` – turns a Meshy .glb into a models/*.js file (texture shrunk to 1024px)
-- `tools/flatten.py` – makes a solid-colour version of a textured, rigged .glb: colour regions are traced and the triangles cut along them
+- `tools/flatten.py` – makes a solid-colour version of a textured, rigged .glb: each face takes the colour covering most of it, and only the eyes are cut in (CUT=1 cuts every colour shape in, far more triangles)
