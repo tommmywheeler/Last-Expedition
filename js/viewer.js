@@ -6,7 +6,8 @@
    height 1, front facing +Z. Add one to VIEW below to place it.
    Rigged models come as a whole .glb (models/<name>.js holds it as base64): skinned on the GPU, animations sampled each
    frame. G steps each one through its own animations (its idles, then walking, then running); walking and running
-   take them round a circle. The same model can be listed twice (VIEW anim: picks the animation it starts on).
+   take them round a circle. The same model can be listed twice (VIEW anim: picks the animation it starts on;
+   yawOff: turns a model whose front is not +Z, e.g. four-legged rigs that face +X).
    ====================================================================== */
 (function(){
 const VIEW=[
@@ -18,6 +19,7 @@ const VIEW=[
  {id:'arcticelder',n:'Arctic Elder — idle A',h:1.8,x:19.5,walkR:3,anim:'Idle_4'},
  {id:'arcticelder',n:'Arctic Elder — idle B',h:1.8,x:25.5,walkR:3,anim:'Idle_7'},
  {id:'arcticflat',n:'Arctic Elder — solid colours',h:1.8,x:31.5,walkR:3,anim:'Idle_7'},
+ {id:'grizzleforge',n:'Grizzleforge — rigged',h:1.2,x:-12,walkR:4,anim:'cattle_Fwalk',yawOff:-Math.PI/2},
 ];
 const cvs=document.getElementById('gl'),ov=document.getElementById('ov'),g2=ov.getContext('2d');
 const gl=cvs.getContext('webgl2',{antialias:true});if(!gl){document.body.innerHTML='<p style="color:#fff;padding:20px">WebGL2 is needed.</p>';return}
@@ -170,7 +172,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  for(const m of SHOW){const M=m.M;if(!M.ready||!M.joints)continue;const an=animOf(m),sp=ANIMSP(an),R=m.walkR||0;m.at+=dt;
   if(sp&&R){m.th+=sp/R*dt;m.x=m.cx+Math.sin(m.th)*R;m.z=m.cz+Math.cos(m.th)*R;m.yaw=m.th-Math.PI/2}
   pose(M,an,m.at);gl.uniformMatrix4fv(PK.u['uJ[0]'],false,M.ji);gl.bindTexture(gl.TEXTURE_2D,M.tex);
-  gl.uniform3fv(PK.u.uPos,[m.x,GH(m.x,m.z)-M.y0*m.h/M.h,m.z]);gl.uniform2fv(PK.u.uRot,[Math.cos(m.yaw),Math.sin(m.yaw)]);gl.uniform1f(PK.u.uScale,m.h/M.h);gl.bindVertexArray(M.vao);gl.drawArrays(gl.TRIANGLES,0,M.n)}
+  gl.uniform3fv(PK.u.uPos,[m.x,GH(m.x,m.z)-M.y0*m.h/M.h,m.z]);const yw=m.yaw+(m.yawOff||0);gl.uniform2fv(PK.u.uRot,[Math.cos(yw),Math.sin(yw)]);gl.uniform1f(PK.u.uScale,m.h/M.h);gl.bindVertexArray(M.vao);gl.drawArrays(gl.TRIANGLES,0,M.n)}
  /* labels */
  const W=ov.width,H=ov.height,r=W/innerWidth;g2.clearRect(0,0,W,H);g2.font=`${15*r}px 'RS',sans-serif`;g2.textAlign='center';
  SHOW.forEach((m,i)=>{const p=[m.x,GH(m.x,m.z)+m.h+.35,m.z,1],c=[0,0,0,0];for(let k=0;k<4;k++)c[k]=VP[k]*p[0]+VP[4+k]*p[1]+VP[8+k]*p[2]+VP[12+k];if(c[3]<=0)return;const x=(c[0]/c[3]*.5+.5)*W,y=(1-(c[1]/c[3]*.5+.5))*H;
