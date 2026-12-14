@@ -215,13 +215,17 @@ const animList=m=>{if(!m._al){const A=m.M.anims.slice().sort((a,b)=>ANIMSP(a)-AN
 const animOf=m=>{const A=animList(m);return A[m.ai%A.length]};
 /* ======================= YOU ======================= */
 const dx0=pth[3*10]-pth[0],dz0=pth[3*10+1]-pth[1];
-const C={x:st[0],y:st[1]+1.62,z:st[2],yaw:Math.atan2(-dx0,-dz0),pitch:-.02,spd:12,vy:0};
+const C={x:st[0],y:st[1]+1.62,z:st[2],yaw:Math.atan2(-dx0,-dz0),pitch:-.02,spd:25,vy:0};
+/* start flying above the valley, looking at the lookout and the peaks */{const lx=MD.house?MD.house.x??MD.house[0]:0,lz=MD.house?MD.house.z??MD.house[2]:0;C.x=60;C.z=110;C.y=terrH(60,110)+38;C.yaw=Math.atan2(-(lx-60),-(lz-110));C.pitch=-.12}
 const B={x:st[0],y:floorAt(st[0],st[2]),z:st[2],vx:0,vz:0,vy:0,ground:true,eye:1.62,bob:0,bobA:0,fov:70,dip:0};
-const K={};let LOCK=false,LT=0,FLY=false;
+const K={};let LOCK=false,LT=0,FLY=true;
 const LIGHTS=[{n:'Winter afternoon',sun:[.62,.5,.32],sc:[.74,.6,.45],amb:[.5,.52,.7],top:[.5,.55,.82],hor:[.8,.79,.92],fog:[.73,.74,.87]},
  {n:'Golden hour',sun:[-.55,.32,-.45],sc:[.85,.6,.42],amb:[.46,.44,.58],top:[.44,.5,.78],hor:[.96,.78,.7],fog:[.78,.72,.8]},
  {n:'Night',sun:[-.3,.6,.4],sc:[.2,.24,.36],amb:[.13,.15,.25],top:[.03,.05,.12],hor:[.1,.13,.22],fog:[.08,.1,.17]}];
-addEventListener('keydown',e=>{K[e.code]=1;if(e.code==='KeyV'){FLY=!FLY;B.vy=0;if(!FLY){B.x=C.x;B.z=C.z;B.y=floorAt(C.x,C.z);B.vx=B.vz=0}}
+function toggleFly(){FLY=!FLY;B.vy=0;if(!FLY){B.x=C.x;B.z=C.z;B.y=floorAt(C.x,C.z);B.vx=B.vz=0}else{C.y=Math.max(C.y,B.y+B.eye+6)}}
+{const fb=document.createElement('button');fb.id='flybtn';fb.style.cssText="position:fixed;right:12px;top:10px;padding:8px 14px;font:15px 'RS',sans-serif;color:#ffd040;background:rgba(30,26,20,.75);border:1px solid #8a7550;border-radius:4px;cursor:pointer;z-index:5";
+ fb.onclick=e=>{e.stopPropagation();toggleFly();fb.blur()};document.body.appendChild(fb);setInterval(()=>{fb.textContent=FLY?'Walk (V)':'Fly (V)'},150)}
+addEventListener('keydown',e=>{K[e.code]=1;if(e.code==='KeyV'||e.code==='KeyF')toggleFly();
  if(e.code==='KeyL')LT=(LT+1)%LIGHTS.length;if(e.code==='KeyG')for(const m of SHOW)if(m.M.anims){m.ai=(m.ai+1)%animList(m).length;m.at=0}
  if(e.code==='KeyT'){B.x=st[0];B.z=st[2];B.y=floorAt(B.x,B.z);B.vx=B.vz=0}
  if(e.code==='KeyH'){const ang=HS.ang;B.x=HS.x+Math.cos(ang)*(HS.deck/2+1.6);B.z=HS.z+Math.sin(ang)*(HS.deck/2+1.6);B.y=floorAt(B.x,B.z);C.yaw=Math.atan2(Math.cos(ang),Math.sin(ang));B.vx=B.vz=0}
@@ -267,9 +271,9 @@ function resize(){const r=Math.min(2,devicePixelRatio||1);cvs.width=innerWidth*r
 /* ---------- loop ---------- */
 let last=performance.now(),fpsA=60;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;fpsA+=(1/Math.max(dt,1e-3)-fpsA)*.05;
- if(FLY){const s=C.spd*(K.KeyR?3:1)*dt,fx=-Math.sin(C.yaw),fz=-Math.cos(C.yaw);
-  if(K.KeyW){C.x+=fx*s;C.z+=fz*s}if(K.KeyS){C.x-=fx*s;C.z-=fz*s}if(K.KeyA){C.x+=fz*s;C.z-=fx*s}if(K.KeyD){C.x-=fz*s;C.z+=fx*s}
-  if(K.Space||K.KeyE)C.y+=s;if(K.ShiftLeft||K.ShiftRight||K.KeyC||K.KeyQ)C.y-=s;C.y=Math.max(floorAt(C.x,C.z)+.3,C.y);B.fov=70}
+ if(FLY){const s=C.spd*(K.KeyR?4:1)*dt,fx=-Math.sin(C.yaw),fz=-Math.cos(C.yaw);
+  const cp=Math.cos(C.pitch),sp=Math.sin(C.pitch);if(K.KeyW){C.x+=fx*s*cp;C.z+=fz*s*cp;C.y+=sp*s}if(K.KeyS){C.x-=fx*s*cp;C.z-=fz*s*cp;C.y-=sp*s}if(K.KeyA){C.x+=fz*s;C.z-=fx*s}if(K.KeyD){C.x-=fz*s;C.z+=fx*s}
+  if(K.Space||K.KeyE)C.y+=s;if(K.ShiftLeft||K.ShiftRight||K.KeyC||K.KeyQ)C.y-=s;C.y=Math.max(floorAt(C.x,C.z)+.3,Math.min(C.y,900));C.x=Math.max(-1400,Math.min(1400,C.x));C.z=Math.max(-1400,Math.min(1400,C.z));B.fov=70}
  else walk(dt);
  const Lt=LIGHTS[LT],sl=Math.hypot(...Lt.sun),sun=Lt.sun.map(v=>v/sl);
  gl.viewport(0,0,cvs.width,cvs.height);const PR=persp(B.fov*Math.PI/180,cvs.width/cvs.height,.08,2500),VP=mul(PR,view());
@@ -290,7 +294,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;fpsA+=(1/Math
  for(const m of SHOW){const M=m.M;if(!M.ready||!M.joints)continue;m.at+=dt;const an=animOf(m);pose(M,an,m.at);gl.uniformMatrix4fv(PK.u['uJ[0]'],false,M.ji);gl.bindTexture(gl.TEXTURE_2D,M.tex);
   gl.uniform3fv(PK.u.uPos,[m.x,floorAt(m.x,m.z)-M.y0*m.h/M.h,m.z]);const yw=m.yaw+(m.yawOff||0);gl.uniform2fv(PK.u.uRot,[Math.cos(yw),Math.sin(yw)]);gl.uniform1f(PK.u.uScale,m.h/M.h);gl.bindVertexArray(M.vao);gl.drawArrays(gl.TRIANGLES,0,M.n)}
  const hp=floorAt(C.x,C.z);
- document.getElementById('hud').innerHTML=`<b>Three Fingers</b> · ${Lt.n} · ${FLY?'flying':'on foot'} · ${Math.round(B.y)} m up · ${Math.round(fpsA)} fps<br><small>${!LOCK?'Click to look around':FLY?'WASD fly · Space/E up · Shift/C/Q down · hold R fast · scroll speed · V walk · L light · Esc free mouse':'WASD walk · Shift run · Space jump · V fly · T trailhead · H lookout · L light · Esc free mouse'}</small>`;
+ document.getElementById('hud').innerHTML=`<b>Three Fingers</b> · ${Lt.n} · ${FLY?'flying':'on foot'} · ${Math.round(FLY?C.y:B.y)} m up · ${Math.round(fpsA)} fps<br><small>${!LOCK?(FLY?'Flying · ':'')+'Click to look around (WASD moves now)':FLY?'WASD fly where you look · Space/E up · Shift/C/Q down · hold R fast · scroll speed · V or F walk · L light · Esc free mouse':'WASD walk · Shift run · Space jump · V or F fly · T trailhead · H lookout · L light · Esc free mouse'}</small>`;
  requestAnimationFrame(loop)}
 requestAnimationFrame(loop);window.__viewer={step:walk,K,C,B,SHOW,LIGHTS,floorAt,terrH,MD,set L(v){LT=v},get FLY(){return FLY},set FLY(v){FLY=v}};
 })();
