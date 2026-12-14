@@ -1,6 +1,6 @@
 /* ======================================================================
    MODEL VIEWER — a 100 × 100 m patch of grass to look at imported models.
-   Fly: click to look around · WASD move · Space / E up · C / Q down · Shift fast · scroll changes speed
+   Fly: click to look around · WASD move · Space / E up · Shift / C / Q down · hold R fast · scroll changes speed
    1–9 jump to a model · L day / evening / night · F frame the nearest model · Esc frees the mouse
    Models come from models/*.js (window.MODELDATA): interleaved triangles [x,y,z, nx,ny,nz, u,v], feet at y=0,
    height 1, front facing +Z. Add one to VIEW below to place it.
@@ -142,9 +142,9 @@ function resize(){const r=Math.min(2,devicePixelRatio||1);cvs.width=innerWidth*r
 /* ---------- loop ---------- */
 let last=performance.now();
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
- const s=C.spd*(K.ShiftLeft||K.ShiftRight?3:1)*dt,fx=-Math.sin(C.yaw),fz=-Math.cos(C.yaw);
+ const s=C.spd*(K.KeyR?3:1)*dt,fx=-Math.sin(C.yaw),fz=-Math.cos(C.yaw);
  if(K.KeyW){C.x+=fx*s;C.z+=fz*s}if(K.KeyS){C.x-=fx*s;C.z-=fz*s}if(K.KeyA){C.x+=fz*s;C.z-=fx*s}if(K.KeyD){C.x-=fz*s;C.z+=fx*s}
- if(K.Space||K.KeyE)C.y+=s;if(K.KeyC||K.KeyQ)C.y-=s;C.y=Math.max(GH(C.x,C.z)+.25,C.y);
+ if(K.Space||K.KeyE)C.y+=s;if(K.ShiftLeft||K.ShiftRight||K.KeyC||K.KeyQ)C.y-=s;C.y=Math.max(GH(C.x,C.z)+.25,C.y);
  const Lt=LIGHTS[LT],sl=Math.hypot(...Lt.sun),sun=Lt.sun.map(v=>v/sl);
  gl.viewport(0,0,cvs.width,cvs.height);const VP=mul(persp(65*Math.PI/180,cvs.width/cvs.height,.05,400),view());
  gl.clearColor(...Lt.fog,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -166,7 +166,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  const W=ov.width,H=ov.height,r=W/innerWidth;g2.clearRect(0,0,W,H);g2.font=`${15*r}px 'RS',sans-serif`;g2.textAlign='center';
  SHOW.forEach((m,i)=>{const p=[m.x,GH(m.x,m.z)+m.h+.35,m.z,1],c=[0,0,0,0];for(let k=0;k<4;k++)c[k]=VP[k]*p[0]+VP[4+k]*p[1]+VP[8+k]*p[2]+VP[12+k];if(c[3]<=0)return;const x=(c[0]/c[3]*.5+.5)*W,y=(1-(c[1]/c[3]*.5+.5))*H;
   const t=`${i+1} · ${m.n}`+(m.M.anims&&m.M.anims.length?` (${animOf(m).name})`:'');g2.fillStyle='#000';g2.fillText(t,x+r,y+r);g2.fillStyle='#ffe680';g2.fillText(t,x,y)});
- document.getElementById('hud').innerHTML=`<b>Model viewer</b> · ${LIGHTS[LT].n} · speed ${C.spd.toFixed(1)} m/s<br><small>${LOCK?'WASD fly · Space/E up · C/Q down · Shift fast · scroll speed · 1–9 jump to a model · F nearest · L light · G animation · Esc free mouse':'Click to fly around'}</small>`;
+ document.getElementById('hud').innerHTML=`<b>Model viewer</b> · ${LIGHTS[LT].n} · speed ${C.spd.toFixed(1)} m/s<br><small>${LOCK?'WASD fly · Space/E up · Shift/C/Q down · hold R fast · scroll speed · 1–9 jump to a model · F nearest · L light · G animation · Esc free mouse':'Click to fly around'}</small>`;
  requestAnimationFrame(loop)}
 if(SHOW.length)frame(SHOW[0]);C.x=0;C.z=5.5;C.y=1.6;requestAnimationFrame(loop);window.__viewer={C,SHOW,LIGHTS,set L(v){LT=v}};
 })();
