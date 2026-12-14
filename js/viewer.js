@@ -17,6 +17,7 @@ const VIEW=[
  {id:'wintersage',n:'Winter Sage — rigged',h:1.8,x:13.5,walkR:3},
  {id:'arcticelder',n:'Arctic Elder — idle A',h:1.8,x:19.5,walkR:3,anim:'Idle_4'},
  {id:'arcticelder',n:'Arctic Elder — idle B',h:1.8,x:25.5,walkR:3,anim:'Idle_7'},
+ {id:'arcticflat',n:'Arctic Elder — solid colours',h:1.8,x:31.5,walkR:3,anim:'Idle_7'},
 ];
 const cvs=document.getElementById('gl'),ov=document.getElementById('ov'),g2=ov.getContext('2d');
 const gl=cvs.getContext('webgl2',{antialias:true});if(!gl){document.body.innerHTML='<p style="color:#fff;padding:20px">WebGL2 is needed.</p>';return}
@@ -74,7 +75,7 @@ const m4=()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
 const m4mul=(a,b)=>{const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o};
 const trs=(t,q,s)=>{const[x,y,z,w]=q,x2=x+x,y2=y+y,z2=z+z,xx=x*x2,xy=x*y2,xz=x*z2,yy=y*y2,yz=y*z2,zz=z*z2,wx=w*x2,wy=w*y2,wz=w*z2;
  return[(1-(yy+zz))*s[0],(xy+wz)*s[0],(xz-wy)*s[0],0,(xy-wz)*s[1],(1-(xx+zz))*s[1],(yz+wx)*s[1],0,(xz+wy)*s[2],(yz-wx)*s[2],(1-(xx+yy))*s[2],0,t[0],t[1],t[2],1]};
-function loadGLB(b64){const bin=atob(b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);const dv=new DataView(u8.buffer);
+function loadGLB(b64,alt){const bin=atob(b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);const dv=new DataView(u8.buffer);
  const jl=dv.getUint32(12,true),J=JSON.parse(new TextDecoder().decode(u8.subarray(20,20+jl))),bo=20+jl+8;
  const CT={5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array},NC={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
  const acc=i=>{const a=J.accessors[i],bv=J.bufferViews[a.bufferView],T=CT[a.componentType],n=NC[a.type],off=bo+(bv.byteOffset||0)+(a.byteOffset||0);
@@ -82,10 +83,16 @@ function loadGLB(b64){const bin=atob(b64),u8=new Uint8Array(bin.length);for(let 
  const pr=J.meshes[0].primitives[0],A=pr.attributes,P=acc(A.POSITION).d,UV=A.TEXCOORD_0!=null?acc(A.TEXCOORD_0).d:null,JN=A.JOINTS_0!=null?acc(A.JOINTS_0).d:null,WT=A.WEIGHTS_0!=null?acc(A.WEIGHTS_0):null,IX=pr.indices!=null?acc(pr.indices).d:null;
  const wn=WT?(WT.d instanceof Float32Array?1:WT.d instanceof Uint8Array?1/255:1/65535):1;
  /* triangle soup with flat normals, so it reads as faceted low-poly like the rest */
- const nt=(IX?IX.length:P.length/3)/3,out=new Float32Array(nt*3*16);let o=0;
+ let nt=(IX?IX.length:P.length/3)/3,out;let o=0;
+ if(alt){/* solid-colour version: its own triangles (x,y,z,u,v,4 joints,4 weights), skeleton from the .glb */const bs=atob(alt.soup),ub=new Uint8Array(bs.length);for(let i=0;i<bs.length;i++)ub[i]=bs.charCodeAt(i);
+  const S=new Float32Array(ub.buffer);nt=S.length/13/3;out=new Float32Array(nt*3*16);
+  for(let t=0;t<nt;t++){const p=[0,1,2].map(k=>S.subarray((t*3+k)*13,(t*3+k)*13+3));const u=[p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]],v=[p[2][0]-p[0][0],p[2][1]-p[0][1],p[2][2]-p[0][2]];
+   let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const L=Math.hypot(...n)||1;n=n.map(q=>q/L);
+   for(let k=0;k<3;k++){const b=(t*3+k)*13;out.set(S.subarray(b,b+3),o);out.set(n,o+3);out.set(S.subarray(b+3,b+13),o+6);o+=16}}}
+ else{out=new Float32Array(nt*3*16);
  for(let t=0;t<nt;t++){const id=[0,1,2].map(k=>IX?IX[t*3+k]:t*3+k);const p=id.map(i=>[P[i*3],P[i*3+1],P[i*3+2]]);const u=[p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]],v=[p[2][0]-p[0][0],p[2][1]-p[0][1],p[2][2]-p[0][2]];
   let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const L=Math.hypot(...n)||1;n=n.map(q=>q/L);
-  for(let k=0;k<3;k++){const i=id[k];out.set(p[k],o);out.set(n,o+3);out[o+6]=UV?UV[i*2]:0;out[o+7]=UV?UV[i*2+1]:0;for(let j=0;j<4;j++){out[o+8+j]=JN?JN[i*4+j]:0;out[o+12+j]=WT?WT.d[i*4+j]*wn:(j?0:1)}o+=16}}
+  for(let k=0;k<3;k++){const i=id[k];out.set(p[k],o);out.set(n,o+3);out[o+6]=UV?UV[i*2]:0;out[o+7]=UV?UV[i*2+1]:0;for(let j=0;j<4;j++){out[o+8+j]=JN?JN[i*4+j]:0;out[o+12+j]=WT?WT.d[i*4+j]*wn:(j?0:1)}o+=16}}}
  const M={n:nt*3,ready:0,J};M.vao=gl.createVertexArray();gl.bindVertexArray(M.vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,out,gl.STATIC_DRAW);
  [[0,3,0],[1,3,12],[2,2,24],[3,4,32],[4,4,48]].forEach(([l,n,of])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,64,of)});
  const pa=acc(A.POSITION).a;M.h=(pa.max[1]-pa.min[1])||1;M.y0=pa.min[1];
@@ -95,6 +102,8 @@ function loadGLB(b64){const bin=atob(b64),u8=new Uint8Array(bin.length);for(let 
  if(J.skins){const sk=J.skins[0];M.joints=sk.joints;const ib=acc(sk.inverseBindMatrices).d;M.ibm=M.joints.map((_,j)=>Array.from(ib.subarray(j*16,j*16+16)))}
  M.anims=(J.animations||[]).map(a=>{let dur=0;const ch=a.channels.map(c=>{const s=a.samplers[c.sampler],ti=acc(s.input).d,va=acc(s.output);dur=Math.max(dur,ti[ti.length-1]);return{node:c.target.node,path:c.target.path,t:ti,v:va.d,n:va.n,step:s.interpolation==='STEP'}});return{name:a.name||'anim',dur,ch}});
  M.ji=new Float32Array(64*16);
+ if(alt){const img=new Image();img.onload=()=>{M.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,M.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);M.ready=1};img.src=alt.tex;return M}
  /* texture */const mat=J.materials&&J.materials[pr.material],ti=mat&&mat.pbrMetallicRoughness&&mat.pbrMetallicRoughness.baseColorTexture;
  if(ti){const im=J.images[J.textures[ti.index].source],bv=J.bufferViews[im.bufferView];const blob=new Blob([u8.subarray(bo+(bv.byteOffset||0),bo+(bv.byteOffset||0)+bv.byteLength)],{type:im.mimeType});
   const img=new Image();img.onload=()=>{M.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,M.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);M.ready=1};img.src=URL.createObjectURL(blob)}
@@ -108,7 +117,7 @@ function pose(M,a,t){const L=M.rest.map(r=>({t:r.t.slice(),r:r.r.slice(),s:r.s.s
   else if(c.path==='translation'||c.path==='scale')L[c.node][c.path==='translation'?'t':'s']=A.map((x,k)=>x+(B[k]-x)*f)}}
  const G=new Array(L.length);for(const i of M.order){const l=L[i].m&&!a?L[i].m:trs(L[i].t,L[i].r,L[i].s);G[i]=M.par[i]>=0?m4mul(G[M.par[i]],l):l}
  M.joints.forEach((j,k)=>M.ji.set(m4mul(G[j],M.ibm[k]),k*16))}
-function load(D){if(D.glb)return loadGLB(D.glb);const M={n:D.n,ready:0};const bin=atob(D.v),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+function load(D){if(D.glb)return loadGLB(D.glb);if(D.soup)return loadGLB(MODELDATA[D.skinFrom].glb,D);const M={n:D.n,ready:0};const bin=atob(D.v),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
  M.vao=gl.createVertexArray();gl.bindVertexArray(M.vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(u8.buffer),gl.STATIC_DRAW);[[0,3,0],[1,3,12],[2,2,24]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,32,o)});
  const img=new Image();img.onload=()=>{M.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,M.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
   if(D.flat){gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)}else{gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
@@ -168,5 +177,5 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
   const t=`${i+1} · ${m.n}`+(m.M.anims&&m.M.anims.length?` (${animOf(m).name})`:'');g2.fillStyle='#000';g2.fillText(t,x+r,y+r);g2.fillStyle='#ffe680';g2.fillText(t,x,y)});
  document.getElementById('hud').innerHTML=`<b>Model viewer</b> · ${LIGHTS[LT].n} · speed ${C.spd.toFixed(1)} m/s<br><small>${LOCK?'WASD fly · Space/E up · Shift/C/Q down · hold R fast · scroll speed · 1–9 jump to a model · F nearest · L light · G animation · Esc free mouse':'Click to fly around'}</small>`;
  requestAnimationFrame(loop)}
-if(SHOW.length)frame(SHOW[0]);C.x=0;C.z=5.5;C.y=1.6;requestAnimationFrame(loop);window.__viewer={C,SHOW,LIGHTS,set L(v){LT=v}};
+if(SHOW.length)frame(SHOW[0]);C.x=0;C.z=5.5;C.y=1.6;requestAnimationFrame(loop);window.__viewer={C,SHOW,LIGHTS,GH,set L(v){LT=v}};
 })();

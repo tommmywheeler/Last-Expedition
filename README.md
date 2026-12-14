@@ -8,4 +8,6 @@ Open `index.html` in a browser with WebGL2 (or serve the folder: `python3 -m htt
 
 - `index.html` – the page
 - `js/viewer.js` – the viewer (models to show are listed in `VIEW` at the top)
-- `models/` – converted models: `ranger.js` (Meshy texture), `ranger_flat.js` (flat colours)
+- `models/` – converted models (each a script, so the viewer also works from file://)
+- `tools/glbslim.py` – turns a Meshy .glb into a models/*.js file (texture shrunk to 1024px)
+- `tools/flatten.py` – makes a solid-colour version of a textured, rigged .glb: colour regions are traced and the triangles cut along them
