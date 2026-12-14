@@ -12,7 +12,7 @@ from shapely.geometry import Polygon, MultiPolygon, box
 from shapely import STRtree
 import mapbox_earcut as earcut
 from glbread import read
-ARGS=dict(SRC='/mnt/user-data/uploads/17bea32c-Meshy_AI_Arctic_Elder_20261213_animate_1.glb',SKIN='arcticelder',K=12,MODE=7,SEED=1,LW=.5,MERGE=7.,DETAIL=60.,WHITE=215,EPS=2.5,MINAREA=12.,MINPIECE=.35,OUT='arcticflat',DEST='models',CUT=0,TIDY=2,EYES=0,DMIN=8.,DMAX=400.,DCON=35.,HEADY=.8,FACE=0,FACEY=.78,FACESKIN=.05,FEPS=.7,FK=9,PEYES=1,IRISL=70,IRMIN=20.,IRMAX=900.,IRSCALE=1.0,SCW=2.0,SCH=1.25,BROWF=.3,DEBUG=0)
+ARGS=dict(SRC='/mnt/user-data/uploads/17bea32c-Meshy_AI_Arctic_Elder_20261213_animate_1.glb',SKIN='arcticrig',K=12,MODE=7,SEED=1,LW=.5,MERGE=7.,DETAIL=60.,WHITE=215,EPS=2.5,MINAREA=12.,MINPIECE=.35,OUT='arcticflat',DEST='models',CUT=0,TIDY=2,EYES=0,DMIN=8.,DMAX=400.,DCON=35.,HEADY=.8,FACE=0,FACEY=.78,FACESKIN=.05,FEPS=.7,FK=9,PEYES=1,IRISL=70,IRMIN=20.,IRMAX=900.,IRSCALE=1.0,SCW=2.0,SCH=1.25,BROWF=.3,DEBUG=0)
 for a in sys.argv[1:]:
   k,v=a.split('=');ARGS[k]=type(ARGS[k])(v)
 d=read(ARGS['SRC'])
